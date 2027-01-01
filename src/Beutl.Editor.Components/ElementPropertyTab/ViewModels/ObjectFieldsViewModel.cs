@@ -139,7 +139,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         if (_clipping is null || Target is not Sound sound) return result;
 
         int above = result.FindLastIndex(field => EngineObjectPropertyViewModel.GetEngineProperties(field)
-            .Any(property => property == sound.Gain || property == sound.Speed));
+            .Any(property => ReferenceEquals(property, sound.Gain) || ReferenceEquals(property, sound.Speed)));
         if (above >= 0) result.Insert(above + 1, _clipping);
         return result;
     }

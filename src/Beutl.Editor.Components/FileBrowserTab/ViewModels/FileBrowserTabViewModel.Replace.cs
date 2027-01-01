@@ -85,8 +85,8 @@ public sealed partial class FileBrowserTabViewModel
     {
         try
         {
-            using MediaReader reader = _thumbnails.Decoders.OpenMediaFile(path, new MediaOptions(MediaMode.Audio) { IsBackground = true });
-            return reader.HasAudio;
+            using MediaReader? reader = _thumbnails.Decoders.OpenMediaFile(path, new MediaOptions(MediaMode.Audio) { IsBackground = true });
+            return reader is { HasAudio: true };
         }
         catch (Exception)
         {

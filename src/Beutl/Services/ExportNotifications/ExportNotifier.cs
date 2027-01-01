@@ -155,7 +155,7 @@ internal sealed class ExportNotifier : IDisposable
                 old.Delete();
 
             string file = Path.Combine(pictures.FullName, id + ".png");
-            bitmap.Save(file);
+            bitmap.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             return file;
         }
         catch (Exception ex)

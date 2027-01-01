@@ -25,7 +25,7 @@ internal sealed partial class PlacementSection : UserControl
     public PlacementSection()
     {
         InitializeComponent();
-        fields.ItemTemplate = new FuncDataTemplate<IPropertyEditorContext>(static _ => true, (context, _) => CreateField(context));
+        fields.ItemTemplate = new FuncDataTemplate<IPropertyEditorContext>((context, _) => CreateField(context));
         _ownRow = new OwnObjectRow(ownRow);
         PropertyFieldsPanel.SetSharedRow(iconsX, new SharedRowField(null, IconsWidth));
         PropertyFieldsPanel.SetSharedRow(iconsY, new SharedRowField(null, IconsWidth));

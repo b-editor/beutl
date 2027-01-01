@@ -18,12 +18,19 @@ public sealed class VideoSourceRenderNode(
     {
     }
 
+    internal VideoSourceRenderNode(VideoSource.Resource source, int frame, VideoInterpolation? interpolation, Brush.Resource? fill,
+        Pen.Resource? pen, VideoTransferInterpretation interpretation)
+        : this(source, frame, fill, pen, interpretation)
+    {
+        Interpolation = interpolation;
+    }
+
     public (VideoSource.Resource Resource, int Version)? Source { get; private set; } = source.Capture();
 
     public int Frame { get; private set; } = frame;
 
     // Set where the video shows something between two of its frames, of which Frame is the nearest one.
-    internal VideoInterpolation? Interpolation { get; set; }
+    internal VideoInterpolation? Interpolation { get; private set; }
 
     public VideoTransferInterpretation TransferInterpretation { get; private set; } = interpretation;
 

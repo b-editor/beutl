@@ -89,7 +89,7 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
 
     private Scene Scene => editor.GetRequiredService<Scene>();
 
-    private DecoderRegistry Decoders => ExtensionGuard.FindService<DecoderRegistry>(editor);
+    private DecoderRegistry Decoders => ExtensionGuard.RequireService<DecoderRegistry>(editor);
 
     // Whether the frame leaves out a part of the picture, or would if the picture filled it. False until its file was looked at.
     public bool CanFit(Element element)

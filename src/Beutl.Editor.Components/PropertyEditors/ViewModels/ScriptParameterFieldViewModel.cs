@@ -70,7 +70,7 @@ internal sealed class ScriptParameterFieldViewModel : IServiceProvider, INamedVa
     {
         if (!_isShown
             || CoreObjectPropertyEditorBuilder.CreateRow(
-                Parameter.GetDisplayProperties().Where(property => property != Parameter.Name), Parameter,
+                Parameter.GetDisplayProperties().Where(property => !ReferenceEquals(property, Parameter.Name)), Parameter,
                 _owner.GetService<ExtensionProvider>(), PropertiesEditorViewModel.SurfaceOf(_owner)) is not { } editor)
         {
             return null;
