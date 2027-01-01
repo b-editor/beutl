@@ -65,6 +65,11 @@ public sealed class TimelineContextMenuTests
         }));
         Assert.That(menu.Items.OfType<FAToggleMenuFlyoutItem>().Select(item => (item.Text, item.IsChecked)),
             Is.EqualTo(new[] { (Strings.Element_Enabled, true), (Strings.Lock, false) }));
+        Assert.That(ItemsWithIcon(menu), Is.EqualTo(new[]
+        {
+            Strings.Split, Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.AddMarker,
+            Strings.Group_Make, GraphicsStrings.ClipTransition, Strings.RenameMenu, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
+        }));
         FAMenuFlyoutItem duplicate = FindItem(menu, Strings.Duplicate);
         Assert.That(duplicate.InputGesture?.Key, Is.EqualTo(Key.D));
         Assert.That(FindItem(menu, Strings.Group_Make).InputGesture?.Key, Is.EqualTo(Key.G));
@@ -590,6 +595,13 @@ public sealed class TimelineContextMenuTests
         FAMenuFlyoutSeparator => null,
         _ => throw new InvalidOperationException($"Unexpected menu item type: {item.GetType().Name}"),
     });
+
+    private static IEnumerable<string?> ItemsWithIcon(FAMenuFlyout menu) => menu.Items.Cast<object>().Select(item => item switch
+    {
+        FAMenuFlyoutItem { IconSource: not null } command => command.Text,
+        FAMenuFlyoutSubItem { IconSource: not null } submenu => submenu.Text,
+        _ => null,
+    }).OfType<string>();
 
     private ElementDescription DescribeSound()
         => new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
