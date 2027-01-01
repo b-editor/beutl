@@ -32,7 +32,7 @@ public sealed partial class Rotation3DTransform : Transform
     }
 
     [Display(Name = nameof(GraphicsStrings.Rotation3DTransform_RotationX), ResourceType = typeof(GraphicsStrings))]
-    [CombinedEditor(nameof(RotationY), nameof(RotationZ), Name = nameof(GraphicsStrings.Rotation), ResourceType = typeof(GraphicsStrings))]
+    [CombinedEditor(nameof(RotationY), nameof(RotationZ), Name = nameof(GraphicsStrings.Rotation3DTransform), ResourceType = typeof(GraphicsStrings))]
     [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> RotationX { get; } = Property.CreateAnimatable<float>();
 

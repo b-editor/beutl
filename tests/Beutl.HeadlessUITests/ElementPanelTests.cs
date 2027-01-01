@@ -144,7 +144,7 @@ public sealed partial class ElementPanelTests
             Assert.That(transforms, Is.EqualTo(new Transform[] { rotation }), "Showing an object does not change it.");
             Assert.That(panel.History.HasPendingOperations, Is.False);
             Assert.That(panel.Placement.Fields, Has.Count.EqualTo(4));
-            Assert.That(panel.Placement.ShowsStack.Value, Is.False);
+            Assert.That(panel.Placement.Units.All(unit => unit.HasFields), Is.True);
         });
 
         var x = (PropertyEditorViewModel)panel.Placement.Fields[0];
@@ -191,31 +191,6 @@ public sealed partial class ElementPanelTests
             "The key's time counts from the start of the element.");
         panel.History.Undo();
         Assert.That(panel.Transforms, Is.Empty);
-    }
-
-    [AvaloniaTest]
-    public async Task The_transforms_are_listed_once_they_are_more_than_the_fields_show()
-    {
-        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
-        ObjectRowList stack = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single()
-            .GetVisualDescendants().OfType<ObjectRowList>().Single();
-        Assert.That(stack.IsEffectivelyVisible, Is.False);
-
-        var skew = new SkewTransform { SkewX = { Value = 12 } };
-        panel.Transforms.Add(skew);
-        HeadlessTestHelpers.Render(4);
-        ObjectRow[] rows = [.. stack.GetVisualDescendants().OfType<ObjectRow>()];
-        Assert.Multiple(() =>
-        {
-            Assert.That(stack.IsEffectivelyVisible, Is.True);
-            Assert.That(rows.Select(row => ((TransformEditorViewModel)row.DataContext!).Value.Value), Is.EqualTo(panel.Transforms));
-            Assert.That(rows.Select(row => ((TransformEditorViewModel)row.DataContext!).IsExpanded.Value), Is.All.False);
-            Assert.That(((TransformEditorViewModel)rows[^1].DataContext!).Summary.Value, Is.EqualTo("12°, 0°"));
-        });
-
-        panel.Transforms.Remove(skew);
-        HeadlessTestHelpers.Render(3);
-        Assert.That(stack.IsEffectivelyVisible, Is.False);
     }
 
     [AvaloniaTest]

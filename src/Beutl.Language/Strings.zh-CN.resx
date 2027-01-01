@@ -629,6 +629,12 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>解除宽高比锁定</value>
   </data>
+  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
+    <value>关闭{0}</value>
+  </data>
+  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
+    <value>删除{0}</value>
+  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>添加动画</value>
   </data>

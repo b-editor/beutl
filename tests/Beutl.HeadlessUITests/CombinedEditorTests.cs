@@ -1626,7 +1626,7 @@ public sealed class CombinedEditorTests
         PropertyEditorViewModel[] rows = [.. contexts.Contexts.Cast<PropertyEditorViewModel>()];
         Assert.That(rows.Select(row => string.Join(" ", row.EditedProperties.Select(p => p.GetEngineProperty()!.Name))),
             Is.EqualTo(new[] { "RotationX RotationY RotationZ", "CenterX CenterY CenterZ", "Depth" }));
-        Assert.That(rows.Take(2).Select(row => row.Header), Is.EqualTo(new[] { $"{GraphicsStrings.Rotation} (°)", GraphicsStrings.Center }));
+        Assert.That(rows.Take(2).Select(row => row.Header), Is.EqualTo(new[] { $"{GraphicsStrings.Rotation3DTransform} (°)", GraphicsStrings.Center }));
 
         var transform = new Rotation3DTransform(10, 20, 30, 0, 0, 0);
         using PropertyEditorTestHost.HistoryScope history = new(transform);

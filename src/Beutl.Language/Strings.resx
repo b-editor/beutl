@@ -659,6 +659,12 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>Unlock aspect ratio</value>
   </data>
+  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
+    <value>Turn Off {0}</value>
+  </data>
+  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Add animation</value>
   </data>

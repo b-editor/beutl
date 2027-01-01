@@ -659,6 +659,12 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>Déverrouiller les proportions</value>
   </data>
+  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
+    <value>Désactiver {0}</value>
+  </data>
+  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
+    <value>Supprimer {0}</value>
+  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Ajouter une animation</value>
   </data>

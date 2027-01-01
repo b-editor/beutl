@@ -654,6 +654,12 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>縦横比の固定を解除</value>
   </data>
+  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
+    <value>{0}をオフにする</value>
+  </data>
+  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
+    <value>{0}を削除</value>
+  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>アニメーションを追加</value>
   </data>

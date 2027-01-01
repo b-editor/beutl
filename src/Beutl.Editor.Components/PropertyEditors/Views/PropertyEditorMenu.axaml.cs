@@ -53,6 +53,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? startMovementItem;
     private FAMenuFlyoutItem? hostCommandItem;
     private FAMenuFlyoutSeparator? allPropertiesSeparator;
+    private readonly List<Control> _ownerItems = [];
     private FAMenuFlyoutItem? allPropertiesItem;
     private FAMenuFlyoutItem? matchOtherElementsItem;
     private FAMenuFlyoutItem? separateComponentsItem;
@@ -684,6 +685,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         hostCommandItem.Text = command?.Text ?? "";
         hostCommandItem.IsEnabled = model?.CanEditProperty.Value == true;
         fieldResetSeparator!.IsVisible = resetItem!.IsVisible || revertToSceneValueItem!.IsVisible || matchOtherElementsItem!.IsVisible;
+        ShowOwnerCommands(model);
         bool hasList = model?.GetService<ElementPropertyTabViewModel>() is not null;
         allPropertiesSeparator!.IsVisible = hasList;
         allPropertiesItem!.IsVisible = hasList;
@@ -691,6 +693,27 @@ public sealed partial class PropertyEditorMenu : UserControl
         // A property without keyframes has nothing above the first line.
         if (MenuFlyout.Items.OfType<Control>().FirstOrDefault(item => item.IsVisible) is FAMenuFlyoutSeparator first)
             first.IsVisible = false;
+    }
+
+    private void ShowOwnerCommands(PropertyEditorViewModel? model)
+    {
+        foreach (Control item in _ownerItems)
+            MenuFlyout.Items.Remove(item);
+        _ownerItems.Clear();
+        PropertyEditorHostCommand[] commands = [.. model?.OwnerCommands.Where(command => command.IsAvailable()) ?? []];
+        if (commands.Length == 0) return;
+
+        _ownerItems.Add(new FAMenuFlyoutSeparator());
+        foreach (PropertyEditorHostCommand command in commands)
+        {
+            var item = new FAMenuFlyoutItem { Text = command.Text, IsEnabled = model!.CanEditProperty.Value };
+            item.Click += (_, _) => command.Run();
+            _ownerItems.Add(item);
+        }
+
+        int index = MenuFlyout.Items.IndexOf(allPropertiesSeparator!);
+        foreach (Control item in _ownerItems)
+            MenuFlyout.Items.Insert(index++, item);
     }
 
     // What a placement shows for an input goes back to the scene's value, not to the default of the property. It does so as a

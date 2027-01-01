@@ -1,4 +1,5 @@
-﻿using Beutl.Animation;
+﻿using System.Reactive;
+using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -11,11 +12,12 @@ using Beutl.Graphics.Transformation;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
-// Where an object is: its position, scale and rotation, how it is aligned, and the transforms stacked on these. The first
-// three are the first enabled transform of each kind in the object's transform, as the handles on the preview take them.
+// Where an object is: its transforms, in the order of its list, and how it is aligned. The first enabled transform of each kind
+// has fields, as the handles on the preview take them, and every other one, such as a second movement or a group, has a row.
 internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 {
     private readonly IProperty<Transform?> _property;
@@ -23,9 +25,13 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     private readonly Slot<TranslateTransform> _translate;
     private readonly Slot<ScaleTransform> _scale;
     private readonly Slot<RotationTransform> _rotation;
+    private readonly Slot<SkewTransform> _skew;
+    private readonly Slot<Rotation3DTransform> _rotation3D;
+    private readonly Slot[] _slots;
     private readonly FrameFitEditorViewModel? _fit;
     private readonly IPropertyEditorContext[] _others;
     private readonly IDisposable _shownTransform;
+    private readonly IDisposable _shownRows;
     // The transform that an expression, such as a link, gives the object in place of its own.
     private Transform? _followed;
     private bool _scalesSeparately;
@@ -39,6 +45,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         _translate = new(this);
         _scale = new(this);
         _rotation = new(this);
+        _skew = new(this, isOptional: true);
+        _rotation3D = new(this, isOptional: true);
+        _slots = [_translate, _rotation, _scale, _skew, _rotation3D];
         CanEditFields = transform.HasExpression
             .CombineLatest(transform.CanEditProperty, (hasExpression, canEdit) => !hasExpression || canEdit)
             .ToReadOnlyReactivePropertySlim();
@@ -55,11 +64,28 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         Update();
         _property.Edited += OnEdited;
         _shownTransform = transform.Value.CombineLatest(transform.HasExpression, (_, _) => 0).Skip(1).Subscribe(_ => Update());
+        // The rows follow the list on their own, before or after the edit of it arrives here.
+        _shownRows = transform.Group
+            .Select(group => group?.Items.CollectionChangedAsObservable().Select(_ => Unit.Default).StartWith(Unit.Default) ?? Observable.Return(Unit.Default))
+            .Switch()
+            .Skip(1)
+            .Subscribe(_ => UpdateItems());
     }
 
     public TransformEditorViewModel Transform { get; }
 
-    public CoreList<IPropertyEditorContext> Fields { get; } = [];
+    // What the section shows, from top to bottom: fields, rows, and the section itself in the place of its icons.
+    public CoreList<object> Items { get; } = [];
+
+    // The fields among them.
+    public IReadOnlyList<IPropertyEditorContext> Fields { get; private set; } = [];
+
+    // The transforms in the order they are shown in. A rotation and a scale that follow each other share a row, in which the
+    // scale comes first; any other order is that of the list.
+    public IReadOnlyList<PlacementUnit> Units { get; private set; } = [];
+
+    // The first fields of the transforms, which start a row.
+    public ReactivePropertySlim<IReadOnlyCollection<object>> RowStarts { get; } = new([]);
 
     public AlignmentXEditorViewModel? AlignmentX { get; }
 
@@ -77,8 +103,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     public ReactivePropertySlim<bool> IsFlippedVertically { get; } = new();
 
-    // Whether the transforms are more than the fields show: others are stacked on them, or they apply in another order.
-    public ReactivePropertySlim<bool> ShowsStack { get; } = new();
+    public bool CanReorder
+        => CanEditFields.Value && Transform.CanEditProperty.Value && Units.Count(unit => unit.Transform is not null) > 1;
 
     public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
     {
@@ -91,22 +117,60 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             ScaleSeparately();
 
         return EngineObjectPropertyViewModel.FindEditor([.. Fields, AlignmentX, AlignmentY, Origin], target, propertyName)
-            ?? (ShowsStack.Value ? Transform.FindRow(target, propertyName) : null);
+            ?? _slots.FirstOrDefault(slot => slot.HasFields && ReferenceEquals(slot.Transform, target))?.Editors[0]
+            ?? (Units.Any(unit => !unit.HasFields) ? Transform.FindRow(target, propertyName) : null);
     }
 
     // Shows the fields of the width's and the height's own scale, which multiply the one they share.
     public void ScaleSeparately()
     {
         _scalesSeparately = true;
-        UpdateFields();
+        UpdateItems();
     }
 
     // Lets the fields take their services again, once those of the transform's editor come from elsewhere.
     public void TakeServices()
     {
-        _translate.TakeServices();
-        _scale.TakeServices();
-        _rotation.TakeServices();
+        foreach (Slot slot in _slots)
+            slot.TakeServices();
+    }
+
+    // Puts a transform of the list before the unit that is at index now, or behind all of them.
+    public void Move(Transform transform, int index)
+    {
+        PlacementUnit[] units = [.. Units];
+        int from = Array.FindIndex(units, unit => ReferenceEquals(unit.Transform, transform));
+        if (!CanReorder || from < 0 || index == from || index == from + 1) return;
+
+        List<Transform> order = [.. Listed(Value)];
+        int oldIndex = order.IndexOf(transform);
+        PlacementUnit? above = units.ElementAtOrDefault(index - 1);
+        PlacementUnit? below = units.ElementAtOrDefault(index);
+        int neighbor = index > from ? from + 1 : from - 1;
+        (int, int)[] moves;
+        if (neighbor == (index > from ? index - 1 : index) && AreListedInOneRow(units[from], units[neighbor]))
+        {
+            // To the other side of the one in the same row.
+            moves = [(oldIndex, order.IndexOf(units[neighbor].Transform!))];
+        }
+        else if (above is not null && below is not null && AreListedInOneRow(above, below))
+        {
+            // Between the two of a row, which then apply in the order in which they look to.
+            order.Remove(transform);
+            int first = Math.Min(order.IndexOf(above.Transform!), order.IndexOf(below.Transform!));
+            moves = [(oldIndex, order.Count), (first, first + 1), (order.Count, first + 1)];
+        }
+        else
+        {
+            moves = [(oldIndex, units.Take(index).Count(unit => unit.Transform is { } other && !ReferenceEquals(other, transform)))];
+        }
+
+        // The list's editor moves them, and only a list that is open has one.
+        Transform.MakeRows();
+        Transform.Group.Value?.MoveItems(moves);
+
+        bool AreListedInOneRow(PlacementUnit one, PlacementUnit other)
+            => one.Transform is not null && other.Transform is not null && SharesRow(one, other);
     }
 
     public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
@@ -117,16 +181,16 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     {
         _property.Edited -= OnEdited;
         _shownTransform.Dispose();
+        _shownRows.Dispose();
         FitSubject?.Dispose();
         Follow(null);
-        Fields.Clear();
-        _translate.Dispose();
-        _scale.Dispose();
-        _rotation.Dispose();
+        Items.Clear();
+        foreach (Slot slot in _slots)
+            slot.Dispose();
         CanEditFields.Dispose();
         IsFlippedHorizontally.Dispose();
         IsFlippedVertically.Dispose();
-        ShowsStack.Dispose();
+        RowStarts.Dispose();
     }
 
     private static T? Take<T>(List<IPropertyEditorContext> contexts)
@@ -150,16 +214,26 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         if (transform is not null) transform.Edited += OnEdited;
     }
 
+    // The object is placed by what an expression gives, so that is what the fields show and edit.
+    private Transform? Value => Transform.HasExpression.Value ? Transform.Value.Value : _property.Value;
+
+    private static IReadOnlyList<Transform> Listed(Transform? value) => value switch
+    {
+        TransformGroup group => group.Children,
+        { } single => [single],
+        null => [],
+    };
+
+    private static T? FindFirst<T>(Transform? value)
+        where T : Transform
+        => Listed(value).OfType<T>().FirstOrDefault(transform => transform.IsEnabled.Value);
+
     private void Update()
     {
-        // The object is placed by what an expression gives, so that is what the fields show and edit.
-        bool hasExpression = Transform.HasExpression.Value;
-        Transform? value = hasExpression ? Transform.Value.Value : _property.Value;
-        Follow(hasExpression ? value : null);
-        (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate)
-            = CanonicalTransformLayout.FindCanonicalTransforms(value);
-        _translate.Follow(translate);
-        if (_scale.Follow(scale))
+        Transform? value = Value;
+        Follow(Transform.HasExpression.Value ? value : null);
+        _translate.Follow(FindFirst<TranslateTransform>(value));
+        if (_scale.Follow(FindFirst<ScaleTransform>(value)))
         {
             _scalesSeparately = false;
             if (_scale.Find(_scale.Target?.Scale) is { } editor)
@@ -169,36 +243,126 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             }
         }
 
-        _rotation.Follow(rotation);
+        _rotation.Follow(FindFirst<RotationTransform>(value));
+        if (_skew.Follow(FindFirst<SkewTransform>(value))) OfferCommands(_skew);
+        if (_rotation3D.Follow(FindFirst<Rotation3DTransform>(value))) OfferCommands(_rotation3D);
 
         // Once shown they stay, so that a field does not vanish while its value passes the default.
         _scalesSeparately |= _scale.Target is { } shown && (IsOwnScale(shown.ScaleX) || IsOwnScale(shown.ScaleY));
-        UpdateFields();
+        if (Listed(value).Any(transform => FindSlot(transform) is null)) Transform.MakeRows();
+        UpdateItems();
 
         IsFlippedHorizontally.Value = IsNegative(_scale.Target?.ScaleX);
         IsFlippedVertically.Value = IsNegative(_scale.Target?.ScaleY);
-
-        Transform[] placed = [.. new Transform?[] { translate, rotation, scale }.OfType<Transform>()];
-        bool isStacked = value is TransformGroup group ? !group.Children.SequenceEqual(placed) : value is not null && placed.Length == 0;
-        if (isStacked) Transform.MakeRows();
-        ShowsStack.Value = isStacked;
     }
 
-    private void UpdateFields()
+    private void UpdateItems()
     {
-        Fields.Update(
+        PlacementUnit[] units = [.. CreateUnits()];
+        IEnumerable<IPropertyEditorContext> fit = _fit is null ? [] : [_fit];
+        int fields = Array.FindLastIndex(units, unit => unit.HasFields) + 1;
+        Units = units;
+        object[] items =
         [
             // What the transforms start from.
-            .. _fit is null ? Array.Empty<IPropertyEditorContext>() : [_fit],
-            .. _translate.Editors,
-            .. _scale.Editors.Where(editor => _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale))),
-            .. _rotation.Editors,
+            .. fit,
+            .. units.Take(fields).SelectMany(unit => unit.Items),
             .. _others,
-        ]);
+            this,
+            .. units.Skip(fields).SelectMany(unit => unit.Items),
+        ];
+        Fields = [.. items.OfType<IPropertyEditorContext>().Where(item => !ReferenceEquals(item, Transform))];
+        object[] starts =
+        [
+            .. units.Where((unit, i) => unit.HasFields && (i == 0 || !SharesRow(units[i - 1], unit))).Select(unit => unit.Items[0]),
+            .. _others.Take(1),
+        ];
+        // An edit of a value, as in each step of a drag, changes nothing here, and a new collection lays the fields out again.
+        if (!starts.SequenceEqual(RowStarts.Value)) RowStarts.Value = starts;
+        Items.Update(items);
 
-        _translate.DisposeReplaced();
-        _scale.DisposeReplaced();
-        _rotation.DisposeReplaced();
+        foreach (Slot slot in _slots)
+            slot.DisposeReplaced();
+    }
+
+    private IEnumerable<PlacementUnit> CreateUnits()
+    {
+        IReadOnlyList<Transform> listed = Listed(Value);
+        // One that joins with the first edit is shown where it will then be.
+        List<Transform> order = [.. listed];
+        foreach (Slot slot in _slots)
+        {
+            if (slot is { HasFields: true, Transform: { } target } && !listed.Contains(target))
+                order.Insert(CanonicalTransformLayout.GetInsertionIndex(order, target), target);
+        }
+
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (i + 1 < order.Count && FindSlot(order[i]) is { } first && FindSlot(order[i + 1]) is { } second && SharesRow(first, second))
+            {
+                yield return Create(order[i + 1], second);
+                yield return Create(order[i], first);
+                i++;
+            }
+            else if (FindSlot(order[i]) is { } slot)
+            {
+                yield return Create(order[i], slot);
+            }
+            else if (FindRow(order[i]) is { } row)
+            {
+                yield return new PlacementUnit(order[i], [row], HasFields: false);
+            }
+        }
+
+        PlacementUnit Create(Transform transform, Slot slot)
+            => new(listed.Contains(transform) ? transform : null,
+                [.. slot.Editors.Where(editor => slot != _scale || _scalesSeparately || ReferenceEquals(editor, _scale.Find(_scale.Target?.Scale)))],
+                HasFields: true);
+    }
+
+    private Slot? FindSlot(Transform transform) => _slots.FirstOrDefault(slot => slot.HasFields && ReferenceEquals(slot.Transform, transform));
+
+    // The row of a transform of the list, or the editor of the one that the object holds itself, as older projects have it.
+    private object? FindRow(Transform transform)
+        => Value is TransformGroup
+            ? Transform.Group.Value?.Items.FirstOrDefault(row => ReferenceEquals(row.ItemAccessor.GetValue(), transform))
+            : Transform;
+
+    private bool SharesRow(Slot first, Slot second) => (first == _rotation && second == _scale) || (first == _scale && second == _rotation);
+
+    // For two that are shown one after the other.
+    private bool SharesRow(PlacementUnit first, PlacementUnit second)
+        => first.HasFields && second.HasFields && SlotOf(first) is { } one && SlotOf(second) is { } other && SharesRow(one, other);
+
+    private Slot? SlotOf(PlacementUnit unit) => _slots.FirstOrDefault(slot => slot.HasFields && ReferenceEquals(slot.Editors[0], unit.Items[0]));
+
+    // What the row of another transform has buttons for.
+    private void OfferCommands(Slot slot)
+    {
+        if (slot.Transform is not { } transform) return;
+
+        string name = TypeDisplayHelpers.GetLocalizedName(transform.GetType());
+        PropertyEditorHostCommand[] commands =
+        [
+            new(string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_TurnOffObject, name), () => TurnOff(transform), () => true),
+            new(string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_DeleteObject, name), () => Delete(transform), () => true),
+        ];
+        foreach (PropertyEditorViewModel editor in slot.Editors.OfType<PropertyEditorViewModel>())
+            editor.OwnerCommands = commands;
+    }
+
+    private void TurnOff(Transform transform)
+    {
+        Transform.MakeRows();
+        if ((FindRow(transform) switch { ListItemEditorViewModel<Transform> row => row.Context, var own => own }) is TransformEditorViewModel editor)
+            editor.IsEnabled.Value = false;
+    }
+
+    private void Delete(Transform transform)
+    {
+        Transform.MakeRows();
+        if (FindRow(transform) is ListItemEditorViewModel<Transform> row) row.OnDeleteRequested();
+        else Transform.SetNull();
     }
 
     private static bool IsOwnScale(IExpressionProperty<float> property)
@@ -233,7 +397,24 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     }
 
     // One of the transforms the fields edit, and the editors of its properties.
-    private sealed class Slot<T>(PlacementSectionViewModel section) : IDisposable
+    private abstract class Slot : IDisposable
+    {
+        public abstract Transform? Transform { get; }
+
+        public IReadOnlyList<IPropertyEditorContext> Editors { get; protected set; } = [];
+
+        // An optional one has none while the object has no such transform.
+        public bool HasFields => Editors.Count > 0;
+
+        public abstract void TakeServices();
+
+        public abstract void DisposeReplaced();
+
+        public abstract void Dispose();
+    }
+
+    // An optional one is there only while the object has such a transform.
+    private sealed class Slot<T>(PlacementSectionViewModel section, bool isOptional = false) : Slot
         where T : Transform, new()
     {
         private readonly List<IPropertyEditorContext> _replaced = [];
@@ -243,13 +424,13 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
         public T? Target { get; private set; }
 
-        public IReadOnlyList<IPropertyEditorContext> Editors { get; private set; } = [];
+        public override Transform? Transform => Target;
 
         // Edits target from now on, and says whether that is another transform than before.
         public bool Follow(T? target)
         {
             // Of a transform that belongs elsewhere only what is there is shown.
-            if (!section.Transform.HasExpression.Value) target = HeldOrWaiting(section._property, target);
+            if (!section.Transform.HasExpression.Value && !isOptional) target = HeldOrWaiting(section._property, target);
             if (ReferenceEquals(Target, target)) return false;
 
             _replaced.AddRange(Editors);
@@ -263,7 +444,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
                 ? null
                 : Editors.OfType<PropertyEditorViewModel>().FirstOrDefault(editor => editor.EngineProperties.Contains(property));
 
-        public void TakeServices()
+        public override void TakeServices()
         {
             if (Target is null || ServicesFor(Target) is not { } services) return;
 
@@ -272,14 +453,14 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         }
 
         // Once no field shows them any more.
-        public void DisposeReplaced()
+        public override void DisposeReplaced()
         {
             foreach (IPropertyEditorContext editor in _replaced)
                 editor.Dispose();
             _replaced.Clear();
         }
 
-        public void Dispose()
+        public override void Dispose()
         {
             _replaced.AddRange(Editors);
             Editors = [];
@@ -293,9 +474,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         {
             if (property is not IProperty<Transform?> transform || property is IExpressionProperty { HasExpression: true }) return null;
 
-            (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate)
-                = CanonicalTransformLayout.FindCanonicalTransforms(transform.Value);
-            return HeldOrWaiting(transform, new Transform?[] { rotation, scale, translate }.OfType<T>().FirstOrDefault());
+            T? held = FindFirst<T>(transform.Value);
+            return isOptional ? held : HeldOrWaiting(transform, held);
         }
 
         // Objects of older projects can lack one of the transforms, and brushes and effects have none at first. The fields
@@ -356,3 +536,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         }
     }
 }
+
+// One transform in the section: the objects in Items that show it, which are its fields or its row. Transform is null for one
+// that joins the others with the first edit.
+internal sealed record PlacementUnit(Transform? Transform, IReadOnlyList<object> Items, bool HasFields);

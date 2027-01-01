@@ -659,6 +659,12 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>En boy oranı kilidini aç</value>
   </data>
+  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
+    <value>Kapat: {0}</value>
+  </data>
+  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
+    <value>Sil: {0}</value>
+  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Animasyon ekle</value>
   </data>

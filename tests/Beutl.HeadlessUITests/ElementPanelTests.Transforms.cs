@@ -167,15 +167,11 @@ public sealed partial class ElementPanelTests
         panel.Type((PropertyEditorViewModel)placement.Fields[1], "5");
         Assert.That(effects.Select(Heights), Is.EqualTo(new[] { "5, 0", "0, 5" }));
 
-        int next = 6;
-        foreach (ObjectRow row in view.GetVisualDescendants().OfType<ObjectRowList>().First().GetVisualDescendants().OfType<ObjectRow>().ToArray())
-        {
-            HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("reorderHandle")!);
-            await panel.RestAsync();
-            panel.Type(row.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible).ElementAt(1), $"{next++}");
-        }
-
-        Assert.That(effects.Select(Heights), Is.All.EqualTo("6, 7"));
+        ObjectRow row = view.GetVisualDescendants().OfType<ObjectRow>().Single();
+        HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("reorderHandle")!);
+        await panel.RestAsync();
+        panel.Type(row.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible).ElementAt(1), "7");
+        Assert.That(effects.Select(Heights), Is.EqualTo(new[] { "5, 7", "0, 7" }));
 
         static string Heights(TransformEffect effect)
             => string.Join(", ", Items(effect.Transform).Select(item => ((TranslateTransform)item).Y.Value));
@@ -192,26 +188,34 @@ public sealed partial class ElementPanelTests
         };
     }
 
-    // The fields go on to another transform once theirs is off, but its row still edits the same one in each element.
+    // The fields go on to another transform once theirs is off, and it has a row that turns it on again in each element.
     [AvaloniaTest]
     public async Task A_transform_of_several_elements_is_turned_off_and_on_again_in_its_row()
     {
         TransformEffect[] effects = [Create(1), Create(2)];
         using Panel_ panel = await Panel_.OpenAsync(() => With(effects[0]), () => With(effects[1]));
-        ObjectRowList rows = OpenEffect(panel).GetVisualDescendants().OfType<PlacementSection>().Single().GetVisualDescendants().OfType<ObjectRowList>().First();
-        foreach (bool isOn in new[] { false, true })
+        PlacementSection view = OpenEffect(panel).GetVisualDescendants().OfType<PlacementSection>().Single();
+        foreach (bool isOn in new[] { true, false })
         {
-            HeadlessTestHelpers.Click(rows.GetVisualDescendants().OfType<ObjectRow>().First().FindControl<ToggleButton>("visibilityButton")!);
+            HeadlessTestHelpers.Click(view.GetVisualDescendants().OfType<ObjectRow>().Single().FindControl<ToggleButton>("visibilityButton")!);
             HeadlessTestHelpers.Render(3);
             Assert.That(
-                effects.Select(effect => string.Join(", ", Items(effect.Transform).Select(item => $"{item.GetType().Name} {item.IsEnabled.Value}"))),
-                Is.All.EqualTo($"TranslateTransform {isOn}, SkewTransform True"));
+                effects.Select(effect => string.Join(", ", Items(effect.Transform).Select(item => item.IsEnabled.Value))),
+                Is.All.EqualTo($"True, {isOn}"));
         }
 
-        Assert.That(effects.Select(effect => ((TranslateTransform)Items(effect.Transform)[0]).Y.Value), Is.EqualTo(new[] { 1f, 2f }));
+        Assert.That(effects.Select(effect => ((TranslateTransform)Items(effect.Transform)[1]).Y.Value), Is.EqualTo(new[] { 1f, 2f }));
 
-        static TransformEffect Create(float y)
-            => new() { Transform = { Value = new TransformGroup { Children = { new TranslateTransform(10, y), new SkewTransform(12, 0) } } } };
+        static TransformEffect Create(float y) => new()
+        {
+            Transform =
+            {
+                Value = new TransformGroup
+                {
+                    Children = { new TranslateTransform(5, 0), new TranslateTransform(10, y) { IsEnabled = { Value = false } } },
+                },
+            },
+        };
     }
 
     // A drag shows its values on the way, and each element takes the transform with the first of them.
@@ -303,6 +307,186 @@ public sealed partial class ElementPanelTests
         Assert.That(view.ContextFlyout.IsOpen, Is.True);
     }
 
+    // The first of each kind has fields, and only what these do not show has a row, where it stands in the list.
+    [AvaloniaTest]
+    [TestCase("TRS", "X Y S R")]
+    [TestCase("TRSK", "X Y S R KX KY")]
+    [TestCase("TRSD", "X Y S R D C Depth")]
+    [TestCase("TTRS", "X Y [T] S R")]
+    [TestCase("TRST", "X Y S R | [T]")]
+    [TestCase("RST", "S R X Y")]
+    [TestCase("tTRS", "[T] X Y S R")]
+    [TestCase("KTRS", "KX KY X Y S R")]
+    [TestCase("TRSGKk", "X Y S R [G] KX KY | [K]")]
+    [TestCase("K", "X Y S R KX KY")]
+    [TestCase("TRKS", "X Y R KX KY S")]
+    public async Task The_transforms_stand_in_the_order_of_the_list(string list, string expected)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing(list));
+        string shown = string.Join(' ', panel.Placement.Items.Select(Describe));
+        Assert.That(shown.TrimEnd('|', ' '), Is.EqualTo(expected));
+        Assert.That(panel.View.GetVisualDescendants().OfType<PlacementSection>().Single().GetVisualDescendants().OfType<ObjectRow>()
+            .Count(row => row.IsEffectivelyVisible), Is.EqualTo(expected.Count(c => c == '[')));
+        Assert.That(panel.History.HasPendingOperations, Is.False, "Showing an object does not change it.");
+
+        static string Describe(object item) => item switch
+        {
+            PlacementSectionViewModel => "|",
+            ListItemEditorViewModel<Transform> row => $"[{char.ToUpperInvariant(Letter(row.ItemAccessor.GetValue()!))}]",
+            PropertyEditorViewModel field => field.EngineProperties[0].Name switch
+            {
+                nameof(TranslateTransform.X) => "X",
+                nameof(TranslateTransform.Y) => "Y",
+                nameof(ScaleTransform.Scale) => "S",
+                nameof(RotationTransform.Rotation) => "R",
+                nameof(SkewTransform.SkewX) => "KX",
+                nameof(SkewTransform.SkewY) => "KY",
+                nameof(Rotation3DTransform.RotationX) => "D",
+                nameof(Rotation3DTransform.CenterX) => "C",
+                var name => name,
+            },
+            _ => item.GetType().Name,
+        };
+    }
+
+    // index is that of the unit before which the transform is put, as the panel shows them.
+    [AvaloniaTest]
+    [TestCase("TRSK", 'K', 0, "KTRS")]
+    [TestCase("TRSK", 'K', 1, "TKRS")]
+    [TestCase("TRSK", 'K', 2, "TSKR", Description = "Between the scale and the rotation, which then apply as they look.")]
+    [TestCase("TRSK", 'R', 1, "TSRK", Description = "To the other side of the scale.")]
+    [TestCase("TRSK", 'S', 3, "TSRK", Description = "To the other side of the rotation.")]
+    [TestCase("TRSK", 'R', 4, "TSKR")]
+    [TestCase("TRSK", 'T', 4, "RSKT")]
+    [TestCase("TRSGK", 'K', 2, "TSKRG")]
+    [TestCase("RTS", 'T', 3, "RST", Description = "The others keep their order.")]
+    [TestCase("TRSK", 'K', 3, "TRSK")]
+    [TestCase("TRSK", 'K', 4, "TRSK")]
+    public async Task A_transform_is_moved_in_one_step(string list, char moved, int index, string expected)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing(list));
+        int steps = panel.History.UndoCount;
+        panel.Placement.Move(panel.Transforms.Single(transform => Letter(transform) == moved), index);
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(List(), Is.EqualTo(expected));
+            Assert.That(panel.History.UndoCount, Is.EqualTo(steps + (list == expected ? 0 : 1)));
+        });
+
+        if (list != expected) panel.History.Undo();
+        Assert.That(List(), Is.EqualTo(list));
+
+        string List() => string.Concat(panel.Transforms.Select(Letter));
+    }
+
+    [AvaloniaTest]
+    public async Task A_grip_beside_the_fields_under_the_pointer_moves_their_transform()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing("TRSKT"));
+        await panel.RestAsync();
+        PlacementSection view = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single();
+        Border grip = view.GetVisualDescendants().OfType<Avalonia.Controls.Border>().Single(border => border.Name == "transformGrip");
+        PropertyEditor[] fields = [.. view.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible)];
+        Avalonia.Rect[] places = [.. fields.Select(PlaceOf)];
+        Assert.That(grip.IsVisible, Is.False);
+
+        // The second field of the skew, whose grip is beside the first.
+        var skew = panel.Transforms.OfType<SkewTransform>().Single();
+        PropertyEditor first = panel.Field(skew.SkewX);
+        panel.Window.MouseMove(HeadlessTestHelpers.Center(panel.Field(skew.SkewY), panel.Window));
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(grip.IsVisible, Is.True);
+            Assert.That(PlaceOf(grip).Left, Is.EqualTo(PlaceOf(first).Left - 8).Within(0.5));
+            Assert.That(PlaceOf(grip).Center.Y, Is.EqualTo(PlaceOf(first).Center.Y).Within(0.5));
+            Assert.That(fields.Select(PlaceOf), Is.EqualTo(places), "It takes no room.");
+        });
+
+        Avalonia.Point start = HeadlessTestHelpers.Center(grip, panel.Window);
+        Avalonia.Point end = start.WithY(PlaceOf(fields[0]).Top - 2);
+        int steps = panel.History.UndoCount;
+        Press();
+        panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        panel.Window.MouseUp(end, MouseButton.Left);
+        HeadlessTestHelpers.Render(2);
+        Assert.That((panel.Transforms.IndexOf(skew), panel.History.UndoCount), Is.EqualTo((3, steps)), "Escape gives the drag up.");
+
+        panel.Window.MouseMove(HeadlessTestHelpers.Center(first, panel.Window));
+        HeadlessTestHelpers.Render(2);
+        Press();
+        panel.Window.MouseUp(end, MouseButton.Left);
+        await panel.RestAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That((panel.Transforms.IndexOf(skew), panel.History.UndoCount), Is.EqualTo((0, steps + 1)));
+            Assert.That(PlaceOf(panel.Field(skew.SkewX)).Top, Is.EqualTo(places[0].Top).Within(0.5));
+        });
+
+        // The row of the second movement is dragged by its heading, which stays shut.
+        ObjectRow row = view.GetVisualDescendants().OfType<ObjectRow>().Single();
+        Transform second = panel.Transforms[^1];
+        start = Avalonia.VisualExtensions.TranslatePoint(row.FindControl<ToggleButton>("reorderHandle")!, new Avalonia.Point(60, 15), panel.Window)!.Value;
+        end = start.WithY(places[0].Top - 2);
+        Press();
+        panel.Window.MouseUp(end, MouseButton.Left);
+        await panel.RestAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.Transforms[0], Is.SameAs(second));
+            Assert.That(((TransformEditorViewModel)view.GetVisualDescendants().OfType<ObjectRow>().Single().DataContext!).IsExpanded.Value, Is.False);
+        });
+
+        void Press()
+        {
+            panel.Window.MouseMove(start);
+            panel.Window.MouseDown(start, MouseButton.Left);
+            panel.Window.MouseMove(start.WithY(start.Y - 8), RawInputModifiers.LeftMouseButton);
+            panel.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        }
+
+        Avalonia.Rect PlaceOf(Control control) => new(Avalonia.VisualExtensions.TranslatePoint(control, default, panel.Window)!.Value, control.Bounds.Size);
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_a_field_turns_a_skew_off_and_deletes_it()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing("TRSK"));
+        var skew = panel.Transforms.OfType<SkewTransform>().Single();
+        Assert.That(((PropertyEditorViewModel)panel.Placement.Fields[0]).OwnerCommands, Is.Empty);
+
+        panel.Editor(skew.SkewY).OwnerCommands[0].Run();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(skew.IsEnabled.Value, Is.False);
+        ObjectRow row = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single().GetVisualDescendants().OfType<ObjectRow>().Single();
+        HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("visibilityButton")!);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(skew.IsEnabled.Value, Is.True);
+
+        panel.Editor(skew.SkewX).OwnerCommands[1].Run();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(panel.Transforms, Has.Count.EqualTo(3));
+        panel.History.Undo();
+        Assert.That(panel.Transforms[^1], Is.SameAs(skew));
+    }
+
+    // As the position, the rotation and the scale of a 3D object.
+    [AvaloniaTest]
+    public async Task A_rotation_in_space_is_a_table()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing("TRSD"));
+        await panel.RestAsync();
+        var rotation = panel.Transforms.OfType<Rotation3DTransform>().Single();
+        Vector3Editor<float>[] rows = [.. panel.View.GetVisualDescendants().OfType<Vector3Editor<float>>()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows.Select(row => row.Header), Is.EqualTo(new[] { GraphicsStrings.Rotation3DTransform, GraphicsStrings.Center }));
+            Assert.That(rows.Select(row => row.EditorStyle), Is.All.EqualTo(PropertyEditorStyle.Field));
+            Assert.That(panel.Editor(rotation.RotationZ), Is.SameAs(rows[0].DataContext));
+        });
+    }
+
     [AvaloniaTest]
     public async Task The_movement_of_a_displacement_map_is_a_choice_with_its_fields_below()
     {
@@ -366,6 +550,38 @@ public sealed partial class ElementPanelTests
 
     private static RectShape With(FilterEffect effect)
         => new() { FilterEffect = { Value = new FilterEffectGroup { Children = { effect } } } };
+
+    // One transform for each letter. A small one is off.
+    private static RectShape Listing(string letters)
+    {
+        var group = new TransformGroup();
+        foreach (char letter in letters)
+        {
+            Transform transform = char.ToUpperInvariant(letter) switch
+            {
+                'T' => new TranslateTransform(),
+                'R' => new RotationTransform(),
+                'S' => new ScaleTransform(),
+                'K' => new SkewTransform(),
+                'D' => new Rotation3DTransform(),
+                _ => new TransformGroup(),
+            };
+            transform.IsEnabled.Value = char.IsUpper(letter);
+            group.Children.Add(transform);
+        }
+
+        return new RectShape { Transform = { Value = group } };
+    }
+
+    private static char Letter(Transform transform) => transform switch
+    {
+        TranslateTransform => 'T',
+        RotationTransform => 'R',
+        ScaleTransform => 'S',
+        SkewTransform => 'K',
+        Rotation3DTransform => 'D',
+        _ => 'G',
+    };
 
     private static TransformEffect Moved(string kind) => new()
     {

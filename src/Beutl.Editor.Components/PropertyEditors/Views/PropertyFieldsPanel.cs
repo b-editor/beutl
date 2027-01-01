@@ -42,7 +42,7 @@ public sealed partial class PropertyFieldsPanel : Panel
 
     static PropertyFieldsPanel()
     {
-        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty, SharesNarrowRowsProperty, IsInNodeProperty);
+        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty, SharesNarrowRowsProperty, RowStartsProperty, IsInNodeProperty);
         SharedRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
         NumbersRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
 
@@ -64,6 +64,10 @@ public sealed partial class PropertyFieldsPanel : Panel
     // Whether two fields that can share a row do so however narrow it is, as the first and the last value of a movement.
     [GeneratedStyledProperty]
     public partial bool SharesNarrowRows { get; set; }
+
+    // The items whose fields never follow another in its row, as what they belong to starts there.
+    [GeneratedStyledProperty]
+    internal partial IReadOnlyCollection<object>? RowStarts { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -130,7 +134,7 @@ public sealed partial class PropertyFieldsPanel : Panel
             double needed = field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
                 : MeasureName(field.Name) + field.ValueWidth + MeasureLongUnit(field.Unit);
-            if (waiting is not null && needed <= second && !field!.StartsPair)
+            if (waiting is not null && needed <= second && !field!.StartsPair && !StartsRow(child))
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
                 waiting = null;
@@ -210,6 +214,8 @@ public sealed partial class PropertyFieldsPanel : Panel
     // What a unit takes beyond the room that the usual width of a number has for one, which a degree sign fits in.
     private double MeasureLongUnit(string? unit)
         => string.IsNullOrEmpty(unit) ? 0 : Math.Max(MeasureName(unit) - PropertyFieldPanel.NameMargin - ShortUnitWidth, 0);
+
+    private bool StartsRow(Control child) => child.DataContext is { } item && RowStarts?.Contains(item) == true;
 
     // A field with nothing to show hides itself, and not what is around it.
     private static bool IsShown(Control child)

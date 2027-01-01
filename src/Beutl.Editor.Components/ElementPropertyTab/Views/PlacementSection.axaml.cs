@@ -8,6 +8,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SubjectFraming;
+using Beutl.Graphics.Transformation;
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -18,15 +19,16 @@ internal sealed partial class PlacementSection : UserControl
     // Of five icons, the most there are on one side.
     private const double IconsWidth = 149;
 
-    private readonly OwnObjectRow _ownRow;
+    private readonly TransformReorder _reorder;
     private readonly FitSubjectButton _fitSubjectButton = new();
     private FAMenuFlyout? _transforms;
 
     public PlacementSection()
     {
         InitializeComponent();
-        fields.ItemTemplate = new FuncDataTemplate<IPropertyEditorContext>(static _ => true, (context, _) => CreateField(context));
-        _ownRow = new OwnObjectRow(ownRow);
+        ((Panel)icons.Parent!).Children.Remove(icons);
+        items.ItemTemplate = new FuncDataTemplate<object>(static _ => true, (item, _) => CreateItem(item));
+        _reorder = new TransformReorder(this, items, overlay);
         PropertyFieldsPanel.SetSharedRow(iconsX, new SharedRowField(null, IconsWidth));
         PropertyFieldsPanel.SetSharedRow(iconsY, new SharedRowField(null, IconsWidth));
         EditorMenuHelper.AttachCopyPasteAndTemplateMenus(titleButtons, (FAMenuFlyout)ContextFlyout!);
@@ -45,11 +47,38 @@ internal sealed partial class PlacementSection : UserControl
         var viewModel = DataContext as PlacementSectionViewModel;
         _fitSubjectButton.DataContext = viewModel?.FitSubject;
         if (viewModel is not null) PlaceButtons(viewModel.Title is not null);
-        _ownRow.Follow(viewModel?.Transform);
+        _reorder.Cancel();
         ShowIcons(alignmentX, viewModel?.AlignmentX);
         ShowIcons(alignmentY, viewModel?.AlignmentY);
         // Without those of an alignment the icons are few enough for one row at any width.
         icons.SharesNarrowRows = viewModel is { AlignmentX: null, AlignmentY: null };
+    }
+
+    private Control? CreateItem(object? item)
+    {
+        switch (item)
+        {
+            case PlacementSectionViewModel:
+                if (icons.Parent is Decorator place) place.Child = null;
+                return new Decorator { Child = icons };
+            case ListItemEditorViewModel<Transform> row:
+                return CreateRow(row.Context, row.OnDeleteRequested, row.IsShown);
+            // The one that the object holds itself while that is no group, as older projects have it.
+            case TransformEditorViewModel own:
+                return CreateRow(own, own.SetNull, Observable.Return(true));
+            case IPropertyEditorContext context:
+                return CreateField(context);
+            default:
+                return null;
+        }
+    }
+
+    private static ObjectRow CreateRow(IPropertyEditorContext? context, Action delete, IObservable<bool> isShown)
+    {
+        var row = new ObjectRow { DataContext = context };
+        row.DeleteRequested += (_, _) => delete();
+        row[!IsVisibleProperty] = isShown.ToBinding();
+        return row;
     }
 
     // Right below how the picture is fitted into the frame is what the frame shows of it.

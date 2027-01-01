@@ -725,7 +725,7 @@ public sealed class PropertyPairAnimationTests
         Assert.Multiple(() =>
         {
             Assert.That(PropertyPair.Find(rotation.RotationZ), Is.SameAs(pair));
-            Assert.That(pair.DisplayName, Is.EqualTo(GraphicsStrings.Rotation));
+            Assert.That(pair.DisplayName, Is.EqualTo(GraphicsStrings.Rotation3DTransform));
             Assert.That(joined.KeyFrames.Select(key => key.Value),
                 Is.EqualTo(new object[] { new Vector3(10, 30, 50), new Vector3(20, 40, 60) }));
         });
