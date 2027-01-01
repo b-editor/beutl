@@ -161,7 +161,7 @@ internal sealed partial class HtmlCompositionSync
 
     // Remembers what the file said of the clips before it was written for the elements that have taken them over. An element that comes back has taken its
     // clip over before, and what the file said before that is what undo goes back to.
-    private void RememberTakeovers(Placement placement, WrittenEdits written)
+    private void RememberTakeovers(Placement placement, WrittenEdits written, SoundSetApart[] together)
     {
         (string ClipId, Guid Element)[] first = [.. written.Takeovers.Where(takeover => !_followers.ContainsKey(takeover))];
         if (first.Length == 0)
@@ -173,8 +173,11 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, string> after = HtmlCompositionWriter.ReadTags(written.Text);
         foreach ((string ClipId, Guid Element) takeover in first)
         {
+            // A sound that goes back into its video has no tag of its own after that, and the two are told apart again without this.
             Dictionary<string, (string Before, string After)> tags = before
-                .Where(tag => tag.Key == takeover.ClipId || (tag.Value != after[tag.Key] && !written.Dirty.ContainsKey(tag.Key)))
+                .Where(tag => tag.Key == takeover.ClipId
+                    || (!written.Dirty.ContainsKey(tag.Key) && !together.Any(sound => tag.Key == sound.Text.ClipId || tag.Key == sound.Text.SoundId)
+                        && tag.Value != after[tag.Key]))
                 .ToDictionary(tag => tag.Key, tag => (tag.Value, after[tag.Key]), StringComparer.Ordinal);
             _followers[takeover] = new Follower(_followers.Count, new Takeover(_places[placement.Path][takeover.ClipId], tags));
         }

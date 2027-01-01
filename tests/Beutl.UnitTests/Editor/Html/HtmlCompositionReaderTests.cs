@@ -127,6 +127,7 @@ public sealed class HtmlCompositionReaderTests
 
         Assert.That(Files(apart), Is.EqualTo(new[] { "bound.mp4", "bound.mp4" }));
         Assert.That(Files(apart.Replace("bound.mp4\"}", "other.mp4\"}")), Is.EqualTo(new[] { "other.mp4", "other.mp4" }));
+        Assert.That(Files(apart.Replace("bound.mp4\"}", "\"}")), Is.EqualTo(new[] { "a.mp4", "a.mp4" }));
 
         static string?[] Files(string html) => [.. HtmlCompositionReader.Read(html).Clips.Select(clip => clip.Source)];
     }

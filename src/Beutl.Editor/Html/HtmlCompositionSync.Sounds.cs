@@ -8,8 +8,8 @@ namespace Beutl.Editor.Html;
 // the sound is moved or trimmed, the two are not at one time any longer, and the file gives the sound a clip of its own for as long (#6523).
 internal sealed partial class HtmlCompositionSync
 {
-    /// <summary>A sound that got a clip of its own in the file, and the element that it is.</summary>
-    private sealed record SoundSetApart(Element Element, HtmlSoundApart Text);
+    /// <summary>A sound that got a clip of its own in the file, the element that it is, and the picture that it was the sound of.</summary>
+    private sealed record SoundSetApart(Element Element, Element Picture, HtmlSoundApart Text);
 
     // Gives the sounds clips of their own that are not where their pictures are after the edits. Returns the text with the clips, which nothing is written of
     // yet, and the sounds, whose elements stand for the new clips already.
@@ -40,7 +40,7 @@ internal sealed partial class HtmlCompositionSync
             }
 
             text = apart.Text;
-            sounds.Add(new SoundSetApart(sound, apart.Sound));
+            sounds.Add(new SoundSetApart(sound, picture, apart.Sound));
         }
 
         if (sounds.Count > 0)
@@ -69,7 +69,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // A sound that is as long as its picture again, and plays the same, needs no clip of its own, as after undo. One whose clip somebody has changed in the
-    // file keeps it.
+    // file keeps it, and so does one whose video has another picture now.
     private (WrittenEdits Written, SoundSetApart[] Sounds) PutSoundsBack(Placement placement, WrittenEdits written)
     {
         var sounds = new List<SoundSetApart>();
@@ -78,6 +78,7 @@ internal sealed partial class HtmlCompositionSync
             if (_scene.Children.Contains(sound.Element)
                 && HtmlCompositionElements.FindTie(sound.Element)?.ClipId.Value == sound.Text.SoundId
                 && written.Following.FirstOrDefault(t => t.ClipId == sound.Text.ClipId && IsPicture(t)) is { Element: var picture }
+                && ReferenceEquals(picture, sound.Picture)
                 && HasSameTime(picture, sound.Element)
                 && picture.Objects.OfType<SourceVideo>().FirstOrDefault() is { } seen
                 && sound.Element.Objects.OfType<Sound>().FirstOrDefault() is { } heard

@@ -306,7 +306,7 @@ internal static class HtmlCompositionWriter
             || video is not { Name: "video", EndTagStart: >= 0 }
             || video.Find("data-has-audio") is not { } hasAudio
             || HtmlCompositionReader.Read(document).Clips is not { } clips
-            || clips.FirstOrDefault(clip => clip.Id == clipId) is not { Source: { } source })
+            || clips.FirstOrDefault(clip => clip.Id == clipId) is not { Source: { } played })
         {
             return null;
         }
@@ -321,14 +321,17 @@ internal static class HtmlCompositionWriter
             soundId = $"{clipId}{SoundSuffix}-{i}";
         }
 
+        // A variable that picks the file of the video goes on picking that of its sound, and the src beside it is what is left without one.
+        HtmlElement? file = video.Has("src") || video.Has("data-var-src") ? video : video.Children.FirstOrDefault(child => child.Name == "source");
+        HtmlAttribute? variable = file?.Find("data-var-src");
+        string source = (variable is null ? null : file?.GetValue("src")) ?? played;
+
         // On a line of its own, as the video is.
         int line = html.LastIndexOf('\n', Math.Max(0, video.Start - 1)) + 1;
         string indent = html[line..video.Start];
         var inserted = new StringBuilder(string.IsNullOrWhiteSpace(indent) && line > 0 ? (line > 1 && html[line - 2] == '\r' ? "\r\n" : "\n") + indent : string.Empty)
             .Append($"<audio id=\"{EncodeForAttribute(soundId, '"')}\" src=\"{EncodeForAttribute(source, '"')}\"");
-        // A variable that picks the file of the video goes on picking that of its sound.
-        HtmlElement? file = video.Has("src") || video.Has("data-var-src") ? video : video.Children.FirstOrDefault(child => child.Name == "source");
-        foreach (HtmlAttribute? found in s_soundAttributes.Select(video.Find).Prepend(file?.Find("data-var-src")))
+        foreach (HtmlAttribute? found in s_soundAttributes.Select(video.Find).Prepend(variable))
         {
             if (found is { } attribute)
             {

@@ -231,7 +231,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         placement.SoundsApart = [.. placement.SoundsApart.Except(together).Concat(apart)];
-        RememberTakeovers(placement, written);
+        RememberTakeovers(placement, written, together);
         if (written.Problems.Count > 0)
         {
             s_logger.LogInformation("Writing the composition {Path}: {Problems}", placement.Path, string.Join(" ", written.Problems));

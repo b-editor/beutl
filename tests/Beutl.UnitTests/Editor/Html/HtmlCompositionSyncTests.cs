@@ -5127,12 +5127,15 @@ public sealed class HtmlCompositionSyncTests
             _scene.Groups.Clear();
             Element sound = At("demo (audio)");
             int step = 0;
-            Action[] edits = [.. Enumerable.Range(0, 5).Select(_ => CreateEdit(random.Next(12), random.Next(0, 12) * 0.25, random.Next(1, 16) * 0.25))];
+            Action[] edits = [.. Enumerable.Range(0, 5).Select(_ => CreateEdit(random.Next(14), random.Next(0, 12) * 0.25, random.Next(1, 16) * 0.25))];
             try
             {
                 AssertEachPlaceInTheHistory(edits);
-                foreach (Action edit in edits) edit();
-                _sync!.Flush();
+                foreach (Action edit in edits)
+                {
+                    edit();
+                    _sync!.Flush();
+                }
                 string state = State();
                 OpenAgain();
                 _sync!.ReconcileAll();
@@ -5172,6 +5175,16 @@ public sealed class HtmlCompositionSyncTests
                         break;
                     case 10: picture.Length.Value = sound.Length.Value = MediaTime.FromSeconds(length); break;
                     case 11: logo.Start.Value = MediaTime.FromSeconds(at); break;
+                    case 12:
+                        _scene.RemoveChild(picture);
+                        Paste(picture, sound.Start.Value.ToSeconds(), sound.Length.Value.ToSeconds());
+                        break;
+                    case 13:
+                        picture.Start.Value = sound.Start.Value;
+                        picture.Length.Value = sound.Length.Value;
+                        _scene.RemoveChild(logo);
+                        Paste(logo, at);
+                        break;
                 }
             };
 
@@ -5212,6 +5225,26 @@ public sealed class HtmlCompositionSyncTests
             () => At("demo").Length.Value = MediaTime.FromSeconds(1),
             () => sound.Length.Value = MediaTime.FromSeconds(2),
             () => _scene.RemoveChild(At("demo")));
+    }
+
+    // Another picture takes the place of a trimmed one, or of the image while the sound goes back into its video.
+    [TestCase("demo")]
+    [TestCase("logo")]
+    public void Each_place_in_the_history_is_as_it_was_where_a_clip_gets_another_element_beside_a_sound_of_its_own(string replaced)
+    {
+        PlaceMedia();
+        _scene.Groups.Clear();
+        Element picture = At("demo");
+        Element logo = _scene.Children.Single(element => element.Objects.OfType<SourceImage>().Any());
+        AssertEachPlaceInTheHistory(
+            () => picture.Length.Value = MediaTime.FromSeconds(2),
+            () =>
+            {
+                Element old = replaced == "demo" ? picture : logo;
+                if (replaced == "logo") picture.Length.Value = MediaTime.FromSeconds(4);
+                _scene.RemoveChild(old);
+                Paste(old, 0, 4);
+            });
     }
 
     private static IProperty<MediaTime> OffsetPropertyOf(Element element)
