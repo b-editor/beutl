@@ -1,26 +1,26 @@
-<controls:LargeContentDialog x:Class="Beutl.Views.Dialogs.CreateNewScene"
-                            xmlns="https://github.com/avaloniaui"
-                            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                            xmlns:controls="using:Beutl.Controls"
-                            xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-                            xmlns:dialogs="using:Beutl.Views.Dialogs"
-                            xmlns:lang="using:Beutl.Language"
-                            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                            xmlns:vm="using:Beutl.ViewModels.Dialogs"
-                            Title="{x:Static lang:Strings.CreateNewScene}"
-                            d:DesignHeight="500"
-                            d:DesignWidth="420"
-                            x:CompileBindings="True"
-                            x:DataType="vm:CreateNewSceneViewModel"
-                            CloseButtonText="{x:Static lang:Strings.Cancel}"
-                            DefaultButton="Primary"
-                            DialogWidth="420"
-                            FitsContentHeight="True"
-                            IsPrimaryButtonEnabled="{CompiledBinding CanCreate.Value}"
-                            PrimaryButtonText="{x:Static lang:Strings.CreateNew}"
-                            mc:Ignorable="d">
+<dialogs:NewDocumentDialog x:Class="Beutl.Views.Dialogs.CreateNewScene"
+                           xmlns="https://github.com/avaloniaui"
+                           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                           xmlns:controls="using:Beutl.Controls"
+                           xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                           xmlns:dialogs="using:Beutl.Views.Dialogs"
+                           xmlns:lang="using:Beutl.Language"
+                           xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                           xmlns:vm="using:Beutl.ViewModels.Dialogs"
+                           Title="{x:Static lang:Strings.CreateNewScene}"
+                           d:DesignHeight="500"
+                           d:DesignWidth="420"
+                           x:CompileBindings="True"
+                           x:DataType="vm:CreateNewSceneViewModel"
+                           CloseButtonText="{x:Static lang:Strings.Cancel}"
+                           DefaultButton="Primary"
+                           DialogWidth="420"
+                           FitsContentHeight="True"
+                           IsPrimaryButtonEnabled="{CompiledBinding CanCreate.Value}"
+                           PrimaryButtonText="{x:Static lang:Strings.CreateNew}"
+                           mc:Ignorable="d">
     <!-- Scrolls when the window leaves too little room, with the bar in the margin of the dialog. -->
     <ScrollViewer Margin="0,0,-16,0" HorizontalScrollBarVisibility="Disabled">
         <dialogs:NewDocumentFields x:Name="Fields" Margin="0,0,16,0" />
     </ScrollViewer>
-</controls:LargeContentDialog>
+</dialogs:NewDocumentDialog>

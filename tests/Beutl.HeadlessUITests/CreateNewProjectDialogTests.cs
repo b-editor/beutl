@@ -972,6 +972,115 @@ public class CreateNewProjectDialogTests
         return location;
     }
 
+    // The files are written on the UI thread, so a network drive that does not answer held the whole app (#6219).
+    [AvaloniaTest]
+    public async Task The_dialog_waits_for_a_drive_that_does_not_answer()
+    {
+        await TestReset.ResetShellAsync();
+        string location = Path.Combine(Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!, "create-waits");
+        Directory.CreateDirectory(location);
+        using var answered = new ManualResetEventSlim();
+        bool answers = false;
+        Thread? disk = null;
+        var viewModel = new CreateNewProjectViewModel(
+            TestShell.Project,
+            new TestVersionControlInitializer(_ => Task.FromResult(GitAvailability.NotInstalled), (_, _) => Task.FromResult(true)),
+            TestShell.Configuration, location, savedLayouts: [])
+        {
+            QuietTime = TimeSpan.Zero,
+            TryFolder = folder =>
+            {
+                if (answers)
+                {
+                    disk = Thread.CurrentThread;
+                    answered.Set();
+                    NewDocumentValidation.TryFolder(folder);
+                    return;
+                }
+
+                answered.Wait();
+                throw new IOException("away", OperatingSystem.IsWindows() ? unchecked((int)0x80070035) : OperatingSystem.IsMacOS() ? 60 : 110);
+            },
+        };
+        viewModel.Name.Value = "waits";
+        await AnsweredAsync(viewModel);
+        try
+        {
+            await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+            TextBox place = shown.Dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Text == location);
+
+            HeadlessTestHelpers.Click(shown.CreateButton);
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.IsCreating.Value);
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(place.IsEffectivelyEnabled, Is.False);
+                Assert.That(shown.CreateButton.IsEffectivelyEnabled, Is.False);
+                Assert.That(shown.CreateButton.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                    Is.EqualTo(new[] { Strings.CreateNewProject_Creating }));
+            });
+            HeadlessCapture.SaveIfRequested(shown.Window, "new-project-waits", "creating");
+
+            PressKey(shown.Window, PhysicalKey.Escape);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsCreating.Value);
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown.Closed.IsCompleted, Is.False, "A cancel goes back to what was filled in.");
+                Assert.That(place.IsEffectivelyEnabled, Is.True);
+                Assert.That(viewModel.Name.Value, Is.EqualTo("waits"));
+            });
+
+            HeadlessTestHelpers.Click(shown.CreateButton);
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.IsCreating.Value);
+            answered.Set();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !viewModel.IsCreating.Value);
+            HeadlessTestHelpers.Render(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(shown.Closed.IsCompleted, Is.False);
+                Assert.That(DataValidationErrors.GetErrors(place), Is.EqualTo(new[] { Strings.CreateNewProject_NoAnswer }));
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+            });
+            HeadlessCapture.SaveIfRequested(shown.Window, "new-project-waits", "failed");
+
+            // A drive that has answered before the click is over closes the dialog too.
+            answered.Reset();
+            answers = true;
+            using IDisposable answersFirst = viewModel.IsCreating.Where(creating => creating).Subscribe(_ =>
+            {
+                answered.Wait();
+                disk!.Join();
+            });
+            HeadlessTestHelpers.Click(shown.CreateButton);
+            Assert.That(await shown.Closed.WaitAsync(s_answerTimeout), Is.EqualTo(FAContentDialogResult.Primary));
+            await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
+            Assert.That(File.Exists(Path.Combine(location, "waits", "waits.bep")), Is.True);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [Test]
+    public void Trying_a_folder_leaves_the_disk_as_it_was()
+    {
+        string root = Directory.CreateTempSubdirectory("beutl-try").FullName;
+        string file = Path.Combine(root, "file");
+        File.WriteAllText(file, "");
+        try
+        {
+            NewDocumentValidation.TryFolder(Path.Combine(root, "new", "project"));
+
+            Assert.That(() => NewDocumentValidation.TryFolder(Path.Combine(file, "project")), Throws.InstanceOf<IOException>());
+            Assert.That(Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories), Is.EqualTo(new[] { file }));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     // Waits until the running check has been applied.
     private static async Task AnsweredAsync(NewDocumentViewModel viewModel)
     {

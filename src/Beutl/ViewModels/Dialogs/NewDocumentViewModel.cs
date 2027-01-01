@@ -21,6 +21,9 @@ public abstract class NewDocumentViewModel
     private string? _firstNameBase;
     private bool _proposingName;
     private bool _creating;
+    // While the folder is tried, which a cancel ends.
+    private CancellationTokenSource? _trying;
+    private (string Location, string Name, string Text)? _failure;
 
     private protected NewDocumentViewModel(
         string initialLocation, string baseName, Func<string, bool>? directoryExists = null)
@@ -31,6 +34,7 @@ public abstract class NewDocumentViewModel
         Name.Value = baseName + 1;
 
         Name.SetValidateNotifyError(ValidateName);
+        Location.SetValidateNotifyError(ValidateLocation);
         Size.SetValidateNotifyError(NewDocumentValidation.ValidateSize);
         FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
@@ -61,6 +65,7 @@ public abstract class NewDocumentViewModel
                     && NewDocumentValidation.ValidateSize(size) is null
                     && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
                     && samplerate > 0)
+            .CombineLatest(IsCreating, (can, creating) => can && !creating)
             .ToReadOnlyReactivePropertySlim();
         Create = new AsyncReactiveCommand(CanCreate);
 
@@ -110,21 +115,82 @@ public abstract class NewDocumentViewModel
 
     public AsyncReactiveCommand Create { get; }
 
+    /// <summary>Gets whether the document is being created for so long that the dialog says so.</summary>
+    public ReactivePropertySlim<bool> IsCreating { get; } = new();
+
+    // Finds out whether the folder can be made, and throws where it cannot.
+    internal Action<string> TryFolder { get; init; } = NewDocumentValidation.TryFolder;
+
+    // How long it takes before the dialog says so.
+    internal TimeSpan QuietTime { get; init; } = TimeSpan.FromSeconds(0.3);
+
     // Completes once the running check has been applied, for a test to wait for.
     internal Task Checking { get; private set; } = Task.CompletedTask;
 
     // Raised after the first free name has replaced the proposed one, with the one it replaced.
     internal event Action<string>? ProposedNameReplaced;
 
-    // Creates the document, unless it cannot be or the dialog has done so already. Enter reaches a dialog with its button
-    // disabled too, and once more while it closes.
-    internal bool TryCreate()
+    // Creates the document, unless it cannot be or the dialog is doing so already. Enter reaches a dialog with its button
+    // disabled too, and once more while it closes. The files are written on the UI thread, so a network drive that does not
+    // answer is found out before, apart from it. Nothing is created after a cancel, or where the location says what is wrong.
+    internal async Task<bool> TryCreateAsync()
     {
         if (_creating || !CanCreate.Value)
             return false;
 
         _creating = true;
+        (string location, string name) = (Location.Value, Name.Value);
+        string folder = Path.Combine(location, name);
+        _failure = null;
+        Location.ForceValidate();
+        using var trying = new CancellationTokenSource();
+        _trying = trying;
+        try
+        {
+            Task answer = NewDocumentValidation.AskDiskAsync(() => { TryFolder(folder); return true; }, trying.Token);
+            if (await Task.WhenAny(answer, Task.Delay(QuietTime, trying.Token)) != answer && !trying.IsCancellationRequested)
+                IsCreating.Value = true;
+            // Yields even when the answer is already there, as a dialog that is still handling the click does not close.
+            await answer.ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            // It can have been canceled after the disk had answered.
+            trying.Token.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) when (trying.IsCancellationRequested)
+        {
+            return StopCreating();
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Failed to create a folder in {Location}.", location);
+            _failure = (location, name, NewDocumentValidation.DescribeFolderFailure(ex, folder));
+            StopCreating();
+            Location.ForceValidate();
+            return false;
+        }
+
+        StopCreating();
+        // They can have been changed while it was not yet said that they are in use.
+        if (!CanCreate.Value || Location.Value != location || Name.Value != name)
+            return false;
+
+        _creating = true;
         Create.Execute();
+        return true;
+
+        bool StopCreating()
+        {
+            _trying = null;
+            return _creating = IsCreating.Value = false;
+        }
+    }
+
+    // Whether a document was being created, which then goes back to what was filled in.
+    internal bool CancelCreation()
+    {
+        if (_trying is not { } trying)
+            return false;
+
+        trying.Cancel();
         return true;
     }
 
@@ -139,6 +205,10 @@ public abstract class NewDocumentViewModel
            ?? (_answer.Value is { Exists: true } answer && answer.IsAbout(name, Location.Value)
                ? MessageStrings.AlreadyExists
                : null);
+
+    // What was wrong with it when the document was last created there.
+    private string? ValidateLocation(string location)
+        => _failure is { } failure && failure.Location == location && failure.Name == Name.Value ? failure.Text : null;
 
     private void OnNameChanged()
     {
@@ -158,6 +228,7 @@ public abstract class NewDocumentViewModel
         _check?.Cancel();
         _answer.Value = null;
         Name.ForceValidate();
+        Location.ForceValidate();
 
         // A binding can leave either null, and there is then no folder to ask about.
         if (Name.Value is not { } name || Location.Value is not { } location)

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Views.Dialogs;
 
-public sealed partial class CreateNewProject : LargeContentDialog
+public sealed partial class CreateNewProject : NewDocumentDialog
 {
     private static readonly ILogger s_logger = Log.CreateLogger<CreateNewProject>();
 
@@ -40,13 +40,6 @@ public sealed partial class CreateNewProject : LargeContentDialog
         ViewModel?.FinishTemplateDeletion();
     }
 
-    protected override void OnPrimaryButtonClick(FAContentDialogButtonClickEventArgs args)
-    {
-        base.OnPrimaryButtonClick(args);
-        if (ViewModel?.TryCreate() != true)
-            args.Cancel = true;
-    }
-
     // Enter in the search box keeps the dialog open rather than creating the project.
     private void SearchBox_KeyDown(object? sender, KeyEventArgs e)
     {
@@ -67,11 +60,8 @@ public sealed partial class CreateNewProject : LargeContentDialog
         }
 
         viewModel.SelectTemplate(template);
-        if (viewModel.TryCreate())
-        {
-            e.Handled = true;
-            Hide(FAContentDialogResult.Primary);
-        }
+        e.Handled = true;
+        _ = CreateAsync();
     }
 
     private void RenameTemplate_Click(object? sender, RoutedEventArgs e)
