@@ -81,7 +81,6 @@ public sealed partial class BackgroundMatteService
 
     public IReadOnlyList<BackgroundMattePickedSubject> FindPickedSubjects(BackgroundMatteSubject subject, int frame)
     {
-        ArgumentNullException.ThrowIfNull(subject);
         if (subject.Picks is not { } picks || _disposed.IsCancellationRequested)
             return [];
 

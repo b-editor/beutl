@@ -61,7 +61,7 @@ internal sealed class RtpClock(int rate, StreamClock stream)
 
     public int Rate => rate;
 
-    public TimeSpan Delay => stream.Delay;
+    public TimeSpan Delay { get; } = stream.Delay;
 
     // The time of the track beyond 32 bits, for what has come now.
     public long Add(uint timestamp, TimeSpan now)

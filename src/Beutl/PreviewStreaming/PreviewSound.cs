@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Runtime.Versioning;
 using Beutl.Audio;
 using Beutl.Audio.Platforms.XAudio2;
 using Beutl.FFmpegIpc.Protocol.Messages;
@@ -175,16 +176,17 @@ internal sealed class PreviewSoundDevice(IAudioSink sink, params IDisposable[] r
 
     public static PreviewSoundDevice Open()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            var context = new XAudioContext();
-            return Create(context, () => new XAudio2AudioSink(context, AudioChannelLayout.Stereo, useMultichannelBackend: false));
-        }
-        else
-        {
-            var context = new AudioContext();
-            return Create(context, () => new OpenALAudioSink(context, AudioChannelLayout.Stereo));
-        }
+        if (OperatingSystem.IsWindows()) return OpenXAudio2();
+
+        var context = new AudioContext();
+        return Create(context, () => new OpenALAudioSink(context, AudioChannelLayout.Stereo));
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static PreviewSoundDevice OpenXAudio2()
+    {
+        var context = new XAudioContext();
+        return Create(context, () => new XAudio2AudioSink(context, AudioChannelLayout.Stereo, useMultichannelBackend: false));
     }
 
     private static PreviewSoundDevice Create<TSink>(IDisposable context, Func<TSink> create)

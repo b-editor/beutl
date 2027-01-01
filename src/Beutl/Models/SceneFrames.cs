@@ -285,7 +285,7 @@ internal sealed class SceneFrames(FrameStore store, string folder)
             Store.Delete(folder, name => !found.Contains(name.Version));
         }
 
-        return [.. state!.Skipped.Where(static range => range is [var start, var end] && start < end).Select(static range => (range[0], range[1]))];
+        return [.. state!.Skipped!.Where(static range => range is [var start, var end] && start < end).Select(static range => (range[0], range[1]))];
 
         static FrameVersions.Run ParseRun(string text)
         {

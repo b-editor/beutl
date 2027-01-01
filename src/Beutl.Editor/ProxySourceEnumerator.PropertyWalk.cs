@@ -218,7 +218,7 @@ public static partial class ProxySourceEnumerator
             TimeRange? outerWindow = sceneWindow?.AddStart(walkContext!.Placed!.TimeOffset);
             foreach (FileSourceUse source in EnumerateReferencedPropertySources(
                          standInOwner!, standIn, localRange is null ? null : outerWindow?.SubtractStart(standInOwner!.Start), skipDisabledElements,
-                         visitedValues, outerWindow, visitedExpressionProps, LeavePlacement(walkContext, outerWindow)))
+                         visitedValues, outerWindow, visitedExpressionProps, LeavePlacement(walkContext!, outerWindow)))
                 yield return source;
 
             yield break;

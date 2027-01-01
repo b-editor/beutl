@@ -29,7 +29,7 @@ internal sealed partial class PlacementSection : UserControl
     {
         InitializeComponent();
         ((Panel)icons.Parent!).Children.Remove(icons);
-        items.ItemTemplate = new FuncDataTemplate<object>(static _ => true, (item, _) => CreateItem(item));
+        items.ItemTemplate = new FuncDataTemplate<object>((item, _) => CreateItem(item));
         _reorder = new TransformReorder(this, items, overlay);
         PropertyFieldsPanel.SetSharedRow(iconsX, new SharedRowField(null, IconsWidth));
         PropertyFieldsPanel.SetSharedRow(iconsY, new SharedRowField(null, IconsWidth));
