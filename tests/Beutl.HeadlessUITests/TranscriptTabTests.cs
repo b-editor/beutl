@@ -9,6 +9,7 @@ using Beutl.AgentHost;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Configuration;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.TranscriptTab;
@@ -370,21 +371,21 @@ public class TranscriptTabTests
         Assert.That(button.Content, Is.EqualTo(Strings.Transcript_AddSubtitles));
 
         host.Click(button);
-        host.Click(FindTemplate());
+        HeadlessTestHelpers.Click(FindTemplate());
         await HeadlessTestHelpers.WaitUntilAsync(() => host.Model.HasSubtitles);
         Element[] added = host.SubtitleElements;
         Assert.That(added, Has.Length.EqualTo(2));
         Assert.That(button.Content, Is.EqualTo(Strings.Transcript_SubtitleTemplate));
 
         host.Click(button);
-        Assert.That(((FAToggleMenuFlyoutItem)FindTemplate()).IsChecked, Is.True, "the current one has a mark");
-        host.Click(FindTemplate());
+        Assert.That(FindTemplate().IsSelected, Is.True, "the current one has a mark");
+        HeadlessTestHelpers.Click(FindTemplate());
         await HeadlessTestHelpers.WaitUntilAsync(() => !host.SubtitleElements.Contains(added[0]));
         Assert.That(host.SubtitleElements, Has.Length.EqualTo(2));
 
-        Control FindTemplate() => host.Window.GetVisualDescendants().OfType<Control>().Single(
-            static control => control is FAMenuFlyoutItem { Text: var text } && text == Strings.Subtitle_DefaultTemplate
-                || control is FAToggleMenuFlyoutItem { Text: var other } && other == Strings.Subtitle_DefaultTemplate);
+        ListBoxItem FindTemplate() => host.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single()
+            .GetVisualDescendants().OfType<ListBoxItem>().Single(
+                static item => item.DataContext is PinnableLibraryItem { DisplayName: var name } && name == Strings.Subtitle_DefaultTemplate);
     }
 
     [AvaloniaTest]

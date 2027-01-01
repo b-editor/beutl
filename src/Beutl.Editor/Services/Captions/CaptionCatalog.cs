@@ -97,7 +97,10 @@ public sealed class CaptionCatalog
                     item.Descriptor.Name,
                     index),
                 item.ElementFactory,
-                item.PlacementPolicy))
+                item.PlacementPolicy)
+            {
+                Preview = item.Preview,
+            })
             .ToArray();
     }
 

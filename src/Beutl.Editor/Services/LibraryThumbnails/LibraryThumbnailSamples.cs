@@ -21,6 +21,10 @@ internal static class LibraryThumbnailSamples
 {
     public static readonly PixelSize FrameSize = new(1920, 1080);
 
+    public static readonly Color BackdropTop = Color.FromRgb(0x2E, 0x31, 0x3A);
+
+    public static readonly Color BackdropBottom = Color.FromRgb(0x15, 0x16, 0x1A);
+
     // The pictures are kept at two thirds of the size they cover in the frame: a whole frame is 1280 x 720 pixels,
     // four times a thumbnail's width, as captured content is at most.
     private const float PixelsPerUnit = 2f / 3;
@@ -36,7 +40,7 @@ internal static class LibraryThumbnailSamples
         {
             Width = { Value = frameSize.Width },
             Height = { Value = frameSize.Height },
-            Fill = { Value = CreateVerticalGradient(Color.FromRgb(0x2E, 0x31, 0x3A), Color.FromRgb(0x15, 0x16, 0x1A)) },
+            Fill = { Value = CreateVerticalGradient(BackdropTop, BackdropBottom) },
         };
     }
 
