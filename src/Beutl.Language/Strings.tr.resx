@@ -302,6 +302,9 @@
   <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
     <value>Dosyadaki değişiklikler bu kliplere uygulanmadı, çünkü öğeleri veya katmanları kilitli ya da korumalı: {0}</value>
   </data>
+  <data name="HtmlCompositionTextKept" xml:space="preserve">
+    <value>Dosya sonradan değiştirildiği için içeriği olduğu gibi bırakıldı.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Projeyi diskten yeniden açmadan önce kaydedilmemiş düzenlemeleri kaydedin ve etkin dışa aktarmaların bitmesini bekleyin.</value>
   </data>

@@ -510,6 +510,116 @@ public sealed class BeutlAgentWorkspaceHostTests
         Assert.That(opening.Name.Value, Is.EqualTo("Opening 4"));
     }
 
+    private const string Film = """
+        <div data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+        </div>
+        """;
+
+    // An agent changes an HTML composition in its file. Undoing its turn takes that back too, also where nothing else was edited or where clips came
+    // and went after an edit with Beutl's tools. A file that somebody has written since keeps its text, and both sides hear of it (#6525).
+    [TestCase(false, false, false)]
+    [TestCase(true, false, false)]
+    [TestCase(true, true, false)]
+    [TestCase(true, false, true)]
+    [TestCase(false, true, true)]
+    [AvaloniaTest]
+    public async Task UndoingATurnPutsBackTheHtmlItWroteUnlessItWasWrittenSince(bool editsScene, bool changesClips, bool isWrittenSince)
+    {
+        await TestReset.ResetShellAsync();
+        string home = BeutlHomeIsolation.CurrentHome!;
+        string directory = Path.Combine(home, "html-turn-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Film", directory))!;
+        Scene scene = project.Items.OfType<Scene>().Single();
+        TestShell.Editor.ActivateTabItem(scene);
+        HeadlessTestHelpers.Settle();
+        var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        string file = Path.Combine(directory, "film.html");
+        File.WriteAllText(file, Film);
+        await editor.GetRequiredService<SceneFileImporter>().AddAsync(scene, [file], MediaTime.Zero, 0);
+        HeadlessTestHelpers.Settle();
+        editor.HtmlCompositions!.ReconcileAll();
+        editor.HistoryManager.Commit("Add the film");
+
+        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(), "html-turn-token", registryDirectory: Path.Combine(home, "html-turn-endpoint"));
+        TestShell.Editor.AgentHost = endpoint;
+        var bridge = new AgentTabTestBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
+        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint,
+            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
+        var provider = workspace.GetProviders().Single(item => item.Id == "codex");
+        string projectPath = project.Uri!.LocalPath;
+        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Film", workspace.DefaultPermissionMode);
+        string changed = Film.Replace(">Intro<", " style=\"color: red\">Welcome<");
+        if (changesClips)
+        {
+            changed = changed.Replace("data-start=\"1\" data-duration=\"4\" data-track-index=\"2\">Title<", "data-start=\"2\" data-duration=\"4\" data-track-index=\"2\">Title<")
+                .Replace("  <section id=\"intro\"", "  <section id=\"extra\" class=\"clip\" data-start=\"7\" data-duration=\"2\" data-track-index=\"3\">Extra</section>\n  <section id=\"intro\"");
+        }
+        bridge.Script = async (_, ct) =>
+        {
+            if (editsScene) await RenameAsync(endpoint, bridge, ct, (scene, "Agent"));
+            await File.WriteAllTextAsync(file, changed, ct);
+        };
+        var request = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Change the film") { IncludeSceneContext = true };
+        (string, MediaTime, int)[] before = Elements();
+        string name = scene.Name.Value;
+        try
+        {
+            await workspace.RunTurnAsync(editor, projectPath, provider, request,
+                new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+                    (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())),
+                CancellationToken.None);
+
+            var turn = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Single();
+            (string, MediaTime, int)[] after = Elements();
+            Assert.Multiple(() =>
+            {
+                Assert.That(workspace.FindTurnEdits(editor, [turn]), Has.Property("TransactionCount").EqualTo(editsScene ? 2 : 1).And.Property("Obstacle").Null);
+                Assert.That(after.Any(item => item.Item1 == "extra"), Is.EqualTo(changesClips));
+            });
+            string since = changed.Replace("Welcome", "Hi");
+            if (isWrittenSince) File.WriteAllText(file, since);
+
+            var reverted = await workspace.RevertTurnsAsync(editor, new HashSet<Guid> { request.TurnId }, CancellationToken.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(reverted.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
+                Assert.That(reverted.KeptFiles, Is.EqualTo(isWrittenSince ? new[] { file } : []));
+                Assert.That(scene.Name.Value, Is.EqualTo(name));
+                Assert.That(Elements(), Is.EqualTo(before));
+                if (isWrittenSince) Assert.That(File.ReadAllText(file), Does.Contain(">Hi<"));
+                else Assert.That(File.ReadAllText(file), Is.EqualTo(Film));
+            });
+            if (isWrittenSince) return;
+
+            int steps = editor.HistoryManager.RedoCount;
+            for (int i = 0; i < steps; i++) editor.HistoryManager.Redo();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Elements(), Is.EqualTo(after));
+                Assert.That(File.ReadAllText(file), Is.EqualTo(changed));
+            });
+            for (int i = 0; i < steps; i++) editor.HistoryManager.Undo();
+
+            // What the agent writes again is as new to the scene as it was the first time.
+            Assert.That(File.ReadAllText(file), Is.EqualTo(Film));
+            File.WriteAllText(file, changed);
+            editor.HtmlCompositions!.ReadChanged();
+            Assert.That(Elements(), Is.EqualTo(after));
+        }
+        finally
+        {
+            TestShell.Editor.AgentHost = null;
+        }
+
+        (string, MediaTime, int)[] Elements()
+            => [.. scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.ZIndex.Value)).Order()];
+    }
+
     // Renames scenes as an agent does, through the live MCP server.
     private static async Task RenameAsync(
         AgentHostEndpoint endpoint, AgentTabTestBridge bridge, CancellationToken cancellationToken, params (Scene Scene, string Name)[] names)

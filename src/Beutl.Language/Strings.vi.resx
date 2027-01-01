@@ -302,6 +302,9 @@
   <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
     <value>Các thay đổi của tệp không được áp dụng cho các clip này, vì phần tử hoặc lớp của chúng đang bị khóa hoặc được bảo vệ: {0}</value>
   </data>
+  <data name="HtmlCompositionTextKept" xml:space="preserve">
+    <value>Tệp đã được thay đổi sau đó nên nội dung được giữ nguyên.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Hãy lưu các chỉnh sửa chưa lưu và đợi các lượt xuất đang chạy hoàn tất trước khi mở lại dự án từ đĩa.</value>
   </data>

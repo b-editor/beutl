@@ -114,7 +114,11 @@ internal enum AgentTurnRevertResult
 }
 
 // The scenes whose edits stayed, when a turn that edited several scenes could revert only some of them.
-internal sealed record AgentTurnRevert(AgentTurnRevertResult Result, IReadOnlyList<string> UnrevertedScenes);
+internal sealed record AgentTurnRevert(AgentTurnRevertResult Result, IReadOnlyList<string> UnrevertedScenes)
+{
+    // The HTML files that keep what the turn wrote, because somebody else has written them since.
+    public IReadOnlyList<string> KeptFiles { get; init; } = [];
+}
 
 // What scenes hold of turns' edits. Changes describes it to the agent, the newest last. Obstacle says why it cannot be undone,
 // or is null when it can.

@@ -290,6 +290,18 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>What the file held when it was last read or written.</summary>
         public string? LastText { get; set; }
 
+        /// <summary>Another one each time somebody else has changed the file, for undo to know the text that it may replace.</summary>
+        public object Version { get; set; } = new();
+
+        /// <summary>The text that undo or redo gives the file, until it is written.</summary>
+        public string? Replacement { get; set; }
+
+        /// <summary>Whether undo or redo has found a text that it may not replace, until that is said.</summary>
+        public bool IsTextKept { get; set; }
+
+        /// <summary>Whether the file was given another text, which was not read yet.</summary>
+        public bool HasReplacedText { get; set; }
+
         /// <summary>What the file held when others were last told of it, while the scene has only copies of its clips.</summary>
         public string? ShownText { get; set; }
 

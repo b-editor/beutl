@@ -102,6 +102,19 @@ public sealed partial class EditViewModel
         }
     }
 
+    // What was done to the files until now is read, rather than after a moment.
+    internal async Task ReadHtmlCompositionsAsync(CancellationToken cancellationToken)
+    {
+        if (_htmlCompositions is not { } sync)
+        {
+            return;
+        }
+
+        await Task.Run(sync.PrepareAll, cancellationToken);
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
+            () => _disposed ? Task.CompletedTask : HistoryManager.RunAfterEditAsync(sync.ReadChanged, cancellationToken));
+    }
+
     // A composition that an edit added is read before that edit is saved, so that the file of the scene remembers what was read of it
     // also when nothing else is done before the project is closed. Returns what the reading changed in the scene, for the same save: a
     // clip that the file has gained since is remembered as one that the scene has, and would count as deleted without its element.
@@ -176,6 +189,14 @@ public sealed partial class EditViewModel
             }
         }
 
+        public void ReadFileChange(Action read)
+        {
+            if (editor.EditorService.AgentHost?.TurnHistory is { } turns)
+                turns.ReadFileChange(editor.HistoryManager, editor.Scene, read);
+            else
+                read();
+        }
+
         public void Edit(Action action, string name)
             => editor.HistoryManager.ExecuteInTransaction(action, name);
 
@@ -236,6 +257,9 @@ public sealed partial class EditViewModel
                         break;
                     case HtmlCompositionReportKind.LockedElements:
                         notifications.ShowWarning(title, string.Format(Strings.HtmlCompositionLockedElementsFormat, report.Message));
+                        break;
+                    case HtmlCompositionReportKind.TextKept:
+                        notifications.ShowWarning(title, Strings.HtmlCompositionTextKept);
                         break;
                     case HtmlCompositionReportKind.CopiedElements:
                         notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionCopiedElementsFormat, report.Message));

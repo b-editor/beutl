@@ -160,6 +160,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
                     AgentDiagnosticKind.McpUnavailable)),
                 cancellationToken);
         }
+        // What was done to the files of HTML compositions before the turn is not the agent's.
+        await ReadHtmlCompositionsAsync(projectPath);
         var turn = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (edit is not null)
@@ -174,6 +176,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         }
         finally
         {
+            await ReadHtmlCompositionsAsync(projectPath);
             var (edited, scenes) = await Dispatcher.UIThread.InvokeAsync(() => (endpoint.TurnHistory.Finish(turn), turn.CaptureScenes()));
             int count = edited.Sum(edit => edit.Count);
             if (count > 0)
@@ -191,6 +194,23 @@ internal sealed partial class BeutlAgentWorkspaceHost(
                         AgentStrings.HistorySaveFailed));
                 }
                 callbacks.Timeline(entry);
+            }
+        }
+    }
+
+    private async Task ReadHtmlCompositionsAsync(string projectPath)
+    {
+        // A gesture of the user holds up the edits of everyone else, and can take long.
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        foreach (EditViewModel editor in await Dispatcher.UIThread.InvokeAsync(() => endpoint.EditorsOf(projectPath)))
+        {
+            try
+            {
+                await editor.ReadHtmlCompositionsAsync(limit.Token);
+            }
+            catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
+            {
+                s_logger.LogWarning(ex, "Could not read the HTML compositions of a scene around an agent turn.");
             }
         }
     }
@@ -289,15 +309,18 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             return new(AgentTurnRevertResult.Unavailable, []);
 
         var results = new List<(string Scene, AgentTurnRevertResult Result)>();
+        var keptFiles = new List<string>();
         foreach (var (history, scene) in scenes)
         {
             var result = AgentTurnRevertResult.Unavailable;
             if (history is not null && endpoint.FindEditor(history) is { } owner && IsAvailable(owner))
             {
+                owner.HtmlCompositions?.TakeKeptFiles();
                 result = await owner.ExecuteGuardedHistoryMutationAsync(
                     () => canRevert(history),
                     () => owner.IsEnabled.Value ? revert(history) : AgentTurnRevertResult.Unavailable,
                     cancellationToken);
+                keptFiles.AddRange(owner.HtmlCompositions?.TakeKeptFiles() ?? []);
             }
             results.Add((scene, result));
         }
@@ -306,7 +329,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         if (results.Count == 0)
             return new(AgentTurnRevertResult.Unavailable, []);
         if (unreverted.Length == 0)
-            return new(AgentTurnRevertResult.Reverted, []);
+            return new(AgentTurnRevertResult.Reverted, []) { KeptFiles = keptFiles };
         if (unreverted.Length < results.Count)
             return new(AgentTurnRevertResult.PartlyReverted, unreverted);
         return new(results.Any(item => item.Result == AgentTurnRevertResult.HistoryChanged)

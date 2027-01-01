@@ -59,6 +59,24 @@ internal sealed class AgentTurnHistoryTracker
         return turn;
     }
 
+    // Agents write the files of HTML compositions with tools of their own, which Beutl sees only as files that change. One that changes while a turn
+    // runs in its project is the turn's edit. Of several turns nobody can tell which one it was, and then it counts as the user's.
+    internal void ReadFileChange(HistoryManager history, Scene scene, Action read)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        string? project = scene.FindHierarchicalParent<Project>()?.Uri?.LocalPath;
+        Turn[] turns = [.. _activeTurns.Values.Where(turn => project is not null && turn.ProjectFile is { } file
+            && FilePathComparison.AreSameCanonicalPath(file, project))];
+        if (turns is not [var turn])
+        {
+            read();
+            return;
+        }
+
+        using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(turn.ThreadId, turn.Id)))
+            turn.TrackEdit(history, read, scene);
+    }
+
     // The project was renamed, and the turns of its threads go on in it.
     internal void MoveProject(string file, string renamed)
     {
