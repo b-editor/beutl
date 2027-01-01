@@ -26,6 +26,7 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
     internal const string DeleteCommandId = "nodeGraph.delete";
     internal const string FitAllCommandId = "nodeGraph.fitAll";
     internal const string FitSelectionCommandId = "nodeGraph.fitSelection";
+    internal const string RenameCommandId = "nodeGraph.rename";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -41,7 +42,16 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
             }
         },
         Fit(FitAllCommandId, Strings.GraphFitAll, "F", selection: false),
-        Fit(FitSelectionCommandId, Strings.GraphFitSelection, "Shift+F", selection: true)
+        Fit(FitSelectionCommandId, Strings.GraphFitSelection, "Shift+F", selection: true),
+        new ContextCommandDefinition<NodeGraphView>(RenameCommandId, Strings.Rename, "", [new("F2")])
+        {
+            CanExecuteOn = (view, execution) => execution is { KeyEventArgs: { } key, IsFromTextInput: false } && view.FindNodeToRename(key.Source) is not null,
+            ExecuteOnAsync = (view, execution) =>
+            {
+                view.FindNodeToRename(execution.KeyEventArgs!.Source)?.StartRename();
+                return Task.CompletedTask;
+            }
+        }
     ];
 
     private static ContextCommandDefinition<NodeGraphView> Fit(string id, string name, string gesture, bool selection)

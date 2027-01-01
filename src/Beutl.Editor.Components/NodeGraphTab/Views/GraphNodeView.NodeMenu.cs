@@ -22,7 +22,10 @@ public partial class GraphNodeView
     }
 
     private void NodeMenuOpening(object? sender, EventArgs e)
-        => DeleteItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.DeleteCommandId);
+    {
+        DeleteItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.DeleteCommandId);
+        RenameItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.RenameCommandId);
+    }
 
     private void SaveTemplateClick(object? sender, RoutedEventArgs e)
     {
@@ -38,11 +41,13 @@ public partial class GraphNodeView
         flyout.ShowAt(handle);
     }
 
-    private void RenameClick(object? sender, RoutedEventArgs e)
+    private void RenameClick(object? sender, RoutedEventArgs e) => StartRename();
+
+    internal void StartRename()
     {
         if (DataContext is GraphNodeViewModel viewModel)
         {
-            var flyout = new RenameFlyout()
+            var flyout = new RenameFlyout(selectsName: true)
             {
                 Text = viewModel.GraphNode.Name.Value
             };

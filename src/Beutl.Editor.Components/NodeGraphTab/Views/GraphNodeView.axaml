@@ -104,7 +104,8 @@
                             <icons:FluentIconSource Icon="Save" />
                         </ui:FAMenuFlyoutItem.IconSource>
                     </ui:FAMenuFlyoutItem>
-                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="NodeGraph.Rename"
+                    <ui:FAMenuFlyoutItem x:Name="RenameItem"
+                                         usage:UsageTracking.Feature="NodeGraph.Rename"
                                          Click="RenameClick"
                                          IsEnabled="{Binding CanEdit.Value}"
                                          Text="{x:Static lang:Strings.RenameMenu}">

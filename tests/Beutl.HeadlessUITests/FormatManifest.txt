@@ -2885,6 +2885,7 @@ main.undo
 nodeGraph.delete
 nodeGraph.fitAll
 nodeGraph.fitSelection
+nodeGraph.rename
 pathEditor.bend
 pathEditor.cancel
 pathEditor.delete

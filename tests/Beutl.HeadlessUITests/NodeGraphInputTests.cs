@@ -159,6 +159,34 @@ public class NodeGraphInputTests
     }
 
     [AvaloniaTest]
+    public async Task F2_renames_the_focused_or_the_only_selected_node()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
+        GraphNodeView[] views = [.. session.Model.Nodes.Select(node => session.Canvas.Children.OfType<GraphNodeView>().Single(view => view.DataContext == node))];
+        foreach (GraphNodeViewModel node in session.Model.Nodes) node.IsSelected.Value = true;
+        Assert.That(session.Zoom.Focus(), Is.True);
+        Assert.That(session.PressKey(Key.F2).Handled, Is.False, "Two are selected.");
+
+        session.Model.Nodes[0].IsSelected.Value = false;
+        Rename("Result");
+        Assert.That(session.Model.Nodes[1].GraphNode.Name.Value, Is.EqualTo("Result"));
+
+        Assert.That(views[0].FindControl<Border>("handle")!.Focus(), Is.True);
+        Rename("Speed");
+        Assert.That(session.Model.Nodes.Select(node => node.GraphNode.Name.Value), Is.EqualTo(new[] { "Speed", "Result" }));
+
+        void Rename(string name)
+        {
+            Assert.That(session.PressKey(Key.F2).Handled, Is.True);
+            HeadlessTestHelpers.Render(2);
+            var box = (TextBox)session.Window.FocusManager!.GetFocusedElement()!;
+            box.Text = name;
+            session.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            HeadlessTestHelpers.Render(2);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_menu_of_the_graph_fits_it_and_shows_the_keys()
     {
         using GraphSession session = await GraphSession.CreateAsync();

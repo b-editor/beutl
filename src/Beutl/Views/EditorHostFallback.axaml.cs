@@ -324,6 +324,11 @@ public partial class EditorHostFallback : UserControl
             e.Handled = true;
             await OpenRecentProjectAsync(item);
         }
+        else if (e is { Key: Key.F2, KeyModifiers: KeyModifiers.None } && recentList.SelectedItem is RecentProjectItem { IsRemoteOnly: false } project)
+        {
+            e.Handled = true;
+            await ExecuteMainViewModelCommandAsync(vm => vm.ProjectList.RenameAsync(project));
+        }
     }
 
     private async Task OpenRecentProjectAsync(RecentProjectItem item)
