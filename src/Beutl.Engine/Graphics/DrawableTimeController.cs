@@ -92,8 +92,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         {
             (cutOffset, targetDuration) = (clip.UncutOffset, clip.UncutLength);
         }
-        else if (resource.UncutDuration > MediaTime.Zero
-                 && ReferenceEquals(FlowNode.GetClipOwner(this), FlowNode.GetClipOwner(targetDrawable)))
+        else if (resource.UncutDuration > MediaTime.Zero)
         {
             targetDuration = resource.UncutDuration;
         }

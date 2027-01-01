@@ -4215,6 +4215,7 @@ public sealed class ElementSplitSpeedTests
         if (cuts == "layer") _service.Split(_harness.Scene, [layer], MediaTime.FromSeconds(2.1));
         if (cuts.Contains("both")) _service.Split(_harness.Scene, [_harness.Scene.Children.Last(e => e.ZIndex.Value == 0), layer], MediaTime.FromSeconds(2.6));
 
+        Assert.That(_harness.Scene.Children, Has.Count.EqualTo(cuts.Contains("then") ? 5 : cuts == "both" ? 4 : 3));
         Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
         foreach (Element piece in _harness.Scene.Children.ToArray())
         {
@@ -4266,6 +4267,7 @@ public sealed class ElementSplitSpeedTests
 
         _service.Split(_harness.Scene, cutsBoth ? [element, layer] : [layer], MediaTime.FromSeconds(2.6));
 
+        Assert.That(_harness.Scene.Children, Has.Count.EqualTo(cutsBoth ? 4 : 3));
         Assert.That(ParticleCounts(times), Is.EqualTo(uncut));
     }
 

@@ -27,5 +27,13 @@ internal interface ICutClip
 
     /// <summary>The clip that obj is a piece of. An object with a time range of its own did not move with the cut.</summary>
     static ICutClip? Find(EngineObject obj)
-        => FlowNode.GetClipOwner(obj) is ICutClip clip && clip.UncutLength > MediaTime.Zero && clip.Range == obj.TimeRange.Value ? clip : null;
+    {
+        // What is directly in a clip has its range.
+        for (; obj.FindHierarchicalParent<EngineObject>() is { } parent; obj = parent)
+        {
+            if (obj.IsTimeAnchor.Value) return null;
+        }
+
+        return obj.HierarchicalParent is ICutClip clip && clip.UncutLength > MediaTime.Zero ? clip : null;
+    }
 }

@@ -455,7 +455,7 @@ internal sealed partial class MediaTimeMapping
 
         // A piece that plays on as the uncut clip counts in that clip's length instead.
         private bool VariesWithTarget
-            => _targetClock?.ChangesWithElement == true && (_isOther ? _cutLength : _uncutDuration) <= MediaTime.Zero;
+            => _targetClock?.ChangesWithElement == true && _cutLength <= MediaTime.Zero && _uncutDuration <= MediaTime.Zero;
 
         public bool HasSharedClock => _clock.UsesPeerClock || _targetClock?.UsesPeerClock == true;
 
@@ -482,9 +482,8 @@ internal sealed partial class MediaTimeMapping
         // How far the target begins after the uncut one that is played, and how long that one was.
         private (MediaTime Offset, MediaTime Duration) UncutTarget(TimeRange elementRange)
         {
-            TimeRange target = _targetClock!.GetRange(elementRange);
-            if (!_isOther) return (MediaTime.Zero, _uncutDuration > MediaTime.Zero ? _uncutDuration : target.Duration);
-            return _cutLength > MediaTime.Zero ? (_cutOffset, _cutLength) : (MediaTime.Zero, target.Duration);
+            if (_cutLength > MediaTime.Zero) return (_cutOffset, _cutLength);
+            return (MediaTime.Zero, _uncutDuration > MediaTime.Zero ? _uncutDuration : _targetClock!.GetRange(elementRange).Duration);
         }
 
         public Controller WithGridOffset(MediaTime offset)
