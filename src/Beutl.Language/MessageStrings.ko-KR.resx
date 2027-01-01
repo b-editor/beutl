@@ -163,12 +163,6 @@
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>업데이트 확인 시간이 초과되었습니다. 네트워크 연결을 확인하세요.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>유형을 찾을 수 없어 복원할 수 없습니다.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>역직렬화 중 예외가 발생하여 복원할 수 없습니다.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>이 효과는 {0} 안에서는 작동하지 않습니다. 사용하려면 {0} 밖에 배치하세요.</value>
   </data>

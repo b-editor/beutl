@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Editor.Services;
 using Beutl.Serialization;
 
 namespace Beutl.Editor.Components.Helpers;
@@ -23,14 +24,10 @@ public static class FallbackHelper
 
     public static string GetFallbackMessage(object? obj)
     {
-        if (obj is IFallback { Reason: FallbackReason.DeserializationFailed } fallback)
-        {
-            return fallback.ErrorMessage != null
-                ? $"{MessageStrings.RestoreFailedDeserializationError}\n{fallback.ErrorMessage}"
-                : MessageStrings.RestoreFailedDeserializationError;
-        }
+        if (obj is not IFallback fallback) return UndisplayableDataStrings.NeedsUnknownExtension;
 
-        return MessageStrings.RestoreFailedTypeNotFound;
+        string message = MissingContent.Of(fallback).Describe();
+        return fallback is { Reason: FallbackReason.DeserializationFailed, ErrorMessage: { } error } ? $"{message}\n{error}" : message;
     }
 
     public static IObservable<string?> GetFallbackJson<T>(IObservable<T?> value)

@@ -1,4 +1,5 @@
 ﻿using Avalonia.Threading;
+using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
@@ -34,6 +35,8 @@ internal sealed partial class AppRuntime : IExtensionFinder
 
     // Raised with the disposal of a window once its close was accepted while others are open.
     public event Action<MainViewModel, Task>? WindowClosed;
+
+    private readonly ExtensionNames _extensionNames;
 
     // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
     // restricted mode.
@@ -219,6 +222,36 @@ internal sealed partial class AppRuntime : IExtensionFinder
 
     // Opens the Extensions window on what the store has for keyword, over the window used last.
     void IExtensionFinder.Find(string keyword) => OpenExtensions(page => page.OpenSearch(keyword));
+
+    string? IExtensionFinder.FindInstalledName(string packageId) => _extensionNames.FindInstalled(packageId);
+
+    Task<string?> IExtensionFinder.FindNameAsync(string packageId, CancellationToken cancellationToken)
+        => _extensionNames.AskStoreAsync(packageId, cancellationToken);
+
+    void IExtensionFinder.Show(string packageId)
+    {
+        if (_extensionNames.FindInstalled(packageId) is not null)
+            OpenExtensionsLibrary(checkUpdates: false);
+        else if (_extensionNames.FindAnswer(packageId) is { } package)
+            OpenExtensions(page => page.OpenPackage(package, version: null));
+        else
+            OpenExtensions(page => page.OpenSearch(packageId));
+    }
+
+    async void IExtensionFinder.CheckForUpdates()
+    {
+        if (LastUsedWindow is not { } window) return;
+
+        var notifications = window.Services.GetRequiredService<INotificationService>();
+        try
+        {
+            await CheckForUpdatesTask.CheckNowAsync(ApiApplication, window.Services.GetRequiredService<AppUpdateController>(), notifications);
+        }
+        catch (Exception ex)
+        {
+            await ex.Handle(notifications);
+        }
+    }
 
     private async void OpenExtensions(Action<ExtensionsPage> show)
     {

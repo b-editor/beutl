@@ -7,6 +7,66 @@
   <data name="Title" xml:space="preserve">
     <value>Nicht darstellbare Daten</value>
   </data>
+  <data name="Element" xml:space="preserve">
+    <value>Nicht darstellbares Element</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>Nicht darstellbarer Effekt</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Nicht darstellbares Objekt</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>Zum Anzeigen wird die Erweiterung „{0}“ benötigt.</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>Zum Anzeigen wird eine Erweiterung benötigt.</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>Zum Anzeigen wird eine Erweiterung benötigt, die es im Store nicht gibt.</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>Die installierte Version der Erweiterung „{0}“ kann dies nicht anzeigen.</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>Dies wurde mit einer neueren Version von Beutl erstellt.</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>Die Daten sind beschädigt und konnten nicht geladen werden.</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>Beim Speichern bleibt der Inhalt im Projekt erhalten.</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>Erweiterung anzeigen</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Nach Updates suchen</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl ist auf dem neuesten Stand.</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>„{0}“ wird benötigt</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>„{0}“ kann dies nicht anzeigen</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>Erweiterung nicht gefunden</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>Ein neueres Beutl wird benötigt</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>Beschädigte Daten</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>Nicht darstellbar: {0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve">
     <value>Gesamtes Projekt</value>
   </data>
@@ -21,9 +81,6 @@
   </data>
   <data name="EmptyDescription" xml:space="preserve">
     <value>Fehlende Typen und Daten, die der Editor nicht darstellen kann, erscheinen hier.</value>
-  </data>
-  <data name="Locate" xml:space="preserve">
-    <value>Suchen</value>
   </data>
   <data name="ShowDetails" xml:space="preserve">
     <value>Details anzeigen</value>
@@ -59,7 +116,7 @@
     <value>Verworfener Wert</value>
   </data>
   <data name="TypeName" xml:space="preserve">
-    <value>Serialisierter Typ ($type)</value>
+    <value>Typname</value>
   </data>
   <data name="UnknownKeys" xml:space="preserve">
     <value>Unbekannte Schlüssel</value>

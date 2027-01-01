@@ -66,6 +66,7 @@ internal sealed partial class AppRuntime
                 typeof(Beutl.Graphics.Drawable)),
             CaptionPresentationDefaults.ElementFactory);
         ApiApplication = new BeutlApiApplication(_authHttpClient, ExtensionProvider, Configuration.ViewConfig, Configuration.UpdateConfig, AppServices);
+        _extensionNames = new ExtensionNames(ApiApplication);
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
         RuntimeComponentInstaller? nodeInstaller = appServices.GetRequiredService<RuntimeComponentManager>().Find(NodeComponent.ComponentId);

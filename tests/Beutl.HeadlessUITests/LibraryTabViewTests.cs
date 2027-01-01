@@ -437,6 +437,14 @@ public sealed class LibraryTabViewTests
         public void Find(string keyword) => Keyword = keyword;
 
         public object? GetService(Type serviceType) => serviceType == typeof(IExtensionFinder) ? this : null;
+
+        public string? FindInstalledName(string packageId) => throw new NotSupportedException();
+
+        public Task<string?> FindNameAsync(string packageId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void Show(string packageId) => throw new NotSupportedException();
+
+        public void CheckForUpdates() => throw new NotSupportedException();
     }
 
     private sealed class Scope : IDisposable

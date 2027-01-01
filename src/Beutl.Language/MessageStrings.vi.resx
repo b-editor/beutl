@@ -163,12 +163,6 @@ vì tên mới trùng với một thư mục có sẵn.</value>
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>Kiểm tra cập nhật đã hết thời gian chờ. Vui lòng kiểm tra kết nối mạng.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Không thể khôi phục vì không tìm thấy kiểu.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Không thể khôi phục vì đã xảy ra ngoại lệ khi giải tuần tự hóa.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Hiệu ứng này không có tác dụng bên trong {0}. Hãy đặt nó ở ngoài {0} để sử dụng.</value>
   </data>

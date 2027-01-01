@@ -7,6 +7,66 @@
   <data name="Title" xml:space="preserve">
     <value>Dữ liệu không thể hiển thị</value>
   </data>
+  <data name="Element" xml:space="preserve">
+    <value>Phần tử không thể hiển thị</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>Hiệu ứng không thể hiển thị</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Mục không thể hiển thị</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>Cần tiện ích mở rộng "{0}" để hiển thị.</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>Cần một tiện ích mở rộng để hiển thị.</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>Cần một tiện ích mở rộng để hiển thị, nhưng không tìm thấy trong cửa hàng.</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>Phiên bản đã cài của tiện ích mở rộng "{0}" không thể hiển thị mục này.</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>Được tạo bằng phiên bản Beutl mới hơn.</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>Dữ liệu bị hỏng nên không thể tải.</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>Nội dung vẫn được giữ khi bạn lưu dự án.</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>Hiện tiện ích mở rộng</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Kiểm tra bản cập nhật</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl đã là phiên bản mới nhất.</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>Cần "{0}"</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>"{0}" không thể hiển thị</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>Không tìm thấy tiện ích mở rộng</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>Cần Beutl mới hơn</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>Dữ liệu bị hỏng</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>Không thể hiển thị: {0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve">
     <value>Toàn bộ dự án</value>
   </data>
@@ -21,9 +81,6 @@
   </data>
   <data name="EmptyDescription" xml:space="preserve">
     <value>Các kiểu bị thiếu và dữ liệu mà trình chỉnh sửa không thể hiển thị sẽ xuất hiện ở đây.</value>
-  </data>
-  <data name="Locate" xml:space="preserve">
-    <value>Định vị</value>
   </data>
   <data name="ShowDetails" xml:space="preserve">
     <value>Hiện chi tiết</value>
@@ -59,7 +116,7 @@
     <value>Giá trị đã bị bỏ</value>
   </data>
   <data name="TypeName" xml:space="preserve">
-    <value>Kiểu tuần tự hóa ($type)</value>
+    <value>Tên kiểu</value>
   </data>
   <data name="UnknownKeys" xml:space="preserve">
     <value>Khóa không xác định</value>

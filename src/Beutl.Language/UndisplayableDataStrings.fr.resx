@@ -7,6 +7,66 @@
   <data name="Title" xml:space="preserve">
     <value>Données non affichables</value>
   </data>
+  <data name="Element" xml:space="preserve">
+    <value>Élément impossible à afficher</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>Effet impossible à afficher</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Objet impossible à afficher</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>L'extension « {0} » est nécessaire pour l'afficher.</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>Une extension est nécessaire pour l'afficher.</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>Une extension est nécessaire pour l'afficher, mais elle est introuvable dans la boutique.</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>La version installée de l'extension « {0} » ne peut pas l'afficher.</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>Créé avec une version plus récente de Beutl.</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>Les données sont endommagées et n'ont pas pu être chargées.</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>Le contenu est conservé à l'enregistrement du projet.</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>Afficher l'extension</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Rechercher les mises à jour</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl est à jour.</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>« {0} » est nécessaire</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>« {0} » ne peut pas les afficher</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>Extension introuvable</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>Un Beutl plus récent est nécessaire</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>Données endommagées</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>Impossibles à afficher : {0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve">
     <value>Projet entier</value>
   </data>
@@ -21,9 +81,6 @@
   </data>
   <data name="EmptyDescription" xml:space="preserve">
     <value>Les types manquants et les données que l'éditeur ne peut pas afficher apparaîtront ici.</value>
-  </data>
-  <data name="Locate" xml:space="preserve">
-    <value>Localiser</value>
   </data>
   <data name="ShowDetails" xml:space="preserve">
     <value>Afficher les détails</value>
@@ -59,7 +116,7 @@
     <value>Valeur ignorée</value>
   </data>
   <data name="TypeName" xml:space="preserve">
-    <value>Type sérialisé ($type)</value>
+    <value>Nom du type</value>
   </data>
   <data name="UnknownKeys" xml:space="preserve">
     <value>Clés inconnues</value>

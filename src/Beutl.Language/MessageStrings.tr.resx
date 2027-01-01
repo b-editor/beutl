@@ -163,12 +163,6 @@
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>Güncelleme denetimi zaman aşımına uğradı. Lütfen ağ bağlantınızı kontrol edin.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Tür bulunamadığından geri yüklenemedi.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Seri durumdan çıkarma sırasında bir istisna oluştuğundan geri yüklenemedi.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Bu efekt, {0} içinde hiçbir şey yapmaz. Kullanmak için onu {0} dışına yerleştirin.</value>
   </data>

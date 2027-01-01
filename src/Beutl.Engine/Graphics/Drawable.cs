@@ -10,6 +10,7 @@ using Beutl.Serialization;
 
 namespace Beutl.Graphics;
 
+[Display(Name = nameof(UndisplayableDataStrings.Element), ResourceType = typeof(UndisplayableDataStrings))]
 public sealed partial class FallbackDrawable : Drawable, IFallback
 {
     public new partial class Resource

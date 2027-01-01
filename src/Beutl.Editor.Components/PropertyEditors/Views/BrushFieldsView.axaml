@@ -91,7 +91,7 @@
         </Border>
 
         <!--  Without its own margin, so that its text starts where the tabs do.  -->
-        <cviews:FallbackObjectView Margin="-8" DataContext="{Binding Owner}" IsVisible="{Binding IsFallback.Value}" />
+        <cviews:FallbackObjectView DataContext="{Binding Owner}" IsVisible="{Binding IsFallback.Value}" />
 
         <ItemsControl Classes="fields" IsVisible="{Binding Fields.Count}" ItemsSource="{Binding Fields}" />
 

@@ -328,6 +328,8 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         return _parent.GetService(serviceType);
     }
 
+    public IObservable<IFallback?> GetFallback() => Observable.ReturnThenNever(Model as IFallback);
+
     public IObservable<string?> GetJsonString()
         => FallbackHelper.GetFallbackJson(Observable.ReturnThenNever<EngineObject?>(Model));
 

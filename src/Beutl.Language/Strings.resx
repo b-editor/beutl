@@ -1236,7 +1236,7 @@
     <value>Counts the times of the keyframes from the start of the timeline, not of the element. They stay where they are when the element moves.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
-    <value>Edit Json</value>
+    <value>Edit JSON</value>
   </data>
   <data name="AddNode" xml:space="preserve">
     <value>Add Node</value>

@@ -5,12 +5,71 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Title" xml:space="preserve"><value>Undisplayable Data</value></data>
+  <data name="Element" xml:space="preserve">
+    <value>Element that cannot be shown</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>Effect that cannot be shown</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Item that cannot be shown</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>The extension "{0}" is needed to show this.</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>An extension is needed to show this.</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>An extension is needed to show this, but the store does not have it.</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>The installed version of the extension "{0}" cannot show this.</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>This was made with a newer version of Beutl.</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>The data is damaged and could not be loaded.</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>It stays in the project when you save.</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>Show extension</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl is up to date.</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>"{0}" is needed</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>"{0}" cannot show these</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>Extension not found</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>A newer Beutl is needed</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>Damaged data</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>Cannot be shown: {0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve"><value>Whole project</value></data>
   <data name="CurrentScene" xml:space="preserve"><value>Current scene</value></data>
   <data name="Scope" xml:space="preserve"><value>Scan scope</value></data>
   <data name="NoIssues" xml:space="preserve"><value>No undisplayable data found</value></data>
   <data name="EmptyDescription" xml:space="preserve"><value>Missing types and data the editor cannot display will appear here.</value></data>
-  <data name="Locate" xml:space="preserve"><value>Locate</value></data>
   <data name="ShowDetails" xml:space="preserve"><value>Show details</value></data>
   <data name="TypeNotFound" xml:space="preserve"><value>Missing type</value></data>
   <data name="DeserializationFailed" xml:space="preserve"><value>Load failed</value></data>
@@ -22,7 +81,7 @@
   <data name="UnknownExpressions" xml:space="preserve"><value>Unknown expressions</value></data>
   <data name="LossyEasing" xml:space="preserve"><value>Substituted easing</value></data>
   <data name="DroppedValue" xml:space="preserve"><value>Dropped value</value></data>
-  <data name="TypeName" xml:space="preserve"><value>Serialized type ($type)</value></data>
+  <data name="TypeName" xml:space="preserve"><value>Type name</value></data>
   <data name="UnknownKeys" xml:space="preserve"><value>Unknown keys</value></data>
   <data name="JsonPreview" xml:space="preserve"><value>Original JSON</value></data>
   <data name="OriginalFileContents" xml:space="preserve"><value>Original file contents</value></data>

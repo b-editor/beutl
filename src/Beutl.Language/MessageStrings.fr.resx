@@ -163,12 +163,6 @@ car le nouveau nom entre en conflit avec un dossier existant.</value>
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>La vérification des mises à jour a expiré. Veuillez vérifier votre connexion réseau.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Restauration impossible, car le type est introuvable.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Restauration impossible, car une exception s'est produite pendant la désérialisation.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Cet effet n'a aucun effet à l'intérieur de {0}. Placez-le en dehors de {0} pour l'utiliser.</value>
   </data>

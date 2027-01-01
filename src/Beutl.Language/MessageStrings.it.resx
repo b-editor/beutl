@@ -163,12 +163,6 @@ perché il nuovo nome è in conflitto con una cartella esistente.</value>
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>Tempo scaduto per la verifica degli aggiornamenti. Controllare la connessione di rete.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Impossibile ripristinare perché il tipo non è stato trovato.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Impossibile ripristinare perché si è verificata un'eccezione durante la deserializzazione.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Questo effetto non ha alcun effetto dentro {0}. Per usarlo, collocarlo fuori da {0}.</value>
   </data>

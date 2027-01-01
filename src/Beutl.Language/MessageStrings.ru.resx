@@ -163,12 +163,6 @@
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>Время проверки обновлений истекло. Проверьте подключение к сети.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Не удалось восстановить, так как тип не найден.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Не удалось восстановить из-за исключения при десериализации.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Внутри {0} этот эффект ничего не делает. Разместите его вне {0}, чтобы использовать.</value>
   </data>

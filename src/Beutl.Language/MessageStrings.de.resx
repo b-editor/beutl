@@ -163,12 +163,6 @@ weil der neue Name mit einem vorhandenen Ordner kollidiert.</value>
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>Zeitüberschreitung bei der Update-Prüfung. Bitte prüfen Sie Ihre Netzwerkverbindung.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Wiederherstellung nicht möglich, weil der Typ nicht gefunden wurde.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Wiederherstellung nicht möglich, weil bei der Deserialisierung eine Ausnahme aufgetreten ist.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Dieser Effekt bewirkt innerhalb von {0} nichts. Platzieren Sie ihn außerhalb von {0}, um ihn zu verwenden.</value>
   </data>

@@ -1,9 +1,12 @@
-﻿using Beutl.Audio.Graph;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Audio.Graph;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.Serialization;
 
 namespace Beutl.Audio.Effects;
 
+[Display(Name = nameof(UndisplayableDataStrings.Effect), ResourceType = typeof(UndisplayableDataStrings))]
 public sealed partial class FallbackAudioEffect : AudioEffect, IFallback
 {
     // An effect whose type did not load passes its input on unchanged.

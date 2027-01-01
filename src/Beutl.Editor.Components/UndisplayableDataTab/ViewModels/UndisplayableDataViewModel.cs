@@ -1,6 +1,6 @@
-﻿using System.Reactive;
+﻿using System.Globalization;
+using System.Reactive;
 using System.Text.Json.Nodes;
-using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Logging;
@@ -21,10 +21,10 @@ public sealed class UndisplayableDataRow
     }
 
     internal UndisplayableDataEntry Entry { get; }
+    public string Title => Entry.Title;
+    public string Place => Entry.Place;
     public string Breadcrumb => Entry.Breadcrumb;
     public string Label => UndisplayableDataEntry.GetKindLabel(Entry.Kind, Entry.IsUnreadableElement, Entry.IsLegacyNodeTree);
-    public StatusLabelKind Status => Entry.Kind == UndisplayableDataKind.DeserializationFailed
-        ? StatusLabelKind.Critical : StatusLabelKind.Caution;
     public bool CanLocate => Entry.Scene is not null;
     public bool IsRecoveryProtected => Entry.IsRecoveryProtected;
     public string? TypeName => Entry.TypeName;
@@ -49,11 +49,48 @@ public sealed class UndisplayableDataRow
            && Entry.UnknownKeys.SequenceEqual(entry.UnknownKeys);
 }
 
+// The data that cannot be shown for one reason, with what the user can do about it.
+public sealed class UndisplayableDataGroup : IDisposable
+{
+    internal UndisplayableDataGroup(MissingContent cause, IExtensionFinder? finder)
+    {
+        Cause = new MissingContentViewModel(cause, finder);
+    }
+
+    internal MissingContentViewModel Cause { get; }
+
+    public IReadOnlyReactiveProperty<string> Title => Cause.Title;
+
+    public IReadOnlyReactiveProperty<string?> ActionText => Cause.ActionText;
+
+    public ReactivePropertySlim<IReadOnlyList<UndisplayableDataRow>> Rows { get; } = new([]);
+
+    public ReactivePropertySlim<string> Count { get; } = new(string.Empty);
+
+    internal void Show(IReadOnlyList<UndisplayableDataRow> rows)
+    {
+        if (Rows.Value.SequenceEqual(rows)) return;
+
+        Rows.Value = rows;
+        Count.Value = string.Format(CultureInfo.CurrentCulture, UndisplayableDataStrings.GroupCount, rows.Count);
+    }
+
+    public void Act() => Cause.Act();
+
+    public void Dispose()
+    {
+        Cause.Dispose();
+        Rows.Dispose();
+        Count.Dispose();
+    }
+}
+
 public sealed class UndisplayableDataViewModel : IToolContext
 {
     private static readonly ILogger s_logger = Log.CreateLogger<UndisplayableDataViewModel>();
     private readonly IUndisplayableDataNavigator _navigator;
     private readonly Scene _scene;
+    private readonly IExtensionFinder? _extensions;
     private readonly CompositeDisposable _disposables = [];
     private bool _disposed;
 
@@ -61,6 +98,7 @@ public sealed class UndisplayableDataViewModel : IToolContext
     {
         _scene = scene;
         _navigator = navigator;
+        _extensions = editor.GetService<IExtensionFinder>();
 
         var projects = Observable.Merge(
                 Observable.FromEventPattern<HierarchyAttachmentEventArgs>(
@@ -95,6 +133,8 @@ public sealed class UndisplayableDataViewModel : IToolContext
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
     public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>(UndisplayableDataStrings.Title);
     public ReactivePropertySlim<IReadOnlyList<UndisplayableDataRow>> Rows { get; } = new([]);
+    // The same rows by what each of them needs.
+    public ReactivePropertySlim<IReadOnlyList<UndisplayableDataGroup>> Groups { get; } = new([]);
     public ReactivePropertySlim<bool> CurrentSceneOnly { get; } = new();
     public ReactivePropertySlim<bool> HasProject { get; } = new();
     public ReactivePropertySlim<bool> IsEmpty { get; } = new();
@@ -160,8 +200,29 @@ public sealed class UndisplayableDataViewModel : IToolContext
                 rows[i] = new(entry);
             }
         }
-        if (!oldRows.SequenceEqual(rows)) Rows.Value = rows;
+        if (!oldRows.SequenceEqual(rows))
+        {
+            Rows.Value = rows;
+            Group(rows);
+        }
+
         IsEmpty.Value = entries.Count == 0 && !ScanFailed.Value;
+    }
+
+    // A group stays while it has rows, as it can have asked the store for the name of its extension.
+    private void Group(IReadOnlyList<UndisplayableDataRow> rows)
+    {
+        IReadOnlyList<UndisplayableDataGroup> shown = Groups.Value;
+        var groups = new List<UndisplayableDataGroup>();
+        foreach (IGrouping<MissingContent, UndisplayableDataRow> cause in rows.GroupBy(row => row.Entry.Cause).OrderBy(cause => cause.Key.Cause))
+        {
+            UndisplayableDataGroup group = shown.FirstOrDefault(group => group.Cause.Content == cause.Key) ?? new(cause.Key, _extensions);
+            group.Show([.. cause]);
+            groups.Add(group);
+        }
+
+        if (!shown.SequenceEqual(groups)) Groups.Value = groups;
+        foreach (UndisplayableDataGroup gone in shown.Except(groups)) gone.Dispose();
     }
 
     private static Dictionary<RowLookupKey, List<int>> BuildRowIndex(IReadOnlyList<UndisplayableDataRow> oldRows)
@@ -218,6 +279,8 @@ public sealed class UndisplayableDataViewModel : IToolContext
         _disposed = true;
         _disposables.Dispose();
         Rows.Dispose();
+        foreach (UndisplayableDataGroup group in Groups.Value) group.Dispose();
+        Groups.Dispose();
         CurrentSceneOnly.Dispose();
         HasProject.Dispose();
         IsEmpty.Dispose();

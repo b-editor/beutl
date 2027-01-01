@@ -1231,7 +1231,7 @@
     <value>キーフレームの時刻を、要素の先頭ではなくタイムラインの先頭から数えます。要素を移動しても、キーフレームの時刻は変わりません。</value>
   </data>
   <data name="EditJson" xml:space="preserve">
-    <value>Jsonを編集</value>
+    <value>JSONを編集</value>
   </data>
   <data name="AddNode" xml:space="preserve">
     <value>ノードを追加</value>
