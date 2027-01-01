@@ -551,7 +551,7 @@ public sealed partial class ElementPanelTests
         Vector3Editor<float>[] rows = [.. panel.View.GetVisualDescendants().OfType<Vector3Editor<float>>()];
         Assert.Multiple(() =>
         {
-            Assert.That(rows.Select(row => row.Header), Is.EqualTo(new[] { GraphicsStrings.Rotation3DTransform, GraphicsStrings.Center }));
+            Assert.That(rows.Select(row => row.Header), Is.EqualTo(new[] { $"{GraphicsStrings.Rotation3DTransform} (°)", GraphicsStrings.Center }));
             Assert.That(rows.Select(row => row.EditorStyle), Is.All.EqualTo(PropertyEditorStyle.Field));
             Assert.That(panel.Editor(rotation.RotationZ), Is.SameAs(rows[0].DataContext));
         });
