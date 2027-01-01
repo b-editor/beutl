@@ -7,8 +7,9 @@ namespace Beutl.ViewModels;
 
 public partial class PlayerViewModel
 {
-    // For tests: the audio pass and how many passes the loop keeps, or null when no loop is playing.
-    internal (PlaybackRange Range, int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState()
+    // For tests: the active audio pass and how many passes the loop keeps, or null when no loop is playing.
+    internal (PlaybackRange Range, int AudioPassPosition, long AudioPassSample, long AudioPassEndSample, int RetainedPassCount)?
+        GetLoopPlaybackState()
         => Volatile.Read(ref _activeTicker)?.GetLoopPlaybackState();
 
     // Drives one playback run from the frame timer until playback stops, the renderer fails or the scene ends.
@@ -91,12 +92,13 @@ public partial class PlayerViewModel
             _retired = true;
         }
 
-        public (PlaybackRange Range, int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState()
+        public (PlaybackRange Range, int AudioPassPosition, long AudioPassSample, long AudioPassEndSample,
+            int RetainedPassCount)? GetLoopPlaybackState()
         {
             if (_loop == null) return null;
 
             ComputeExpectFrame(out LoopPlayback.Pass pass);
-            return (pass.Range, pass.Position, _loop.RetainedPassCount);
+            return (pass.Range, pass.Position, pass.Sample, pass.EndSample, _loop.RetainedPassCount);
         }
 
         private int ComputeExpectFrame(out LoopPlayback.Pass pass)

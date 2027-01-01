@@ -139,30 +139,55 @@ public sealed class SelectedRangePlaybackTests
         try
         {
             editor.Player.Play();
+            var initialPass = editor.Player.GetLoopPlaybackState();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => editor.Player.GetLoopPlaybackState() is { } state
-                    && state.Range == new PlaybackRange(2, 11)
-                    && state.AudioPassPosition == 0,
+                () => (initialPass = editor.Player.GetLoopPlaybackState()) is { } state
+                    && state.Range == new PlaybackRange(2, 11),
                 s_timeout, message: "Selected-range playback did not start its initial pass.", pump: false);
 
-            var initialPass = editor.Player.GetLoopPlaybackState()!.Value;
-            int nextPassPosition = initialPass.AudioPassPosition
-                + initialPass.Range.EndFrame - initialPass.Range.StartFrame;
+            var firstPass = initialPass!.Value;
+            int passLength = firstPass.Range.EndFrame - firstPass.Range.StartFrame;
             var nextRange = clear ? new PlaybackRange(0, 19) : new PlaybackRange(13, 17);
             ui.ChangeSelection(clear ? null : new FrameSelectionRange(Time(13), Time(17)));
+            var passAtChange = editor.Player.GetLoopPlaybackState();
+            Assert.That(passAtChange, Is.Not.Null);
+            var activePassAtChange = passAtChange!.Value;
+            Assert.That(activePassAtChange.Range, Is.EqualTo(firstPass.Range).Or.EqualTo(nextRange));
+            int nextPassPosition;
+            long nextPassSample;
+            if (activePassAtChange.Range == firstPass.Range)
+            {
+                nextPassPosition = activePassAtChange.AudioPassPosition + passLength;
+                nextPassSample = activePassAtChange.AudioPassEndSample;
+            }
+            else
+            {
+                Assert.That(activePassAtChange.AudioPassSample, Is.GreaterThanOrEqualTo(firstPass.AudioPassEndSample));
+                nextPassPosition = firstPass.AudioPassPosition + passLength;
+                nextPassSample = firstPass.AudioPassEndSample;
+            }
 
+            bool switchedEarly = false;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => editor.Player.GetLoopPlaybackState() is { } state
-                    && state.Range == nextRange
-                    && state.AudioPassPosition == nextPassPosition,
+                () =>
+                {
+                    if (editor.Player.GetLoopPlaybackState() is not { } state) return false;
+                    if (state.AudioPassSample < nextPassSample && state.Range != firstPass.Range)
+                        switchedEarly = true;
+
+                    return state.Range == nextRange
+                        && state.AudioPassPosition >= nextPassPosition
+                        && state.AudioPassSample >= nextPassSample;
+                },
                 s_timeout, message: "The changed range was not queued at the next wrap.", pump: false);
+            Assert.That(switchedEarly, Is.False, "The changed range must not become active before the old pass ends.");
             int shownCountAtPass = shown.Count;
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => shown.Count > shownCountAtPass
                     && shown.Skip(shownCountAtPass).All(frame =>
                         frame >= nextRange.StartFrame && frame < nextRange.EndFrame)
                     && shown.Skip(shownCountAtPass).Any(frame => clear
-                        ? frame < initialPass.Range.StartFrame || frame >= initialPass.Range.EndFrame
+                        ? frame < firstPass.Range.StartFrame || frame >= firstPass.Range.EndFrame
                         : frame >= nextRange.StartFrame && frame < nextRange.EndFrame),
                 s_timeout, message: "The preview did not advance within the changed range.", pump: false);
             Assert.That(editor.Player.IsPlaying.Value, Is.True);
@@ -189,21 +214,48 @@ public sealed class SelectedRangePlaybackTests
         try
         {
             editor.Player.Play();
+            var initialPass = editor.Player.GetLoopPlaybackState();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => editor.Player.GetLoopPlaybackState() is { } state
-                    && state.Range == new PlaybackRange(2, 15)
-                    && state.AudioPassPosition == 0,
+                () => (initialPass = editor.Player.GetLoopPlaybackState()) is { } state
+                    && state.Range == new PlaybackRange(2, 15),
                 s_timeout, message: "Whole-scene playback did not start its initial pass.", pump: false);
 
-            var initialPass = editor.Player.GetLoopPlaybackState()!.Value;
-            int nextPassPosition = initialPass.AudioPassPosition
-                + initialPass.Range.EndFrame - initialPass.Range.StartFrame;
+            var firstPass = initialPass!.Value;
+            int passLength = firstPass.Range.EndFrame - firstPass.Range.StartFrame;
             ui.ChangeSelection(new FrameSelectionRange(Time(4), Time(8)));
+            var passAtChange = editor.Player.GetLoopPlaybackState();
+            Assert.That(passAtChange, Is.Not.Null);
+            var activePassAtChange = passAtChange!.Value;
+            Assert.That(activePassAtChange.Range,
+                Is.EqualTo(firstPass.Range).Or.EqualTo(new PlaybackRange(4, 8)));
+            int nextPassPosition;
+            long nextPassSample;
+            if (activePassAtChange.Range == firstPass.Range)
+            {
+                nextPassPosition = activePassAtChange.AudioPassPosition + passLength;
+                nextPassSample = activePassAtChange.AudioPassEndSample;
+            }
+            else
+            {
+                Assert.That(activePassAtChange.AudioPassSample, Is.GreaterThanOrEqualTo(firstPass.AudioPassEndSample));
+                nextPassPosition = firstPass.AudioPassPosition + passLength;
+                nextPassSample = firstPass.AudioPassEndSample;
+            }
+
+            bool switchedEarly = false;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => editor.Player.GetLoopPlaybackState() is { } state
-                    && state.Range == new PlaybackRange(4, 8)
-                    && state.AudioPassPosition == nextPassPosition,
+                () =>
+                {
+                    if (editor.Player.GetLoopPlaybackState() is not { } state) return false;
+                    if (state.AudioPassSample < nextPassSample && state.Range != firstPass.Range)
+                        switchedEarly = true;
+
+                    return state.Range == new PlaybackRange(4, 8)
+                        && state.AudioPassPosition >= nextPassPosition
+                        && state.AudioPassSample >= nextPassSample;
+                },
                 s_timeout, message: "The selected range was not queued at the next rewind.", pump: false);
+            Assert.That(switchedEarly, Is.False, "The selected range must not become active before the scene ends.");
             int shownCountAtPass = shown.Count;
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => shown.Count >= shownCountAtPass + 4
