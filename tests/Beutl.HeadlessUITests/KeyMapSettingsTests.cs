@@ -55,6 +55,14 @@ public sealed class KeyMapSettingsTests
         Button button = page.GetVisualDescendants().OfType<Button>().Single(item => item is { IsEffectivelyVisible: true, Name: "AssignShortcutButton" });
         Assert.That(((KeyMapSettingsItem)button.DataContext!).KeyGesture.Value, Is.EqualTo(new KeyGesture(Key.OemComma)));
         Assert.That(button.GetVisualDescendants().OfType<TextBlock>().Single().Text, Is.EqualTo(","));
+
+        foreach (string text in new[] { "Shift+,", "Shift+OemComma" })
+        {
+            page.FindControl<TextBox>("ShortcutSearchBox")!.Text = text;
+            HeadlessTestHelpers.Settle();
+            Assert.That(model.VisibleGroups.Value.SelectMany(group => group.Items).Select(item => item.Command.Definition.Id),
+                Has.Member("timeline.nudgeLeftLarge"), text);
+        }
     }
 
     [AvaloniaTest]
