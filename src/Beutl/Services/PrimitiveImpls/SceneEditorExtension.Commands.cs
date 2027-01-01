@@ -1,6 +1,7 @@
 ﻿using System.Runtime.InteropServices;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Narration;
@@ -124,8 +125,18 @@ public sealed partial class SceneEditorExtension
             editor => editor.Player.RequestPreviewZoom(PreviewZoomAction.ZoomIn)),
         KeyCommand("editor.previewZoomOut", Strings.PreviewZoomOut, "", [new("Alt+OemMinus")],
             editor => editor.Player.RequestPreviewZoom(PreviewZoomAction.ZoomOut)),
-        KeyCommand(PreviewZoomFitCommandId, Strings.PreviewZoomFit, "", [new("Alt+D0")],
-            editor => editor.Player.RequestPreviewZoom(PreviewZoomAction.Fit)),
+        // F fits the preview only from the preview, as the other editors have it for themselves. It comes second, as the key
+        // map keeps a changed key by its place.
+        new ContextCommandDefinition<EditViewModel>(PreviewZoomFitCommandId, Strings.PreviewZoomFit, "", [new("Alt+D0"), new("F")])
+        {
+            CanExecuteOn = (editor, execution) => !execution.IsFromTextInput
+                && (execution.KeyEventArgs is not { Key: Key.F, KeyModifiers: KeyModifiers.None } key || CanFitFromPreview(editor, key)),
+            ExecuteOnAsync = (editor, _) =>
+            {
+                editor.Player.RequestPreviewZoom(PreviewZoomAction.Fit);
+                return Task.CompletedTask;
+            }
+        },
         PreviewToolCommand(SelectPreviewMoveToolCommandId, Strings.Move, "V", PreviewTool.Move),
         PreviewToolCommand(SelectPreviewHandToolCommandId, Strings.Hand, "H", PreviewTool.Hand),
         PreviewToolCommand(SelectPreviewCropToolCommandId, Strings.CropSelection, "Shift+C", PreviewTool.Crop),
@@ -167,6 +178,13 @@ public sealed partial class SceneEditorExtension
     ];
 
     private static bool CanRun(ICommand command) => command.CanExecute(null);
+
+    // With the camera tool, F frames the selected object (FrameSelected3DCommandId). The frame-only view has no tools.
+    private static bool CanFitFromPreview(EditViewModel editor, KeyEventArgs key)
+        => key.Source is Visual source
+            && source.FindAncestorOfType<PlayerView>(includeSelf: true) is { } preview
+            && ReferenceEquals(preview.DataContext, editor.Player)
+            && (!editor.Player.IsCameraMode.Value || preview.IsFrameOnlyView);
 
     private static ContextCommandDefinition<EditViewModel> Camera3DCommand(
         string id, string name, string gesture, Action<PlayerViewModel> execute)

@@ -52,6 +52,26 @@ public class GraphEditorSelectionCommandTests
         Assert.That(GraphScope.Snapshot(graph.Animation), Is.EqualTo(after));
     }
 
+    // The keys of the timeline, beside the arrows.
+    [AvaloniaTest]
+    [TestCase(Key.OemComma, RawInputModifiers.None, -1)]
+    [TestCase(Key.OemPeriod, RawInputModifiers.None, 1)]
+    [TestCase(Key.OemComma, RawInputModifiers.Shift, -10)]
+    [TestCase(Key.OemPeriod, RawInputModifiers.Shift, 10)]
+    [TestCase(Key.Right, RawInputModifiers.Alt, 1)]
+    public async Task Comma_and_period_nudge_the_selection_as_the_arrows_do(Key key, RawInputModifiers modifiers, int frames)
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        graph.Model.SelectedView.Value!.SetSelection([graph.First]);
+        HeadlessTestHelpers.Render();
+        double before = graph.First.KeyTime.Value.ToSeconds() * 30;
+        graph.View.Focus();
+
+        graph.PressKey(key, modifiers);
+
+        Assert.That(graph.First.KeyTime.Value.ToSeconds() * 30, Is.EqualTo(before + frames).Within(0.00001));
+    }
+
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]

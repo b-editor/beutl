@@ -2883,6 +2883,8 @@ main.showTutorials
 main.toggleFullScreen
 main.undo
 nodeGraph.delete
+nodeGraph.fitAll
+nodeGraph.fitSelection
 pathEditor.bend
 pathEditor.cancel
 pathEditor.delete

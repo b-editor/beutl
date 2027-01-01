@@ -54,10 +54,11 @@ public partial class GraphEditorView
         Command("distributeEvenly", Strings.GraphDistributeEvenly, Gestures(Key.D, Alt),
             (view, _, _) => view.DistributeSelectionEvenly()),
         Command("reverse", Strings.GraphReverse, Gestures(Key.R, Alt), (view, _, _) => view.ReverseSelection()),
-        Nudge("nudgeLeftFrame", Strings.NudgeLeftFrame, Key.Left, -1, Alt, WithoutShift),
-        Nudge("nudgeRightFrame", Strings.NudgeRightFrame, Key.Right, 1, Alt, WithoutShift),
-        Nudge("nudgeLeftLarge", Strings.NudgeLeftLarge, Key.Left, -10, Alt | Shift, AllModifiers),
-        Nudge("nudgeRightLarge", Strings.NudgeRightLarge, Key.Right, 10, Alt | Shift, AllModifiers),
+        // The , and . of the timeline come second, as the key map keeps a changed key by its place.
+        Nudge("nudgeLeftFrame", Strings.NudgeLeftFrame, -1, [.. Gestures(Key.Left, Alt, WithoutShift), .. Gestures(Key.OemComma)]),
+        Nudge("nudgeRightFrame", Strings.NudgeRightFrame, 1, [.. Gestures(Key.Right, Alt, WithoutShift), .. Gestures(Key.OemPeriod)]),
+        Nudge("nudgeLeftLarge", Strings.NudgeLeftLarge, -10, [.. Gestures(Key.Left, Alt | Shift, AllModifiers), .. Gestures(Key.OemComma, Shift)]),
+        Nudge("nudgeRightLarge", Strings.NudgeRightLarge, 10, [.. Gestures(Key.Right, Alt | Shift, AllModifiers), .. Gestures(Key.OemPeriod, Shift)]),
         Command("previousKeyFrame", Strings.PreviousKeyFrame, Gestures(Key.J, optional: AllModifiers),
             (_, model, channel) => JumpToAdjacentKeyFrame(model, channel, forward: false)),
         Command("nextKeyFrame", Strings.NextKeyFrame,
@@ -120,7 +121,6 @@ public partial class GraphEditorView
             }
         };
 
-    private static ContextCommandDefinition Nudge(
-        string id, string name, Key key, int frames, KeyModifiers required, KeyModifiers optional)
-        => Command(id, name, Gestures(key, required, optional), (_, model, channel) => NudgeSelection(model, channel, frames));
+    private static ContextCommandDefinition Nudge(string id, string name, int frames, ContextCommandKeyGesture[] gestures)
+        => Command(id, name, gestures, (_, model, channel) => NudgeSelection(model, channel, frames));
 }

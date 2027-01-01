@@ -24,6 +24,8 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
     public override string? Header => Strings.NodeGraph;
 
     internal const string DeleteCommandId = "nodeGraph.delete";
+    internal const string FitAllCommandId = "nodeGraph.fitAll";
+    internal const string FitSelectionCommandId = "nodeGraph.fitSelection";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -37,8 +39,21 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
                 key.Handled = view.DeleteSelectedNodes(key.Source);
                 return Task.CompletedTask;
             }
-        }
+        },
+        Fit(FitAllCommandId, Strings.GraphFitAll, "F", selection: false),
+        Fit(FitSelectionCommandId, Strings.GraphFitSelection, "Shift+F", selection: true)
     ];
+
+    private static ContextCommandDefinition<NodeGraphView> Fit(string id, string name, string gesture, bool selection)
+        => new(id, name, "", [new(gesture)])
+        {
+            CanExecuteOn = (view, execution) => execution.KeyEventArgs is not null && !execution.IsFromTextInput && view.CanFit(selection),
+            ExecuteOnAsync = (view, _) =>
+            {
+                view.Fit(selection);
+                return Task.CompletedTask;
+            }
+        };
 
     public override FAIconSource? GetIcon()
     {

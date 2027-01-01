@@ -59,7 +59,7 @@ public partial class NodeGraphView : UserControl
         AddHandler(PointerMovedEvent, OnNodeGraphPointerMoved, RoutingStrategies.Tunnel);
 
         zoomBorder.AddHandler(KeyDownEvent, OnGraphKeyDown, RoutingStrategies.Tunnel);
-        KeyDown += OnDeleteKeyDown;
+        KeyDown += OnCommandKeyDown;
         zoomBorder.AddHandler(PointerWheelChangedEvent, OnGraphPointerWheelChanged, RoutingStrategies.Tunnel);
         // Register before ZoomBorder attaches its built-in magnify handler.
         zoomBorder.AddHandler(PointerTouchPadGestureMagnifyEvent, OnGraphMagnify);
@@ -81,7 +81,7 @@ public partial class NodeGraphView : UserControl
         zoomBorder.EnableKeyboardNavigation = !ContextCommandInput.IsFromTextInput(e);
     }
 
-    private void OnDeleteKeyDown(object? sender, KeyEventArgs e)
+    private void OnCommandKeyDown(object? sender, KeyEventArgs e)
         => AppHelper.GetContextCommandManager?.Invoke()?.HandleKeyDown(NodeGraphTabExtension.Instance, this, e);
 
     internal bool DeleteSelectedNodes(object? source)
@@ -278,7 +278,14 @@ public partial class NodeGraphView : UserControl
         }, DispatcherPriority.Background);
     }
 
-    private void CanvasMenuOpening(object? sender, EventArgs e) => RebuildAddNodeMenu();
+    private void CanvasMenuOpening(object? sender, EventArgs e)
+    {
+        RebuildAddNodeMenu();
+        fitAllItem.IsEnabled = CanFit(selection: false);
+        fitSelectionItem.IsEnabled = CanFit(selection: true);
+        fitAllItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.FitAllCommandId);
+        fitSelectionItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.FitSelectionCommandId);
+    }
 
     private void ClearAddNodeMenu()
     {
@@ -421,6 +428,34 @@ public partial class NodeGraphView : UserControl
         if (templatesMenu.Items.Count == 0)
             templatesMenu.Items.Add(new FAMenuFlyoutItem { Text = NodeGraphStrings.Template_None, IsEnabled = false });
     }
+
+    private void FitAllClick(object? sender, RoutedEventArgs e) => Fit(selection: false);
+
+    private void FitSelectionClick(object? sender, RoutedEventArgs e) => Fit(selection: true);
+
+    internal bool CanFit(bool selection) => NodesToFit(selection).Any();
+
+    // Brings all nodes, or the selected ones, into view. A few nodes are not shown larger than they are.
+    internal void Fit(bool selection)
+    {
+        const double Margin = 32;
+        Rect[] nodes = [.. NodesToFit(selection).Select(node => new Rect(node.GetPoint(), node.Bounds.Size))];
+        Size viewport = zoomBorder.Bounds.Size;
+        if (nodes.Length == 0 || viewport.Width <= 0 || viewport.Height <= 0) return;
+
+        Rect area = nodes.Aggregate((all, node) => all.Union(node));
+        double scale = Math.Min(1, Math.Min(
+            Math.Max(1, viewport.Width - Margin * 2) / Math.Max(1, area.Width),
+            Math.Max(1, viewport.Height - Margin * 2) / Math.Max(1, area.Height)));
+        zoomBorder.SetMatrix(
+            Matrix.CreateTranslation(-area.Center.X, -area.Center.Y) * Matrix.CreateScale(scale, scale)
+            * Matrix.CreateTranslation(viewport.Width / 2, viewport.Height / 2),
+            true);
+    }
+
+    private IEnumerable<GraphNodeView> NodesToFit(bool selection)
+        => canvas.Children.OfType<GraphNodeView>()
+            .Where(node => !selection || node.DataContext is GraphNodeViewModel { IsSelected.Value: true });
 
     private void ResetZoomClick(object? sender, RoutedEventArgs e) => ResetZoom();
 

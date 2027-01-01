@@ -82,6 +82,35 @@ public sealed class PreviewToolShortcutsTests
     }
 
     [AvaloniaTest]
+    public async Task F_fits_the_preview_only_from_the_preview_and_leaves_the_camera_its_key()
+    {
+        (Window window, EditViewModel editor) = await OpenEditorWindow();
+        var actions = new List<PreviewZoomAction>();
+        using IDisposable subscription = editor.Player.PreviewZoomRequested.Subscribe(actions.Add);
+        try
+        {
+            PlayerView preview = FindPreview(window);
+            Assert.That(window.GetVisualDescendants().OfType<TimelineTabView>().Single().Focus(), Is.True);
+            Press(window, PhysicalKey.F);
+            Assert.That(actions, Is.Empty, "The timeline has the focus.");
+            Press(window, PhysicalKey.Digit0, RawInputModifiers.Alt);
+            Assert.That(actions, Has.Count.EqualTo(1), "Alt+0 works from everywhere.");
+
+            ClickFrame(window, preview);
+            Press(window, PhysicalKey.F);
+            Assert.That(actions, Is.EqualTo(new[] { PreviewZoomAction.Fit, PreviewZoomAction.Fit }));
+
+            editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
+            Press(window, PhysicalKey.F);
+            Assert.That(actions, Has.Count.EqualTo(2), "The camera frames the selected object.");
+        }
+        finally
+        {
+            await CloseEditorWindow(window);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_palette_lists_tools_and_tooltips_follow_keymap_changes()
     {
         (Window window, _) = await OpenEditorWindow();
@@ -205,10 +234,18 @@ public sealed class PreviewToolShortcutsTests
             Press(fixture.Window, PhysicalKey.C, RawInputModifiers.Shift);
             AssertTool(preview, PreviewTool.Move);
 
+            // The preview shows the path, so F fits the preview.
+            var actions = new List<PreviewZoomAction>();
+            using IDisposable subscription = editor.Player.PreviewZoomRequested.Subscribe(actions.Add);
+            Press(fixture.Window, PhysicalKey.F);
+            Assert.That(actions, Is.EqualTo(new[] { PreviewZoomAction.Fit }));
+
             var input = new TextBox();
             preview.framePanel.Children.Add(input);
             HeadlessTestHelpers.Render();
             Assert.That(input.Focus(), Is.True);
+            Press(fixture.Window, PhysicalKey.F);
+            Assert.That(actions, Has.Count.EqualTo(1));
             Press(fixture.Window, PhysicalKey.H);
             fixture.Window.KeyTextInput("h");
             Assert.That(input.Text, Is.EqualTo("h"));
