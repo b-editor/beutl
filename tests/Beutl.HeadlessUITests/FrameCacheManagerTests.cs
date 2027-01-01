@@ -397,29 +397,58 @@ public class FrameCacheManagerTests
         Assert.That(Contains(manager, frame), Is.EqualTo(added));
     }
 
-    [TestCase(long.MaxValue, 40)]
-    [TestCase(0, 4)]
-    public void FramesQueuedAtOnce_AreAllAddedWhileTheyFit_AndTheLastOnesOtherwise(long maxPendingBytes, int atLeast)
+    [Test]
+    public void OfTheFramesThatWaitToBeEncoded_TheLatestOnesThatFitAreAdded()
     {
-        const int count = 40;
-        using var drained = new ManualResetEventSlim();
-        using var manager = new FrameCacheManager(
-            FrameSize, new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA), Observable.Return(long.MaxValue))
+        const int fitting = 6, last = 20;
+        int bitmapBytes;
+        using (Bitmap bitmap = CreateFrame())
+            bitmapBytes = bitmap.ByteCount;
+        var options = new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA);
+        // Declared first, so they are still alive when disposing the caches raises BlocksUpdated.
+        using var held = new SemaphoreSlim(0);
+        using var release = new SemaphoreSlim(0);
+        using var drained = new SemaphoreSlim(0);
+        using var budget = new FrameCacheBudget(EntryBytes);
+        using var other = new FrameCacheManager(FrameSize, options, Observable.Return(long.MaxValue), budget) { IsEnabled = true };
+        using var manager = new FrameCacheManager(FrameSize, options, Observable.Return(long.MaxValue), budget)
         {
             IsEnabled = true,
-            MaxPendingAddBytes = maxPendingBytes
+            MaxPendingAddBytes = bitmapBytes * fitting
         };
-        // The worker can find its queue empty between two frames too.
+        // The first frame takes the place of the one in the other cache, which holds the worker here.
+        bool holds = false;
+        other.BlocksUpdated += _ =>
+        {
+            if (!holds) return;
+            held.Release();
+            release.Wait(TestLimits.Hang);
+        };
         manager.BlocksUpdated += _ =>
         {
-            if (Contains(manager, count - 1)) drained.Set();
+            if (Contains(manager, last)) drained.Release();
         };
 
-        for (int frame = 0; frame < count; frame++)
-            manager.EnqueueAdd(frame, Ref<Bitmap>.Create(CreateFrame()), default);
+        // What was encoded in the first round takes no room in the second one.
+        for (int round = 0; round < 2; round++)
+        {
+            manager.Clear();
+            budget.MaxSize = EntryBytes;
+            using (Ref<Bitmap> frame = Ref<Bitmap>.Create(CreateFrame()))
+                other.Add(0, frame);
+            holds = true;
 
-        Assert.That(drained.Wait(TestLimits.Hang), Is.True);
-        Assert.That(count - manager.CountMissing(0, count), Is.AtLeast(atLeast));
-        Assert.That(manager.CountMissing(count - 4, count), Is.Zero);
+            manager.EnqueueAdd(0, Ref<Bitmap>.Create(CreateFrame()), default);
+            Assert.That(held.Wait(TestLimits.Hang), Is.True);
+            holds = false;
+            budget.MaxSize = long.MaxValue;
+            for (int frame = 1; frame <= last; frame++)
+                manager.EnqueueAdd(frame, Ref<Bitmap>.Create(CreateFrame()), default);
+            release.Release();
+
+            Assert.That(drained.Wait(TestLimits.Hang), Is.True);
+            Assert.That(Enumerable.Range(0, last + 1).Where(frame => Contains(manager, frame)),
+                Is.EqualTo(Enumerable.Range(last - fitting + 1, fitting).Prepend(0)));
+        }
     }
 }

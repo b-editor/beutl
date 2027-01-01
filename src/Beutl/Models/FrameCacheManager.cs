@@ -812,33 +812,18 @@ public sealed partial class FrameCacheManager : IDisposable
             int countBefore = _entries.Count;
             try
             {
-                int loop = 5;
                 FrameCacheDeletionStrategy strategy = Options.DeletionStrategy;
-
-                while (_size > _maxSize.Value && loop >= 0)
+                if (_size > _maxSize.Value && strategy == FrameCacheDeletionStrategy.BackwardBlock)
                 {
-                    if (strategy == FrameCacheDeletionStrategy.BackwardBlock)
-                    {
-                        DeleteBackwardBlocks(currentFrame);
-                        strategy = FrameCacheDeletionStrategy.Far;
-                        if (_size <= _maxSize.Value)
-                        {
-                            break;
-                        }
-                    }
+                    DeleteBackwardBlocks(currentFrame);
+                    strategy = FrameCacheDeletionStrategy.Far;
+                }
 
-                    long excess = _size - _maxSize.Value;
-                    long sizePerCache = Math.Max(1, _size / Math.Max(1, _entries.Count));
-                    // At least one, so an excess smaller than a single entry still makes progress
-                    // instead of spinning the loop out with an empty deletion set.
-                    long targetCount = Math.Max(1, excess / sizePerCache);
-
-                    KeyValuePair<int, CacheEntry>[] items = strategy == FrameCacheDeletionStrategy.Old
-                        ? GetLeastRecentlyUsed(targetCount)
-                        : GetFarthestBehind(currentFrame, targetCount);
-                    DeleteUntilWithinBudget(items);
-
-                    loop--;
+                if (_size > _maxSize.Value)
+                {
+                    DeleteUntilWithinBudget(strategy == FrameCacheDeletionStrategy.Old
+                        ? GetLeastRecentlyUsed()
+                        : GetFarthestBehind(currentFrame));
                 }
             }
             finally
@@ -858,21 +843,19 @@ public sealed partial class FrameCacheManager : IDisposable
     }
 
     // The eviction steps below run under the caller's _lock.
-    private KeyValuePair<int, CacheEntry>[] GetLeastRecentlyUsed(long targetCount)
+    private KeyValuePair<int, CacheEntry>[] GetLeastRecentlyUsed()
     {
         return _entries
             .OrderBy(v => v.Value.IsKept)
             .ThenBy(v => v.Value.LastAccessTime)
-            .Take((int)targetCount)
             .ToArray();
     }
 
-    private KeyValuePair<int, CacheEntry>[] GetFarthestBehind(int currentFrame, long targetCount)
+    private KeyValuePair<int, CacheEntry>[] GetFarthestBehind(int currentFrame)
     {
         return _entries
             .Where(v => v.Key < currentFrame)
             .OrderBy(v => v.Key - currentFrame)
-            .Take((int)targetCount)
             .ToArray();
     }
 
