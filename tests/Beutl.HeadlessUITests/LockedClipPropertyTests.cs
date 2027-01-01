@@ -109,7 +109,7 @@ public class LockedClipPropertyTests
             objectView.Remove_Click(null, new Avalonia.Interactivity.RoutedEventArgs());
             Assert.Multiple(() =>
             {
-                Assert.That(shape.IsEnabled.Value, Is.True);
+                Assert.That((element.IsEnabled.Value, shape.IsEnabled.Value), Is.EqualTo((true, true)));
                 Assert.That(tab.Items[0].IsEnabled.Value, Is.True);
                 Assert.That(element.Objects, Does.Contain(shape));
                 Assert.That(shape.Width.Value, Is.EqualTo(100));
@@ -133,7 +133,7 @@ public class LockedClipPropertyTests
             HeadlessTestHelpers.Click(visibility, ticks: 0);
             Assert.That(animation.KeyFrames[1].Value, Is.EqualTo(300));
             Assert.That(animation.KeyFrames, Has.Count.EqualTo(3));
-            Assert.That(shape.IsEnabled.Value, Is.False);
+            Assert.That(element.IsEnabled.Value, Is.False, "The eye of its only object is that of the element.");
             Assert.That(editor.HistoryManager.UndoCount, Is.GreaterThan(before));
         }
         finally { window.Close(); }
