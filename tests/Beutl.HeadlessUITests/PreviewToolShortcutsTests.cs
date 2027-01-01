@@ -114,7 +114,7 @@ public sealed class PreviewToolShortcutsTests
 
             var cameraKey = new KeyGesture(Key.V, KeyModifiers.Shift);
             AssertToolTip(preview.cameraToolButton, $"{Strings.Camera3DControl} ({cameraKey.ToString("p", null)})", capture: true);
-            var hand = toolItems.Single(item => item.Command.Definition.Id == SceneEditorExtension.SelectPreviewHandToolCommandId);
+            var hand = toolItems.Single(item => item.Command.Definition.Id == SceneEditorExtension.SelectPreviewHandToolCommandId).Keys.Single();
             KeyGesture? original = hand.KeyGesture.Value;
             try
             {

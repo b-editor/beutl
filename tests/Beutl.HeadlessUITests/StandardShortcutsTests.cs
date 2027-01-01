@@ -987,7 +987,7 @@ public sealed class StandardShortcutsTests
         var window = new Window { Content = page, Width = 1000, Height = 900 };
         window.Show();
         (Button row, ContentControl presenter) = OpenKeyMapFlyout(page, window);
-        var item = (KeyMapSettingsItem)row.DataContext!;
+        var item = (KeyMapSettingsKey)row.DataContext!;
         KeyGesture? original = item.KeyGesture.Value;
         try
         {

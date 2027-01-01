@@ -86,6 +86,9 @@ public class ContextCommandDefinition(
 
     public string? Description { get; init; } = description;
 
+    // What to call it below a heading that says where it acts, where DisplayName says that too.
+    internal string? ShortName { get; init; }
+
     /// <summary>Gets where the palette resolves this command's handler.</summary>
     public ContextCommandScope Scope { get; init; } = ContextCommandScope.Context;
 
@@ -153,7 +156,7 @@ public class ContextCommandDefinition(
         if (target.Count != 0) return;
 
         foreach (ContextCommandKeyGesture fallback in fallbacks)
-            target.Add(new ContextCommandKeyGesture(fallback.KeyGesture, platform));
+            target.Add(new ContextCommandKeyGesture(fallback.KeyGesture, platform) { IsVariant = fallback.IsVariant });
     }
 }
 
@@ -186,4 +189,7 @@ public class ContextCommandKeyGesture(string? keyGesture, OSPlatform? platform =
     public string? KeyGesture { get; init; } = keyGesture;
 
     public OSPlatform? Platform { get; init; } = platform;
+
+    // The gesture before it with other modifiers held, which the key map does not list and which goes when that one changes.
+    internal bool IsVariant { get; init; }
 }

@@ -44,7 +44,7 @@
                     <DataTemplate x:DataType="viewModels:KeyMapSettingsGroup">
                         <Border Classes="options-group">
                             <OptionsDisplayItem Expands="True"
-                                                Header="{Binding Extension.DisplayName}"
+                                                Header="{Binding Title}"
                                                 IsExpanded="{Binding IsExpanded.Value, Mode=TwoWay}">
                                 <OptionsDisplayItem.Styles>
                                     <Style Selector="OptionsDisplayItem /template/ ContentPresenter#ExpandedContentPresenter">
@@ -74,13 +74,23 @@
                                                     </OptionsDisplayItem.Header>
                                                     <OptionsDisplayItem.ActionButton>
                                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                                            <Button x:Name="AssignShortcutButton"
-                                                                    Click="OnItemClicked"
-                                                                    KeyDown="OnButtonKeyDown"
-                                                                    Theme="{StaticResource TransparentButton}">
-                                                                <TextBlock Classes="shortcut"
-                                                                           Text="{Binding KeyGesture.Value, StringFormat='{}{0:p}', TargetNullValue={x:Static lang:SettingsStrings.Keymap_Unassigned}}" />
-                                                            </Button>
+                                                            <ItemsControl ItemsSource="{Binding Keys}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="viewModels:KeyMapSettingsKey">
+                                                                        <Button x:Name="AssignShortcutButton"
+                                                                                Click="OnItemClicked"
+                                                                                KeyDown="OnButtonKeyDown">
+                                                                            <TextBlock Classes="shortcut"
+                                                                                       Text="{Binding KeyGesture.Value, StringFormat='{}{0:p}', TargetNullValue={x:Static lang:SettingsStrings.Keymap_Unassigned}}" />
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
                                                             <Button x:Name="ResetShortcutButton"
                                                                     AutomationProperties.Name="{x:Static lang:SettingsStrings.Keymap_Reset}"
                                                                     Click="OnResetClicked"

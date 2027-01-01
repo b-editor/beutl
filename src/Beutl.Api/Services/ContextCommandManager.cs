@@ -123,7 +123,8 @@ public class ContextCommandManager : IBeutlApiResource
     /// <summary>
     /// Rebind one gesture slot of a command. <paramref name="gestureIndex"/> addresses the
     /// N-th gesture of <paramref name="platform"/> (a command may bind several, e.g. V and
-    /// Escape); only that slot changes, so remapping one binding cannot destroy the others.
+    /// Escape); only that slot changes, so remapping one binding cannot destroy the others. The same key with other
+    /// modifiers held, which a command can bind too, is part of the slot and goes with it.
     /// </summary>
     public void ChangeKeyGesture(ContextCommandEntry entry, KeyGesture? keyGesture, OSPlatform platform, int gestureIndex = 0)
     {
@@ -138,7 +139,12 @@ public class ContextCommandManager : IBeutlApiResource
             {
                 entry.KeyGestures[i] = gesture with { KeyGesture = keyGesture };
                 changed = true;
-                break;
+            }
+            else if (changed)
+            {
+                if (!IsVariant(entry, platform, seen)) break;
+
+                entry.KeyGestures[i] = gesture with { KeyGesture = null };
             }
 
             seen++;
@@ -167,6 +173,20 @@ public class ContextCommandManager : IBeutlApiResource
             platform);
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    // Whether the N-th gesture of the platform is the one before it with other modifiers held, as the command declares it.
+    internal static bool IsVariant(ContextCommandEntry entry, OSPlatform platform, int gestureIndex)
+        => FindDefault(entry, platform, gestureIndex)?.IsVariant == true;
+
+    // Whether the key map has to show the N-th gesture of the platform. A variant is only worth it once it was given a key
+    // of its own.
+    internal static bool IsListed(ContextCommandEntry entry, OSPlatform platform, int gestureIndex)
+        => FindDefault(entry, platform, gestureIndex) is not { IsVariant: true } variant
+           || (entry.KeyGestures.Where(gesture => gesture.Platform == platform).ElementAtOrDefault(gestureIndex)?.KeyGesture is { } gesture
+               && gesture.ToString() != variant.KeyGesture);
+
+    private static ContextCommandKeyGesture? FindDefault(ContextCommandEntry entry, OSPlatform platform, int gestureIndex)
+        => entry.Definition.KeyGestures?.Where(gesture => gesture.Platform == platform).ElementAtOrDefault(gestureIndex);
 
     internal bool HasCustomKeyGestures(ContextCommandEntry entry, OSPlatform platform)
         => _settingsStore.Contains(entry.Definition.Id, platform);

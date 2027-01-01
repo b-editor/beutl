@@ -498,6 +498,18 @@
   <data name="Keymap_Conflict" xml:space="preserve">
     <value>{0}과(와) 충돌</value>
   </data>
+  <data name="Keymap_Playback" xml:space="preserve">
+    <value>재생 및 이동</value>
+  </data>
+  <data name="Keymap_FilesAndWindows" xml:space="preserve">
+    <value>파일 및 창</value>
+  </data>
+  <data name="Keymap_Tool" xml:space="preserve">
+    <value>{0} 도구</value>
+  </data>
+  <data name="Keymap_RefreshExtensions" xml:space="preserve">
+    <value>확장 기능 목록 새로 고침</value>
+  </data>
   <data name="Keymap_Unassigned" xml:space="preserve">
     <value>할당되지 않음</value>
   </data>

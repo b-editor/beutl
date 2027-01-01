@@ -1,5 +1,6 @@
 ﻿using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -8,6 +9,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.GraphEditorTab;
+using Beutl.Editor.Components.NodeGraphTab;
 using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Language;
 using Beutl.Pages.SettingsPages;
@@ -22,7 +24,7 @@ namespace Beutl.HeadlessUITests;
 public sealed class KeyMapSettingsTests
 {
     [AvaloniaTest]
-    public void The_extensions_window_refresh_shortcuts_appear_under_its_name()
+    public void The_shortcuts_of_a_command_are_beside_each_other()
     {
         var manager = TestShell.MainViewModel.ContextCommandManager;
         using var model = CreateModel(manager);
@@ -32,13 +34,13 @@ public sealed class KeyMapSettingsTests
         HeadlessTestHelpers.Render();
 
         KeyMapSettingsGroup group = model.VisibleGroups.Value.Single();
-        Assert.That(group.Extension, Is.SameAs(ExtensionsToolWindowExtension.Instance));
-        Assert.That(page.GetVisualDescendants().OfType<Beutl.Controls.OptionsDisplayItem>()
-            .Any(item => item.IsEffectivelyVisible && Equals(item.Header, group.Extension.DisplayName)), Is.True);
-        Assert.That(page.GetVisualDescendants().OfType<Button>()
-            .Where(button => button.IsEffectivelyVisible && button.Name == "AssignShortcutButton")
-            .Select(button => ((KeyMapSettingsItem)button.DataContext!).KeyGesture.Value),
-            Is.EquivalentTo(new[] { KeyGesture.Parse("F5"), KeyGesture.Parse("Ctrl+R"), KeyGesture.Parse("Cmd+R") }));
+        Assert.That(group.Title, Is.EqualTo(SettingsStrings.Keymap_FilesAndWindows));
+        Assert.That(group.Items.Single().DisplayName, Is.EqualTo(SettingsStrings.Keymap_RefreshExtensions));
+        Button[] buttons = [.. page.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible && button.Name == "AssignShortcutButton")];
+        Assert.That(buttons.Select(button => ((KeyMapSettingsKey)button.DataContext!).KeyGesture.Value),
+            Is.EqualTo(new[] { KeyGesture.Parse("F5"), KeyGesture.Parse("Ctrl+R"), KeyGesture.Parse("Cmd+R") }));
+        Assert.That(buttons.Select(button => button.TranslatePoint(default, page)!.Value.Y).Distinct().Count(), Is.EqualTo(1));
         HeadlessCapture.SaveIfRequested(page, "keymap", "extensions-window");
     }
 
@@ -53,7 +55,7 @@ public sealed class KeyMapSettingsTests
         HeadlessTestHelpers.Render();
 
         Button button = page.GetVisualDescendants().OfType<Button>().Single(item => item is { IsEffectivelyVisible: true, Name: "AssignShortcutButton" });
-        Assert.That(((KeyMapSettingsItem)button.DataContext!).KeyGesture.Value, Is.EqualTo(new KeyGesture(Key.OemComma)));
+        Assert.That(((KeyMapSettingsKey)button.DataContext!).KeyGesture.Value, Is.EqualTo(new KeyGesture(Key.OemComma)));
         Assert.That(button.GetVisualDescendants().OfType<TextBlock>().Single().Text, Is.EqualTo(","));
 
         foreach (string text in new[] { "Shift+,", "Shift+OemComma" })
@@ -78,8 +80,7 @@ public sealed class KeyMapSettingsTests
         HeadlessTestHelpers.Settle();
         KeyMapSettingsItem binding = model.VisibleGroups.Value.SelectMany(group => group.Items)
             .Single(item => item.Command.Definition.Id == "pathEditor.bend");
-        Assert.That(binding.Command.Definition.Id, Is.EqualTo("pathEditor.bend"));
-        Assert.That(binding.KeyGesture.Value, Is.EqualTo(KeyGesture.Parse("Shift+B")));
+        Assert.That(binding.Keys.Single().KeyGesture.Value, Is.EqualTo(KeyGesture.Parse("B")), "B does the same with Shift held.");
 
         search.Text = "no-shortcut-matches-this";
         HeadlessTestHelpers.Settle();
@@ -90,9 +91,67 @@ public sealed class KeyMapSettingsTests
         search.Text = Strings.PathEditor_BendTool;
         HeadlessTestHelpers.Settle();
         Assert.That(model.VisibleGroups.Value.Single().Items.Select(item => item.Command.Definition.Id),
-            Is.EqualTo(new[] { "pathEditor.bend", "pathEditor.bend" }));
+            Is.EqualTo(new[] { "pathEditor.bend" }));
         Assert.That(model.VisibleGroups.Value.Single().IsExpanded.Value, Is.True);
         HeadlessCapture.SaveIfRequested(page, "keymap", "search");
+    }
+
+    [AvaloniaTest]
+    public void Every_command_of_the_app_has_one_row_in_a_group_of_what_it_does()
+    {
+        using var model = CreateModel(TestShell.MainViewModel.ContextCommandManager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Group.Select(group => group.Title), Is.EqualTo(new[]
+            {
+                SettingsStrings.Keymap_Playback, Strings.Edit, Strings.Timeline, Strings.Preview, "3D",
+                NodeGraphTabExtension.Instance.DisplayName, GraphEditorTabExtension.Instance.DisplayName, PathEditorTabExtension.Instance.DisplayName,
+                SettingsStrings.Keymap_FilesAndWindows,
+            }));
+            Assert.That(model.Group.SelectMany(group => group.Items).Select(item => item.Command.Definition.Id), Is.Unique);
+            Assert.That(model.Group[1].Items.Take(2).Select(item => item.CommandName), Is.EqualTo(new[] { Strings.Undo, Strings.Redo }));
+            Assert.That(model.Group.SelectMany(group => group.Items).Where(item => item.Keys.Length > 3).Select(item => item.CommandName), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void A_key_takes_what_it_does_with_other_modifiers_held_along_when_it_changes()
+    {
+        var manager = CreateKeymap();
+        ContextCommandEntry delete = manager.GetDefinitions<GraphEditorTabExtension>().Single(entry => entry.Definition.Id == "graphEditor.delete");
+        var item = new KeyMapSettingsItem(delete, manager);
+        Assert.That(item.Keys.Select(key => key.KeyGesture.Value), Is.EqualTo(new[] { new KeyGesture(Key.Delete), new KeyGesture(Key.Back) }));
+        Assert.That(Runs(Key.Delete, KeyModifiers.Alt), Is.True);
+
+        item.Keys[0].SetKeyGesture(new KeyGesture(Key.F7));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Runs(Key.F7, KeyModifiers.None), Is.True);
+            Assert.That(Runs(Key.Delete, KeyModifiers.None), Is.False);
+            Assert.That(Runs(Key.Delete, KeyModifiers.Alt), Is.False);
+            Assert.That(Runs(Key.Back, KeyModifiers.Alt), Is.True);
+            Assert.That(new KeyMapSettingsItem(delete, manager).Keys.Select(key => key.KeyGesture.Value),
+                Is.EqualTo(new[] { new KeyGesture(Key.F7), new KeyGesture(Key.Back) }));
+        });
+
+        item.Reset();
+        Assert.That(Runs(Key.Delete, KeyModifiers.Alt), Is.True);
+
+        bool Runs(Key key, KeyModifiers modifiers)
+            => ContextCommandManager.Matches(delete, new KeyEventArgs { Key = key, KeyModifiers = modifiers });
+    }
+
+    // As one that was given a key of its own before the key map stopped listing them.
+    [Test]
+    public void A_key_with_other_modifiers_held_is_listed_once_it_has_changed()
+    {
+        var manager = CreateKeymap();
+        ContextCommandEntry bend = manager.GetDefinitions<PathEditorTabExtension>().Single(entry => entry.Definition.Id == "pathEditor.bend");
+        manager.ChangeKeyGesture(bend, KeyGesture.Parse("F8"), ContextCommandManager.CurrentPlatform, gestureIndex: 1);
+
+        Assert.That(new KeyMapSettingsItem(bend, manager).Keys.Select(key => key.KeyGesture.Value),
+            Is.EqualTo(new[] { KeyGesture.Parse("B"), KeyGesture.Parse("F8") }));
     }
 
     [AvaloniaTest]

@@ -146,7 +146,7 @@ public sealed class PickerFlyoutLayoutTests
             HeadlessTestHelpers.Render();
             Button button = page.GetVisualDescendants().OfType<Button>()
                 .First(button => button.Name == "AssignShortcutButton" && button.IsEffectivelyVisible);
-            ((KeyMapSettingsItem)button.DataContext!).KeyGesture.Value = new KeyGesture(Key.A);
+            ((KeyMapSettingsKey)button.DataContext!).KeyGesture.Value = new KeyGesture(Key.A);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var presenter = GetPresenter<ContentControl>(window);
             double width = TopLevel.GetTopLevel(presenter)!.ClientSize.Width;

@@ -425,6 +425,18 @@
   <data name="Keymap_Conflict" xml:space="preserve">
     <value>Kollidiert mit {0}</value>
   </data>
+  <data name="Keymap_Playback" xml:space="preserve">
+    <value>Wiedergabe und Navigation</value>
+  </data>
+  <data name="Keymap_FilesAndWindows" xml:space="preserve">
+    <value>Dateien und Fenster</value>
+  </data>
+  <data name="Keymap_Tool" xml:space="preserve">
+    <value>Werkzeug „{0}“</value>
+  </data>
+  <data name="Keymap_RefreshExtensions" xml:space="preserve">
+    <value>Liste der Erweiterungen aktualisieren</value>
+  </data>
   <data name="Keymap_Unassigned" xml:space="preserve">
     <value>Nicht zugewiesen</value>
   </data>

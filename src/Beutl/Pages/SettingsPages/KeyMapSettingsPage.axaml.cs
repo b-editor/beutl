@@ -26,13 +26,13 @@ public partial class KeyMapSettingsPage : UserControl
 
     private void OnItemClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: KeyMapSettingsItem item } control)
+        if (sender is Button { DataContext: KeyMapSettingsKey key } control)
         {
-            var flyout = new KeyMapFlyout { Title = item.DisplayName };
-            _keyGesture.Value = item.KeyGesture.Value;
+            var flyout = new KeyMapFlyout { Title = key.Item.DisplayName };
+            _keyGesture.Value = key.KeyGesture.Value;
             flyout.Bind(KeyMapFlyout.GestureProperty, _keyGesture);
             flyout.ShowAt(control);
-            flyout.Confirmed += (_, _) => item.SetKeyGesture(flyout.Gesture);
+            flyout.Confirmed += (_, _) => key.SetKeyGesture(flyout.Gesture);
             flyout.Closed += (_, _) => _isAssigning = false;
             _isAssigning = true;
 
