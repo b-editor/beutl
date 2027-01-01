@@ -11,6 +11,7 @@ using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NuGet.Packaging.Core;
 using Refit;
 
 namespace Beutl.Services;
@@ -41,6 +42,9 @@ internal sealed partial class AppRuntime : IExtensionFinder
 
     // What the store was asked for since the start. It answers with null for an extension it does not have.
     private readonly Dictionary<string, Task<Package?>> _storePackages = new(StringComparer.OrdinalIgnoreCase);
+
+    // The package that brings each assembly, read from the disk once for what is installed.
+    private (PackageIdentity[] Installed, Dictionary<string, string> Packages) _assemblyPackages = ([], []);
 
     // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
     // restricted mode.
@@ -235,17 +239,34 @@ internal sealed partial class AppRuntime : IExtensionFinder
 
     // A project names the assembly of what it misses, which can be called otherwise than the package that brings it.
     private string? FindPackageOf(string assembly)
-        => ApiApplication.GetResource<InstalledPackageRepository>().GetLocalPackages()
-            .FirstOrDefault(package => Helper.PackagePathResolver.GetInstalledPath(package) is { } folder
-                && Path.Combine(folder, "lib") is var lib && Directory.Exists(lib)
-                && Directory.EnumerateFiles(lib, "*.dll", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-                    .Any(file => string.Equals(Path.GetFileNameWithoutExtension(file), assembly, StringComparison.OrdinalIgnoreCase)))
-            ?.Id;
+    {
+        PackageIdentity[] installed = [.. ApiApplication.GetResource<InstalledPackageRepository>().GetLocalPackages()];
+        if (!installed.SequenceEqual(_assemblyPackages.Installed))
+        {
+            var packages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var everywhere = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+            foreach (PackageIdentity package in installed)
+            {
+                if (Helper.PackagePathResolver.GetInstalledPath(package) is not { } folder) continue;
+
+                string lib = Path.Combine(folder, "lib");
+                if (!Directory.Exists(lib)) continue;
+
+                foreach (string file in Directory.EnumerateFiles(lib, "*.dll", everywhere))
+                    packages.TryAdd(Path.GetFileNameWithoutExtension(file), package.Id);
+            }
+
+            _assemblyPackages = (installed, packages);
+        }
+
+        return _assemblyPackages.Packages.GetValueOrDefault(assembly);
+    }
 
     async Task<string?> IExtensionFinder.FindNameAsync(string packageId, CancellationToken cancellationToken)
     {
-        // Several things of one extension ask for it once, and one that closes does not take the answer from the others.
-        if (!_storePackages.TryGetValue(packageId, out Task<Package?>? request))
+        // Several things of one extension ask for it once, and one that closes does not take the answer from the others. After a
+        // failure the next one asks again.
+        if (!_storePackages.TryGetValue(packageId, out Task<Package?>? request) || request.IsFaulted || request.IsCanceled)
             _storePackages[packageId] = request = AskStoreAsync(packageId);
 
         try
@@ -253,13 +274,10 @@ internal sealed partial class AppRuntime : IExtensionFinder
             Package? package = await request.WaitAsync(cancellationToken);
             return package?.DisplayName.Value is { Length: > 0 } name ? name : package?.Name;
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception) when (!cancellationToken.IsCancellationRequested && PackageDisplayNames.Default.Find(packageId) is not null)
         {
-            // The next one asks again.
-            if (_storePackages.GetValueOrDefault(packageId) == request) _storePackages.Remove(packageId);
             // It was on this computer once.
-            if (PackageDisplayNames.Default.Find(packageId) is not null) return PackageDisplayNames.Default.GetName(packageId);
-            throw;
+            return PackageDisplayNames.Default.GetName(packageId);
         }
     }
 
