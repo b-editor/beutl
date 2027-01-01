@@ -277,7 +277,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         {
             await ElementAdding.AddAndSelectAsync(_editorContext, LibraryElementDescription.Create(
                 _editorContext.GetRequiredService<LibraryService>(), libraryItemId, type, element.Start.Value, element.Length.Value,
-                PlayheadPlacement.FindLayer(scene, element.Start.Value)));
+                PlayheadPlacement.FindLayer(scene, element.Range)));
         }
     }
 

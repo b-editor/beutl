@@ -374,6 +374,8 @@ public sealed class ConfiguredLibraryItemTests
         ElementAddResult result = await TestShell.AddElementAsync(
             editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
         Element element = result.Elements.Single();
+        // One that starts later must not cut short what is added.
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1);
         using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = onObject } };
         model.Element.Value = element;
         var view = new ElementPropertyTabView { DataContext = model };
