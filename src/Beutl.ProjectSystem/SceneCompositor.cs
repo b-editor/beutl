@@ -267,6 +267,41 @@ public sealed partial class SceneCompositor : ICompositor
     internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
         => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
 
+    /// <summary>
+    /// Evaluates one of the objects that <paramref name="element"/> draws, at a time in it, as it is before the matte, the
+    /// transition and the layers of the frame. Effects of <paramref name="disabled"/> are left out, and
+    /// <paramref name="leading"/> goes ahead of those of its group. This compositor owns the resource, which holds until it
+    /// evaluates again.
+    /// </summary>
+    internal Drawable.Resource? EvaluateDrawable(
+        Element element, Drawable drawable, MediaTime time, IReadOnlySet<EngineObject>? disabled, LeadingFilterEffect? leading)
+    {
+        BeginQueryGeneration();
+        DisposeDetachedResources();
+        using var elements = new PooledList<Element>();
+        using var objects = new PooledList<EngineObject>();
+        using var flow = new PooledList<EngineObject.Resource>();
+        var context = new CompositorContext(time, this, flow, elements, CompositionTarget.Graphics);
+        context.Conditions = context.Conditions with { DisabledObjects = disabled, LeadingEffect = leading };
+        element.CollectObjects(CompositionTarget.Graphics, objects);
+        Drawable.Resource? found = null;
+        int controllers = objects.Count(static obj => obj is DrawableTimeController);
+        // Those before it may be its inputs, as those of a 3D scene are. A time controller after it takes it from the flow and
+        // plays it at another time, which is how the element shows it.
+        foreach (EngineObject obj in objects.Span)
+        {
+            EngineObject.Resource resource = GetOrCreateResource(obj, context);
+            if (obj is DrawableTimeController) controllers--;
+            if (ReferenceEquals(obj, drawable) || (obj is DrawableTimeController && found is not null && !flow.Contains(found)))
+                found = resource as Drawable.Resource;
+            if (found is not null && controllers == 0) break;
+
+            flow.Add(resource);
+        }
+
+        return found;
+    }
+
     // Inherited conditions bring their own cancellation and frame rate; cancellationToken and frameRate apply
     // only without them.
     private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,

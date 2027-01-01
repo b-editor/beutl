@@ -701,7 +701,10 @@
                                TextWrapping="Wrap" />
                 </Border>
 
-                <!--  What ends the picking of subjects, in the place of the hint above and with its frame and motion. Nothing under it is
+                <!--  Two elements beside each other, while the colors of one are matched with the other.  -->
+                <local:ColorMatchView Name="colorMatchView" IsVisible="False" />
+
+                <!--  What ends the picking of subjects and the match of colors, in the place of the hint above and with its frame and motion. Nothing under it is
                       picked. Where the preview is narrow the buttons go to a second line.  -->
                 <Border Name="subjectPickBar"
                         Padding="6"

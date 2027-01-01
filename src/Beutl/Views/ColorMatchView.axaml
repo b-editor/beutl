@@ -1,0 +1,19 @@
+<UserControl x:Class="Beutl.Views.ColorMatchView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="using:Beutl.Views"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             d:DesignHeight="360"
+             d:DesignWidth="640"
+             Background="{DynamicResource SurfacePanelBrush}"
+             mc:Ignorable="d">
+    <!--  The bar that ends the match is over the lower margin, which PlayerView keeps as high as it is.  -->
+    <Grid x:Name="Sides"
+          Margin="8,0,8,56"
+          ColumnDefinitions="*,*"
+          ColumnSpacing="8">
+        <local:ColorMatchSideView x:Name="ReferenceSide" />
+        <local:ColorMatchSideView x:Name="TargetSide" Grid.Column="1" />
+    </Grid>
+</UserControl>

@@ -2930,6 +2930,7 @@ timeline.goToNextGap
 timeline.goToPreviousGap
 timeline.group
 timeline.insertFreezeFrame
+timeline.matchColor
 timeline.nextEditPoint
 timeline.nudgeLeftFrame
 timeline.nudgeLeftLarge

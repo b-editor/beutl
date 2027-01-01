@@ -71,6 +71,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             timeline => timeline.InsertFreezeFrame(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
         Command("timeline.freezeToEnd", CommandNames.FreezeToEnd, "", [],
             timeline => timeline.FreezeToEnd(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
+        Command("timeline.matchColor", Strings.ColorMatch, "", [],
+            timeline => timeline.MatchColor(FindColorMatchable(timeline)!), timeline => FindColorMatchable(timeline) is not null),
         new ContextCommandDefinition("timeline.saveAsTemplate", Strings.SaveAsTemplate, "", [])
         {
             Scope = ContextCommandScope.Extension,
@@ -301,6 +303,11 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
 
     private static Element? FindFreezable(TimelineTabViewModel timeline)
         => timeline.SelectedElements.Select(static element => element.Model).FirstOrDefault(timeline.CanFreezeFrame);
+
+    // Without a click the first of several elements has the colors that the others take.
+    private static Element? FindColorMatchable(TimelineTabViewModel timeline)
+        => timeline.SelectedElements.Select(static element => element.Model)
+            .OrderBy(static element => element.Start.Value).FirstOrDefault(timeline.CanMatchColor);
 
     private static Task OnSelectedElement(
         ContextCommandExecution execution, Func<IEditorContext, Scene, Element, Task> execute)

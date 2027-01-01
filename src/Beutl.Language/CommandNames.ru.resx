@@ -317,6 +317,9 @@
   <data name="LevelVolume" xml:space="preserve">
     <value>Выровнять громкость</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Подгонка цвета</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Изменить трекинг-маску</value>
   </data>

@@ -1,0 +1,22 @@
+<UserControl x:Class="Beutl.Views.ColorMatchSideView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls">
+    <!--  The picture takes the room that the name and the bar leave, and the three stay together in the middle.  -->
+    <Grid VerticalAlignment="Center" RowDefinitions="Auto,*,Auto">
+        <controls:TrimmedTextBlock x:Name="NameText"
+                                   Margin="0,0,0,6"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+        <Panel Grid.Row="1" HorizontalAlignment="Center">
+            <controls:BitmapView x:Name="Picture"
+                                 Cursor="Cross"
+                                 PointerPressed="OnPicturePressed" />
+            <Canvas x:Name="Dots" IsHitTestVisible="False" />
+        </Panel>
+        <controls:PlayerSeekBar x:Name="Seek"
+                                Grid.Row="2"
+                                Height="16"
+                                Margin="0,4,0,0" />
+    </Grid>
+</UserControl>

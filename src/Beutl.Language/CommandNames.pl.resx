@@ -317,6 +317,9 @@
   <data name="LevelVolume" xml:space="preserve">
     <value>Wyrównaj głośność</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Dopasowanie kolorów</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Zmień maskę warstwy</value>
   </data>

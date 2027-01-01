@@ -317,6 +317,9 @@
   <data name="LevelVolume" xml:space="preserve">
     <value>Ses düzeyini eşitle</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Renk eşleştirme</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>İz maskesini değiştir</value>
   </data>

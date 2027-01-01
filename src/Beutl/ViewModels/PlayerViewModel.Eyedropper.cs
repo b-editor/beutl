@@ -16,11 +16,12 @@ public partial class PlayerViewModel : IPreviewEyedropper
     // The click the preview waits for, which PlayerView gives it.
     internal ReactivePropertySlim<PreviewPointPick?> PointPick { get; } = new();
 
-    Task<BtlPoint?> IPreviewEyedropper.PickPointAsync(Action<BtlPoint?> hovered, CancellationToken cancellationToken)
+    Task<BtlPoint?> IPreviewEyedropper.PickPointAsync(
+        Action<BtlPoint?> hovered, CancellationToken cancellationToken, string? hint)
     {
         StopPuppetPinPlacement();
         FinishMatteTools();
-        return StartPointPick(new PreviewPointPick(hovered), cancellationToken);
+        return StartPointPick(new PreviewPointPick(hovered) { Hint = hint }, cancellationToken);
     }
 
     private Task<BtlPoint?> StartPointPick(PreviewPointPick pick, CancellationToken cancellationToken)
@@ -80,6 +81,9 @@ internal sealed class PreviewPointPick(Action<BtlPoint?> hovered, CoreObject? lo
     public Task<BtlPoint?> Task => _result.Task;
 
     public CoreObject? LocalOwner { get; } = localOwner;
+
+    // What the preview says while it waits, if anything.
+    public string? Hint { get; init; }
 
     public event Action? Ended;
 
