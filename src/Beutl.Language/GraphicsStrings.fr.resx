@@ -1934,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>Matériau PBR</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Mat</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Plastique</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Métal</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Miroir</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Lumineux</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Exemples</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Fichier image…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>Carte AO</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Albédo</value>
+    <value>Couleur</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Carte d'albédo</value>
+    <value>Carte de couleur</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Seuil alpha</value>

@@ -1934,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR 재질</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>무광</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>플라스틱</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>금속</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>거울</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>발광</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>견본</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>이미지 파일…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>AO 맵</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>알베도</value>
+    <value>색상</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>알베도 맵</value>
+    <value>색상 맵</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>알파 임계값</value>

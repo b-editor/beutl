@@ -1930,14 +1930,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBRマテリアル</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>つや消し</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>プラスチック</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>金属</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>鏡面</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>発光</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>見本</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>画像ファイル…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>環境遮蔽マップ</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>アルベド</value>
+    <value>色</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>アルベドマップ</value>
+    <value>カラーマップ</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>切り抜きのしきい値</value>

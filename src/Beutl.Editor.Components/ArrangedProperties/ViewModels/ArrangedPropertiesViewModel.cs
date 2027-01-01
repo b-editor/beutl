@@ -5,8 +5,10 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Materials;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -23,6 +25,25 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
         nameof(Camera3D.Roll),
     ];
 
+    private static readonly string[] s_materialOrder =
+    [
+        nameof(PBRMaterial.Albedo), nameof(PBRMaterial.AlbedoMap), nameof(BasicMaterial.DiffuseColor), nameof(BasicMaterial.DiffuseMap),
+        nameof(UnlitMaterial.Color), nameof(UnlitMaterial.ColorMap), nameof(UnlitMaterial.Opacity), nameof(PBRMaterial.Metallic),
+        nameof(PBRMaterial.Roughness), nameof(PBRMaterial.MetallicRoughnessMap), nameof(PBRMaterial.NormalMap), nameof(PBRMaterial.NormalMapStrength),
+        nameof(PBRMaterial.Emissive), nameof(PBRMaterial.EmissiveMap), nameof(PBRMaterial.EmissiveIntensity), nameof(PBRMaterial.AmbientOcclusion),
+        nameof(PBRMaterial.AOMap), nameof(PBRMaterial.AlphaCutoff),
+    ];
+
+    // The picture that each of these is multiplied with.
+    private static readonly Dictionary<string, string> s_pictures = new()
+    {
+        [nameof(PBRMaterial.Albedo)] = nameof(PBRMaterial.AlbedoMap),
+        [nameof(PBRMaterial.Emissive)] = nameof(PBRMaterial.EmissiveMap),
+        [nameof(PBRMaterial.AmbientOcclusion)] = nameof(PBRMaterial.AOMap),
+        [nameof(BasicMaterial.DiffuseColor)] = nameof(BasicMaterial.DiffuseMap),
+        [nameof(UnlitMaterial.Color)] = nameof(UnlitMaterial.ColorMap),
+    };
+
     private static readonly string[] s_details =
     [
         nameof(SpotLight3D.ConstantAttenuation), nameof(SpotLight3D.LinearAttenuation), nameof(SpotLight3D.QuadraticAttenuation),
@@ -35,6 +56,7 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
 
     private readonly CompositeDisposable _subscriptions = [];
     private IServiceProvider? _parentServices;
+    private MaterialLooksViewModel? _looks;
     private bool _editorsCreated;
 
     public PropertyEditorExtension Extension => ArrangedPropertiesExtension.Instance;
@@ -77,7 +99,17 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
 
         if (_parentServices?.GetService<IPropertyEditorFactory>() is not { } factory) return;
 
-        bool isInNode = PropertiesEditorViewModel.SurfaceOf(this).IsInNode();
+        PropertyEditorSurface surface = PropertiesEditorViewModel.SurfaceOf(this);
+        bool isInNode = surface.IsInNode();
+        EngineObject? owner = properties.FirstOrDefault()?.GetEngineProperty()?.GetOwnerObject() as EngineObject;
+        string[] order = owner is Material3D ? s_materialOrder : s_order;
+        bool joinsPictures = owner is Material3D && surface.ShowsFields() && !isInNode;
+        if (joinsPictures && owner is PBRMaterial material)
+        {
+            _looks = new MaterialLooksViewModel(material, this);
+            Rows.Add(_looks);
+        }
+
         foreach (IPropertyAdapter property in properties.OrderBy(PlaceOf))
         {
             IProperty edited = property.GetEngineProperty()!;
@@ -94,6 +126,14 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
                 if (factory.CreateEditor(part) is not { } editor) continue;
 
                 Properties.Add(editor);
+                if (joinsPictures && editor is TextureSourceEditorViewModel picture && s_pictures.ContainsValue(edited.Name)
+                    && Rows.LastOrDefault() is PropertyEditorViewModel value)
+                {
+                    // Its field has room for the name of the file where no other shares its row.
+                    Rows[^1] = new ImagedSettingViewModel(value, picture, hasRoom: edited.Name != nameof(PBRMaterial.EmissiveMap));
+                    continue;
+                }
+
                 (isDetail ? Details : Rows).Add(editor);
                 if (s_rowStarts.Contains(edited.Name)) RowStarts.Add(editor);
             }
@@ -102,11 +142,11 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
         }
 
         // What is not in the lists, such as the settings of a light of an extension, comes after what is.
-        static int PlaceOf(IPropertyAdapter property)
+        int PlaceOf(IPropertyAdapter property)
         {
             string name = property.GetEngineProperty()!.Name;
-            int place = s_order.IndexOf(name);
-            return place >= 0 ? place : s_details.IndexOf(name) is >= 0 and var detail ? s_order.Length + 1 + detail : s_order.Length;
+            int place = order.IndexOf(name);
+            return place >= 0 ? place : s_details.IndexOf(name) is >= 0 and var detail ? order.Length + 1 + detail : order.Length;
         }
     }
 
@@ -139,6 +179,7 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
     public void Dispose()
     {
         _subscriptions.Dispose();
+        _looks?.Dispose();
         foreach (IPropertyEditorContext editor in Properties) editor.Dispose();
         HasDetails.Dispose();
         IsExpanded.Dispose();

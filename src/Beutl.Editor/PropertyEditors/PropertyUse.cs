@@ -44,5 +44,5 @@ internal static class PropertyUse
     private static bool Holds(IProperty property, UsedWhenAttribute condition)
         => property.GetPropertyAnimation() is not null
            || property is IExpressionProperty { HasExpression: true }
-           || condition.Values.Contains(property.Value);
+           || (condition.Values.Count == 0 ? property.Value is not null : condition.Values.Contains(property.Value));
 }

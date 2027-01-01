@@ -96,6 +96,7 @@ public sealed partial class PBRMaterial : Material3D
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.PBRMaterial_NormalMapStrength), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 2f), NumberStep(0.1, 0.01)]
+    [UsedWhen(nameof(NormalMap))]
     public IExpressionProperty<float> NormalMapStrength { get; } = Property.CreateAnimatable(1f);
 
     /// <summary>
