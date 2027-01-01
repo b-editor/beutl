@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
@@ -231,6 +232,11 @@ public sealed partial class TimelineTabView
         if (first < sceneStart) first = sceneStart;
         if (last > sceneEnd) last = sceneEnd;
         viewModel.FrameSelection.Value = first < last ? new FrameSelectionRange(first, last) : null;
+    }
+
+    private void DeselectRange_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { } viewModel) viewModel.FrameSelection.Value = null;
     }
 
     private void TimelinePanel_PointerPressed(object? sender, PointerPressedEventArgs e)

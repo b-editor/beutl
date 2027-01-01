@@ -50,6 +50,9 @@ public interface IPreviewPlayer
     {
     }
 
+    // Whether Escape now ends something of the preview, such as a comparison or rendering, which goes before a selection.
+    internal bool UsesEscape => false;
+
     // Renders the selected range before it is played, or the time of the selected elements, or the scene from the playhead on.
     internal void RenderAndPlay()
     {

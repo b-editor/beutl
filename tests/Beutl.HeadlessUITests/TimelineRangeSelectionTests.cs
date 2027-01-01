@@ -9,14 +9,20 @@ using Avalonia.VisualTree;
 using Beutl.Collections;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.Views;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.ProjectSystem;
+using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
@@ -448,6 +454,76 @@ public class TimelineRangeSelectionTests
     }
 
     [AvaloniaTest]
+    public async Task Escape_leaves_the_tool_first_and_then_what_a_range_drag_selected()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync();
+        TimelineTabViewModel model = session.Model;
+        TestShell.MainViewModel.ContextCommandManager.Attach(session.View, TimelineTabExtension.Instance);
+        session.DragOverTwoElements();
+
+        PlayerViewModel player = ((EditViewModel)model.EditorContext).Player;
+        player.ToggleEffectComparison();
+        session.PressEscape();
+        Assert.That(model.FrameSelection.Value, Is.Not.Null, "The editor ends the comparison with this key.");
+        player.ToggleEffectComparison();
+
+        model.IsRazorMode.Value = true;
+        session.PressEscape();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.IsRazorMode.Value, Is.False);
+            Assert.That(model.FrameSelection.Value, Is.Not.Null);
+            Assert.That(model.SelectedElements, Has.Count.EqualTo(2));
+        });
+
+        session.PressEscape();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.FrameSelection.Value, Is.Null);
+            Assert.That(model.SelectedElements, Is.Empty);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_the_ruler_deselects_only_the_range_and_Escape_only_closes_it()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync();
+        TimelineTabViewModel model = session.Model;
+        TestShell.MainViewModel.ContextCommandManager.Attach(session.View, TimelineTabExtension.Instance);
+        session.DragOverTwoElements();
+        var menu = (FAMenuFlyout)session.Ruler.ContextFlyout!;
+        FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.TimeRange_Deselect);
+
+        OpenMenu();
+        HeadlessCapture.SaveIfRequested(session.Window, nameof(TimelineRangeSelectionTests), "ruler-menu");
+        TopLevel.GetTopLevel(item)!.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(menu.IsOpen, Is.False);
+            Assert.That(model.FrameSelection.Value, Is.Not.Null);
+        });
+
+        OpenMenu();
+        HeadlessTestHelpers.Click(item, move: true);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.FrameSelection.Value, Is.Null);
+            Assert.That(model.SelectedElements, Has.Count.EqualTo(2));
+        });
+
+        OpenMenu();
+        Assert.That(item.IsVisible, Is.False);
+
+        void OpenMenu()
+        {
+            HeadlessTestHelpers.Click(session.Ruler, new Point(100, 4), MouseButton.Right, move: true, ticks: 5);
+            Assert.That(menu.IsOpen, Is.True);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Shift_drag_extends_the_selection_when_seeking_on_click_is_off()
     {
         IProperty<bool> setting = TestShell.Configuration.EditorConfig.SeekOnTimelineClick;
@@ -529,6 +605,7 @@ public class TimelineRangeSelectionTests
         }
 
         public TimelineTabViewModel Model => _host.Model;
+        public TimelineTabView View => _host.View;
         public Window Window => _host.Window;
         public ScrollViewer Content => _host.Content;
         public Panel Timeline => _host.Timeline;
@@ -567,6 +644,19 @@ public class TimelineRangeSelectionTests
             Model.Options.Value = Model.Options.Value with { Offset = new System.Numerics.Vector2(75, (float)y) };
             HeadlessTestHelpers.Render();
             Assert.That(Content.Offset, Is.EqualTo(new Vector(75, y)));
+        }
+
+        public void DragOverTwoElements()
+        {
+            Drag(ToWindow(new Point(15, 5)), ToWindow(new Point(225, Model.CalculateLayerTop(3) - 10)), [0, 2]);
+            Assert.That(Model.FrameSelection.Value, Is.Not.Null);
+        }
+
+        public void PressEscape()
+        {
+            Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            HeadlessTestHelpers.Settle();
         }
 
         public void Drag(Point from, Point to, int[] expectedLayers, RawInputModifiers? modifiers = null)

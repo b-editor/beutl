@@ -356,6 +356,9 @@
   <data name="DeselectAll" xml:space="preserve">
     <value>Seçimi kaldır</value>
   </data>
+  <data name="TimeRange_Deselect" xml:space="preserve">
+    <value>Aralığın Seçimini Kaldır</value>
+  </data>
   <data name="Split" xml:space="preserve">
     <value>Böl</value>
   </data>

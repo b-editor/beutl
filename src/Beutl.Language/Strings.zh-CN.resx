@@ -326,6 +326,9 @@
   <data name="DeselectAll" xml:space="preserve">
     <value>取消全选</value>
   </data>
+  <data name="TimeRange_Deselect" xml:space="preserve">
+    <value>取消选择范围</value>
+  </data>
   <data name="Split" xml:space="preserve">
     <value>分割</value>
   </data>
