@@ -5031,6 +5031,182 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // Where only the picture of a video is trimmed or split, its sound goes on as it was. The file gives it a clip of its own then, and a scene that is
+    // opened again has the same (#6523).
+    [TestCase("end", "data-start=\"0\" data-duration=\"1.5\"", "data-media-start=\"1\"")]
+    [TestCase("start", "data-start=\"1\" data-duration=\"3\"", "data-media-start=\"2\"")]
+    [TestCase("split", "data-start=\"0\" data-duration=\"2\"", "data-media-start=\"1\"")]
+    public void The_sound_of_a_video_goes_on_as_it_was_where_only_its_picture_is_trimmed_or_split(string edit, string time, string mediaStart)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        EditPicture(edit);
+
+        sync.Flush();
+
+        string expected = Edit(WithSoundApart(0, 4), $"{DemoTimes} data-has-audio=\"false\" data-media-start=\"1\"", $"{time} data-has-audio=\"false\" {mediaStart}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(expected));
+            Assert.That((TimeOf(sound), OffsetOf(sound)), Is.EqualTo(((0d, 4d), 1d)));
+            Assert.That(sync.Reconcile(_media).IsEmpty);
+        }
+
+        string[] before = [.. _scene.Children.Select(Describe).Order()];
+        OpenAgain();
+        _sync!.ReconcileAll();
+        Assert.That(_scene.Children.Select(Describe).Order(), Is.EqualTo(before));
+
+        static string Describe(Element element) => $"{element.Id.Value} {element.Name.Value} {TimeOf(element)} {element.ZIndex.Value}";
+    }
+
+    // The file where the sound of the video has a clip of its own, and the video is muted.
+    private static string WithSoundApart(double start, double length, double mediaStart = 1)
+        => Edit(
+            MediaComposition,
+            "data-has-audio=\"true\" data-media-start=\"1\" data-volume=\"0.5\" data-track-index=\"1\"></video>",
+            "data-has-audio=\"false\" data-media-start=\"1\" data-volume=\"0.5\" data-track-index=\"1\" muted></video>\n"
+                + $"  <audio id=\"demo-audio\" src=\"a.mp4\" {Timing(start, length)} data-media-start=\"{mediaStart}\" data-volume=\"0.5\" data-track-index=\"3\"></audio>");
+
+    private void EditPicture(string edit)
+    {
+        Element picture = At("demo");
+        switch (edit)
+        {
+            case "end":
+                picture.Length.Value = MediaTime.FromSeconds(1.5);
+                break;
+            case "start":
+                picture.Start.Value = MediaTime.FromSeconds(1);
+                picture.Length.Value = MediaTime.FromSeconds(3);
+                SetOffset(picture, 2);
+                break;
+            case "split":
+                Split(picture, 2).Name.Value = "demo 2";
+                break;
+        }
+    }
+
+    // The file can give a sound a clip of its own, or take it back, by another hand than Beutl's. It goes on being the same element.
+    [Test]
+    public void A_sound_stays_the_same_element_where_the_file_gives_it_a_clip_of_its_own_or_takes_it_back()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        string apart = Edit(WithSoundApart(1, 4), DemoTimes, Timing(0, 2));
+        foreach ((string text, (double, double) ofPicture, (double, double) ofSound) in new[]
+                 {
+                     (apart, (0d, 2d), (1d, 4d)), (MediaComposition, (0d, 4d), (0d, 4d)), (apart, (0d, 2d), (1d, 4d)),
+                 })
+        {
+            File.WriteAllText(_media, text);
+            HtmlCompositionChanges changes = sync.Reconcile(_media);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(changes.Added.Concat(changes.Removed), Is.Empty);
+                Assert.That(_scene.Children, Does.Contain(sound));
+                Assert.That((TimeOf(picture), TimeOf(sound)), Is.EqualTo((ofPicture, ofSound)));
+            }
+        }
+    }
+
+    // The picture and the sound of a video are moved, trimmed, split, copied and deleted in any order, each alone or both. Every place in the history is as
+    // it was, and opening the scene again or reading the file after somebody else's edit changes nothing.
+    [Test]
+    public void The_picture_and_the_sound_of_a_video_stay_where_they_were_put_for_combinations()
+    {
+        var failures = new List<string>();
+        for (int seed = 0; seed < 40; seed++)
+        {
+            _sync?.Dispose();
+            _scene = new Scene(1920, 1080, "s");
+            var random = new Random(seed);
+            PlaceMedia();
+            _scene.Groups.Clear();
+            Element sound = At("demo (audio)");
+            int step = 0;
+            Action[] edits = [.. Enumerable.Range(0, 5).Select(_ => CreateEdit(random.Next(12), random.Next(0, 12) * 0.25, random.Next(1, 16) * 0.25))];
+            try
+            {
+                AssertEachPlaceInTheHistory(edits);
+                foreach (Action edit in edits) edit();
+                _sync!.Flush();
+                string state = State();
+                OpenAgain();
+                _sync!.ReconcileAll();
+                Assert.That(State(), Is.EqualTo(state), "opened again");
+                File.WriteAllText(_media, Edit(File.ReadAllText(_media), "<html>", "<html lang=\"en\">"));
+                _sync.Reconcile(_media);
+                Assert.That(State(), Is.EqualTo(state), "read after another edit");
+            }
+            catch (AssertionException ex)
+            {
+                failures.Add($"{seed}: {ex.Message}");
+            }
+
+            Action CreateEdit(int kind, double at, double length) => () =>
+            {
+                Element picture = At("demo"), logo = _scene.Children.Single(element => element.Objects.OfType<SourceImage>().Any());
+                // Each is a step, also one that changes nothing else.
+                logo.Name.Value = $"logo {++step}";
+                switch (kind)
+                {
+                    case 0: picture.Length.Value = MediaTime.FromSeconds(length); break;
+                    case 1:
+                        double end = picture.Range.End.ToSeconds(), start = Math.Min(at, end - 0.25);
+                        SetOffset(picture, Math.Max(0, OffsetOf(picture) + start - picture.Start.Value.ToSeconds()));
+                        picture.Start.Value = MediaTime.FromSeconds(start);
+                        picture.Length.Value = MediaTime.FromSeconds(end - start);
+                        break;
+                    case 2: picture.Start.Value = MediaTime.FromSeconds(at); break;
+                    case 3: sound.Start.Value = MediaTime.FromSeconds(at); break;
+                    case 4: sound.Length.Value = MediaTime.FromSeconds(length); break;
+                    case 5: sound.Objects.OfType<Sound>().Single().Gain.Value = (float)(length * 10); break;
+                    case 6: SplitInHalf(picture, "demo"); break;
+                    case 7: SplitInHalf(sound, "sound"); break;
+                    case 8: Paste(sound, at).Name.Value = $"sound {step}"; break;
+                    case 9:
+                        if (_scene.Children.FirstOrDefault(element => element.Name.Value.StartsWith("sound ")) is { } piece) _scene.RemoveChild(piece);
+                        break;
+                    case 10: picture.Length.Value = sound.Length.Value = MediaTime.FromSeconds(length); break;
+                    case 11: logo.Start.Value = MediaTime.FromSeconds(at); break;
+                }
+            };
+
+            void SplitInHalf(Element element, string name)
+            {
+                if (element.Length.Value > MediaTime.FromSeconds(0.25))
+                    Split(element, (element.Start.Value + element.Range.End).ToSeconds() / 2).Name.Value = $"{name} {step}";
+            }
+
+            string State() => string.Join("\n", _scene.Children.Where(element => element.Name.Value != "media")
+                .Select(element => $"{element.Id.Value} {element.Name.Value} {TimeOf(element)} {element.ZIndex.Value}").Order());
+        }
+
+        Assert.That(failures, Is.Empty);
+    }
+
+    [TestCase("end")]
+    [TestCase("start")]
+    [TestCase("split")]
+    public void Each_place_in_the_history_is_as_it_was_where_a_sound_got_a_clip_of_its_own(string edit)
+    {
+        PlaceMedia();
+        _scene.Groups.Clear();
+        Element sound = At("demo (audio)");
+        AssertEachPlaceInTheHistory(
+            () => At("demo").Start.Value = MediaTime.FromSeconds(0.5),
+            () => At("demo").Start.Value = MediaTime.Zero,
+            () => EditPicture(edit),
+            () => sound.Start.Value = MediaTime.FromSeconds(1),
+            () => sound.Objects.OfType<Sound>().Single().Gain.Value = 80,
+            () => At("demo").Length.Value = MediaTime.FromSeconds(1),
+            () => sound.Length.Value = MediaTime.FromSeconds(2),
+            () => _scene.RemoveChild(At("demo")));
+    }
+
     private static IProperty<MediaTime> OffsetPropertyOf(Element element)
         => element.Objects.OfType<SourceVideo>().SingleOrDefault()?.OffsetPosition ?? element.Objects.OfType<Sound>().Single().OffsetPosition;
 
@@ -5215,7 +5391,7 @@ public sealed class HtmlCompositionSyncTests
 
     // ---------------------------------------------------------------- a picture that goes leaves each sound where it was put
 
-    // Nothing is written of it while the picture is there.
+    // It has a clip of its own from then on, and the one of the picture stays as that was.
     [Test]
     public void A_sound_that_is_moved_or_trimmed_before_its_picture_is_deleted_stays_as_it_was_put([Values] bool isEndTrimmed)
     {
@@ -5226,13 +5402,13 @@ public sealed class HtmlCompositionSyncTests
         sound.Start.Value = MediaTime.FromSeconds(start);
         sound.Length.Value = MediaTime.FromSeconds(length);
         sync.Flush();
-        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(WithSoundApart(start, length)));
 
         Delete("demo");
         sync.Flush();
         MoveLogo();
 
-        string written = LogoMoved(Edit(MediaComposition, DemoTimes, Timing(start, length)));
+        string written = LogoMoved(WithSoundApart(start, length));
         AssertKept();
         sync.Reconcile(_media);
         OpenAgain();
@@ -5280,15 +5456,14 @@ public sealed class HtmlCompositionSyncTests
         }
 
         sync.Flush();
-        AssertState(MediaComposition);
+        // The back piece has the clip of its own that the sound got where it was split.
+        string together = split ? WithSoundApart(2, 2, mediaStart: 3) : MediaComposition;
+        AssertState(together);
         LockLayer(sound.ZIndex.Value);
         using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
         _scene.RemoveChild(picture);
         history.History.Commit();
-        string alone = split
-            ? Edit(Edit(MediaComposition, DemoTimes, Timing(2, 2)), "data-media-start=\"1\"", "data-media-start=\"3\"")
-            : Edit(MediaComposition, DemoTimes, Timing(6, 4));
-        AssertState(alone);
+        AssertState(split ? together : Edit(MediaComposition, DemoTimes, Timing(6, 4)));
         int start = split ? 5 : 4;
         if (paste)
         {
@@ -5300,7 +5475,7 @@ public sealed class HtmlCompositionSyncTests
             history.History.Undo();
         }
 
-        string written = paste ? Edit(MediaComposition, DemoTimes, Timing(start, 4)) : MediaComposition;
+        string written = paste ? Edit(together, DemoTimes, Timing(start, 4)) : together;
         AssertState(written);
         _scene.Layers.Clear();
         AssertState(written);
@@ -5416,7 +5591,8 @@ public sealed class HtmlCompositionSyncTests
         sync.ReadAgainFromScene();
         sync.Reconcile(_media);
 
-        Assert.That((TimeOf(picture), TimeOf(sound)), Is.EqualTo(((2d, 4d), (2d, 4d))));
+        // A sound that was put away from its picture has a clip of its own, which was moved without it.
+        Assert.That((TimeOf(picture), TimeOf(sound)), Is.EqualTo(((isPutAway ? 0d : 2d, 4d), (2d, 4d))));
     }
 
     // A lock on the picture does not make a sound that was put elsewhere beside it the picture's, whose offset a change of the sound would then take.
@@ -5646,7 +5822,7 @@ public sealed class HtmlCompositionSyncTests
 
     // Issue #6334.
     [Test]
-    public void An_edit_of_the_sound_of_a_locked_picture_keeps_what_the_file_says_of_the_clip()
+    public void An_edit_of_the_sound_of_a_locked_picture_keeps_what_the_file_says_of_the_clip([Values] bool isMoved)
     {
         HtmlCompositionSync sync = PlaceMedia();
         Element picture = At("demo"), sound = At("demo (audio)");
@@ -5656,20 +5832,26 @@ public sealed class HtmlCompositionSyncTests
         File.WriteAllText(_media, moved);
         sync.Reconcile(_media);
 
-        sound.Start.Value = MediaTime.FromSeconds(3);
-        sync.Flush();
-        Assert.That(File.ReadAllText(_media), Is.EqualTo(moved));
+        if (isMoved)
+        {
+            sound.Start.Value = MediaTime.FromSeconds(3);
+            sync.Flush();
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(WithSoundApart(3, 4), DemoTimes, Timing(2, 4))));
+        }
 
         SetOffset(sound, 2);
         sync.Flush();
         Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((0d, 4d), 1d)), "the locked picture stays as it is");
         SetOffset(sound, 3);
         sync.Flush();
-        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(moved, "data-media-start=\"1\"", "data-media-start=\"3\"")));
+        string written = isMoved
+            ? Edit(WithSoundApart(3, 4, mediaStart: 3), DemoTimes, Timing(2, 4))
+            : Edit(moved, "data-media-start=\"1\"", "data-media-start=\"3\"");
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(written));
 
         _scene.Layers.Clear();
         sync.Reconcile(_media);
-        Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((2d, 4d), 3d)), "it takes what the file says once it is unlocked");
+        Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((2d, 4d), isMoved ? 1d : 3d)), "it takes what the file says once it is unlocked");
     }
 
     // A lock that the sound was under once says nothing of where it is now.

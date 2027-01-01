@@ -207,23 +207,30 @@ internal sealed partial class HtmlCompositionSync
             variables = [.. placement.DirtyVariables];
         }
 
-        WrittenEdits written = WriteEdits(placement, text, touched, variables);
         // What somebody else has done to the file is read on its own, and what the edits change of it is not known before.
         bool isKnown = placement is { LastText: { } last, ReadAnyway: false } && string.Equals(last, text, StringComparison.Ordinal);
+        (string source, SoundSetApart[] apart) = isKnown ? SetSoundsApart(placement, text, touched) : (text, []);
+        KeyValuePair<DirtyKey, DirtyKinds>[] edits = apart.Length > 0 ? WithSoundsApart(touched, apart) : touched;
+        WrittenEdits written = WriteEdits(placement, source, edits, variables);
         FollowUp[] replayed = isKnown ? TakeReplayed(placement, FindChangedTimes(written.Plan, PlanWritten(placement, written))) : [];
         if (replayed.Length > 0)
         {
             if (placement.IsUndo == true) PutLayersBack(replayed);
-            written = WriteEdits(placement, text, touched, variables, replayed);
+            written = WriteEdits(placement, source, edits, variables, replayed);
         }
+
+        (written, SoundSetApart[] together) = isKnown ? PutSoundsBack(placement, written) : (written, []);
 
         if (!string.Equals(written.Text, text, StringComparison.Ordinal) && !TryWriteText(placement, written.Text, isReported))
         {
+            TieSounds(placement, apart, isApart: false);
+            TieSounds(placement, together, isApart: true);
             // The next try is to find them again.
             (placement.IsUndo == true ? placement.FollowUps : placement.UndoneFollowUps).AddRange(replayed.Reverse());
             return;
         }
 
+        placement.SoundsApart = [.. placement.SoundsApart.Except(together).Concat(apart)];
         RememberTakeovers(placement, written);
         if (written.Problems.Count > 0)
         {
@@ -235,7 +242,7 @@ internal sealed partial class HtmlCompositionSync
         string known = placement.LastText ?? text;
         if (!string.Equals(known, text, StringComparison.Ordinal))
         {
-            written = WriteEdits(placement, known, touched, variables);
+            written = WriteEdits(placement, known, edits, variables);
             ScheduleReload(placement.Path);
         }
 
