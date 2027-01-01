@@ -166,23 +166,20 @@ internal static class KeyFrameFit
     // The first frame whose values are as good as those of all frames after it.
     private static int FindRest(IReadOnlyList<Curve> curves, int last)
     {
-        int rest = 0;
+        var moves = new bool[last + 1];
         foreach (Curve curve in curves)
         {
             double lowest = double.PositiveInfinity, highest = double.NegativeInfinity;
-            int first = last;
-            for (int sample = last * 2; sample >= rest * 2; sample--)
+            for (int sample = last * 2; sample >= 0; sample--)
             {
                 double value = curve.Shown(curve.Samples[sample]);
                 lowest = Math.Min(lowest, value);
                 highest = Math.Max(highest, value);
-                if (sample % 2 == 0 && highest - value <= curve.Tolerance && value - lowest <= curve.Tolerance) first = sample / 2;
+                if (sample % 2 == 0) moves[sample / 2] |= highest - value > curve.Tolerance || value - lowest > curve.Tolerance;
             }
-
-            rest = Math.Max(rest, first);
         }
 
-        return rest;
+        return Array.IndexOf(moves, false);
     }
 
     private static IEnumerable<int> FindPeaks(Curve curve)

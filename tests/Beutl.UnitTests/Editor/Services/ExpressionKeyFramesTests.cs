@@ -41,6 +41,26 @@ public sealed class ExpressionKeyFramesTests
         Assert.That(made.KeyFrames, Has.Count.LessThan(50));
     }
 
+    // One number comes to rest before the other, which still moves then.
+    [Test]
+    public void Numbers_that_come_to_rest_at_other_times_all_end_right()
+    {
+        var target = new ExpressionKeyFramesTarget();
+        KeyFrameAnimation<Point> made = Convert(
+            target.Place, "new Point(Time < 0.03 ? 1 : Time < 0.06 ? 2 : 0, Time < 0.03 ? 0 : 200)", seconds: 1);
+
+        Assert.That(FindWorst(target.Place, made, 1, value => value.X), Is.LessThanOrEqualTo(1.01));
+    }
+
+    [Test]
+    public void An_expression_without_a_value_at_the_very_end_is_converted()
+    {
+        var target = new ExpressionKeyFramesTarget();
+        KeyFrameAnimation<float> made = Convert(target.Number, "(float)Time * 10 + 0 / (2 - (int)Time)", seconds: 2);
+
+        Assert.That(FindWorst(target.Number, made, 2, value => value), Is.LessThanOrEqualTo(0.2));
+    }
+
     [Test]
     public void A_value_that_jumps_holds_until_then()
     {

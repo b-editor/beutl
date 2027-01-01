@@ -970,9 +970,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         // The value of a scene's input is seen for as long as the scene.
         Rational frameRate = EditingScene.GetFrameRate();
         TimeRange range = _element?.Range ?? new TimeRange(MediaTime.Zero, _scene?.Duration.Value ?? MediaTime.Zero);
-        return new ExpressionConversion<T>(
-            properties, ExpressionKeyFrames.FindPlayedRange(properties[0], _element, range, frameRate), frameRate, AnimationOwner,
-            replace);
+        return new ExpressionConversion<T>(properties, _element, range, frameRate, AnimationOwner, replace);
     }
 
     public virtual string? GetExpressionString()

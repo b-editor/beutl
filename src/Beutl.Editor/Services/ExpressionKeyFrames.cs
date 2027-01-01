@@ -47,15 +47,17 @@ internal static class ExpressionKeyFrames
         int last = (int)Math.Clamp(range.Duration.ToFrame(frameRate, MidpointRounding.ToEven), 0, int.MaxValue / 4);
         // Between two frames too: motion blur shows what is there, and it tells a jump from a quick movement.
         var halves = new Rational(frameRate.Numerator * 2, frameRate.Denominator);
-        var times = new MediaTime[(last * 2) + 1];
+        var times = new MediaTime[(Math.Max(last, 1) * 2) + 1];
         for (int i = 0; i < times.Length; i++)
             times[i] = range.Start + MediaTime.FromFrames(i, halves);
 
         var values = new T[properties.Count][];
         for (int i = 0; i < values.Length; i++)
         {
-            if (properties[i].EvaluateExpression(times, out error) is not { } made) return null;
-            values[i] = made;
+            if (properties[i].EvaluateExpression(times[..^1], out error) is not { } made) return null;
+            // The end itself is not shown, so an expression that has no value there, as one that divides by what is left of the
+            // element, goes on as it was.
+            values[i] = [.. made, properties[i].EvaluateExpression(times[^1..], out _) is [var end] ? end : made[^1]];
         }
 
         if (!TryPlace(properties, values, range, frameRate, out List<KeyFrameFit.Key>? keys, out error)) return null;
@@ -114,7 +116,13 @@ internal static class ExpressionKeyFrames
         // Values in two units have nothing between them, so each stretch in one unit is a movement of its own.
         for (int from = 0; from <= last;)
         {
-            double[][] numbers = ReadNumbers(properties[0], values, from)!;
+            if (ReadNumbers(properties[0], values, from) is not { } numbers)
+            {
+                // Nothing leads to or from a value that is not there.
+                keys = PlaceAtChanges(values, last);
+                return true;
+            }
+
             int to = from + (numbers[0].Length / 2);
             foreach (double[] number in numbers)
             {

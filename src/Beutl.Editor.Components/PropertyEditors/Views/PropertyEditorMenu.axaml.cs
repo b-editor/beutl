@@ -1291,7 +1291,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         string others = string.Join(Environment.NewLine, failures.Where(item => item.Element is not null).Select(item => $"{item.Element}: {item.Error}"));
         if (others.Length > 0) notifications?.ShowError(Strings.ConvertExpressionToKeyFrames, others);
         // An expression that makes no value is what there is to correct.
-        if (failures.FirstOrDefault(item => item.Element is null).Error is { } error && !row.IsDisposed)
+        if (failures.FirstOrDefault(item => item.Element is null).Error is { } error && !row.IsDisposed && _expressionFlyout is not { IsOpen: true })
             ShowExpressionEditor(row, error);
     }
 

@@ -2,6 +2,7 @@
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Media;
+using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.PropertyEditors;
 
@@ -24,7 +25,7 @@ internal abstract class ExpressionConversion
 }
 
 internal sealed class ExpressionConversion<T>(
-    IReadOnlyList<AnimatableProperty<T>> properties, TimeRange range, Rational frameRate, EngineObject? fallbackOwner,
+    IReadOnlyList<AnimatableProperty<T>> properties, Element? element, TimeRange range, Rational frameRate, EngineObject? fallbackOwner,
     Action<KeyFrameAnimation<T>[]> replace) : ExpressionConversion
 {
     private readonly IExpression<T>?[] _expressions = [.. properties.Select(property => property.Expression)];
@@ -40,7 +41,8 @@ internal sealed class ExpressionConversion<T>(
 
     public override bool Make(out string? error)
     {
-        _made = ExpressionKeyFrames.Make(properties, range, frameRate, fallbackOwner, out error);
+        TimeRange played = ExpressionKeyFrames.FindPlayedRange(properties[0], element, range, frameRate);
+        _made = ExpressionKeyFrames.Make(properties, played, frameRate, fallbackOwner, out error);
         return _made is not null;
     }
 
