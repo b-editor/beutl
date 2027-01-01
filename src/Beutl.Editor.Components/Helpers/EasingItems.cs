@@ -121,7 +121,10 @@ internal static class EasingItems
     public static string GetName(Easing easing, LibraryService library)
     {
         Type type = EasingFamilies.IsLinear(easing) ? typeof(LinearEasing) : easing.GetType();
-        return EasingItem.Find(CreateEditorItems(type, library), easing)?.DisplayName
+        // The items are made only for a type with presets, as a drag asks for the name with each of its steps.
+        bool hasPresets = library.GetItemsFromFormat(KnownLibraryItemFormats.Easing)
+            .Any(item => item is SingleTypeLibraryItem { IsConfigured: true } preset && preset.ImplementationType == type);
+        return (hasPresets ? EasingItem.Find(CreateEditorItems(type, library), easing)?.DisplayName : null)
             ?? FindTypeBasedItem(type, library)?.DisplayName
             ?? TypeDisplayHelpers.GetLocalizedName(type);
     }

@@ -62,10 +62,9 @@ public sealed class EasingItem
     {
         EasingItem[] offered = [.. items.Where(item => item.Type == easing.GetType())];
         EasingItem? plain = offered.FirstOrDefault(item => !item.IsPreset);
-        // An easing without values equals each preset of its type as well.
-        if (plain?.Preview.ValuesEqual(easing) == true) return plain;
-
-        return offered.FirstOrDefault(item => item.IsPreset && item.Preview.ValuesEqual(easing)) ?? plain;
+        EasingItem? preset = offered.FirstOrDefault(item => item.IsPreset && item.Preview.ValuesEqual(easing));
+        // An easing without values equals each preset of its type as well. The preview of a type can have other values than it makes.
+        return preset is null || plain?.CreateInstance().ValuesEqual(easing) == true ? plain : preset;
     }
 
     public Easing CreateInstance() => _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;

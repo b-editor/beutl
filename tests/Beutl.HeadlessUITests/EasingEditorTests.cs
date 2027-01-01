@@ -217,6 +217,8 @@ public sealed class EasingEditorTests
         [
             Preset("Soft", () => new SplineEasing(0.1f, 0f, 0.2f, 1f)),
             Preset("Hard", () => new SplineEasing(0.8f, 0f, 0.9f, 1f)),
+            // The curve that the list draws for splines in general.
+            Preset("Drawn", () => new SplineEasing(0.75f, 0.1f, 0.25f, 0.9f)),
             // This type cannot be made without values, so the list has nothing but its presets.
             Preset("Half", () => new ScaledEasing(0.5f)),
             Preset("Double", () => new ScaledEasing(2f)),
@@ -228,7 +230,7 @@ public sealed class EasingEditorTests
         try
         {
             EasingPicker picker = Show();
-            foreach (string name in new[] { "Hard", "Double", "Half", "Soft" })
+            foreach (string name in new[] { "Hard", "Drawn", "Double", "Half", "Soft" })
             {
                 ChooseKind(picker, name);
                 picker = OpenAgain();
