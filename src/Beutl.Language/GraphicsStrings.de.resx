@@ -3483,7 +3483,7 @@
     <value>Mischt einen Pinsel mit dem Bild. Um mit darunterliegenden Ebenen zu mischen, verwenden Sie den Mischmodus des Objekts (Farbüberlagerung, Tönung / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Zieht die Bildfarben von einer RGB-Referenzfarbe ab. Mit den Standardeinstellungen erscheint das Bild schwarz (Farbnegativ / color negative).</value>
+    <value>Zieht die Bildfarben von einer RGB-Referenzfarbe ab (Farbnegativ / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Entfernt einen Hintergrund anhand von Farbton und Sättigung und unterdrückt die auf das Motiv abfärbende Key-Farbe (Greenscreen, Bluescreen, Keylight, Despill, Spill-Unterdrückung / green screen, blue screen, keylight, despill, spill suppressor).</value>

@@ -3483,7 +3483,7 @@
     <value>Fusionne un pinceau avec l'image. Utilisez le Mode de fusion de l'objet pour fusionner avec les calques en dessous (incrustation de couleur, teinte / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Soustrait les couleurs de l'image d'une couleur RVB de référence. Avec les réglages par défaut, l'image apparaît noire (négatif couleur / color negative).</value>
+    <value>Soustrait les couleurs de l'image d'une couleur RVB de référence (négatif couleur / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Supprime un arrière-plan selon sa teinte et sa saturation et supprime la couleur de la clé qui déborde sur le sujet (fond vert, fond bleu, keylight, despill, suppression de spill / green screen, blue screen, keylight, despill, spill suppressor).</value>

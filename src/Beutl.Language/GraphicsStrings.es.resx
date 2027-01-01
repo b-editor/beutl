@@ -3483,7 +3483,7 @@
     <value>Mezcla un pincel con la imagen. Usa el Modo de mezcla del objeto para mezclarlo con las capas inferiores (superposición de color, tinte / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>A cada componente RGB de referencia le resta el correspondiente de la imagen. Con los ajustes predeterminados, la imagen se ve negra (negativo / color negative).</value>
+    <value>A cada componente RGB de referencia le resta el correspondiente de la imagen (negativo / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Elimina un fondo en función de su tono y saturación y suprime el color del fondo que se derrama sobre el sujeto (pantalla verde, pantalla azul, croma, supresión de derrame / green screen, blue screen, keylight, despill, spill suppressor).</value>

@@ -3483,7 +3483,7 @@
     <value>将画笔与图像混合。要与下方图层混合，请使用对象的“混合模式”（颜色叠加、着色 / color overlay, tint）。</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>从参考 RGB 颜色中减去图像的颜色。使用默认设置时，图像显示为黑色（负片 / color negative）。</value>
+    <value>从参考 RGB 颜色中减去图像的颜色（负片 / color negative）。</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>按色相和饱和度去除背景，并抑制溢到主体上的背景色（绿幕、蓝幕、色度抠像、溢色抑制 / green screen, blue screen, keylight, despill, spill suppressor）。</value>

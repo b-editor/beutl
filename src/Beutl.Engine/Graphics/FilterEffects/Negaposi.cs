@@ -5,11 +5,12 @@ using Beutl.Engine;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Services;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.Negaposi), ResourceType = typeof(GraphicsStrings))]
-public partial class Negaposi : FilterEffect
+public partial class Negaposi : FilterEffect, IHasInitialValues
 {
     private const string ShaderSource =
         """
@@ -49,6 +50,13 @@ public partial class Negaposi : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Strength), ResourceType = typeof(GraphicsStrings))]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Strength { get; } = Property.CreateAnimatable(100f);
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        Red.Value = 255;
+        Green.Value = 255;
+        Blue.Value = 255;
+    }
 
     public new partial class Resource
     {

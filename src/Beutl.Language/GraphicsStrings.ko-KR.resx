@@ -3483,7 +3483,7 @@
     <value>브러시와 이미지를 혼합합니다. 아래 레이어와 섞으려면 오브젝트의 혼합 모드를 사용합니다 (색상 오버레이, 색조 / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>기준 RGB 색에서 이미지의 색을 뺍니다. 기본 설정에서는 이미지가 검게 보입니다 (네거티브 / color negative).</value>
+    <value>기준 RGB 색에서 이미지의 색을 뺍니다 (네거티브 / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>색조와 채도로 배경을 골라 투명하게 만들고 피사체에 번진 배경색을 억제합니다 (그린 스크린, 블루 스크린, 크로마 키, 키잉, 스필 억제 / green screen, blue screen, keylight, despill, spill suppressor).</value>

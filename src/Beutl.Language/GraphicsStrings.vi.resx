@@ -3483,7 +3483,7 @@
     <value>Hòa trộn một cọ với ảnh. Hãy dùng Chế độ hòa trộn của đối tượng để hòa trộn với các lớp bên dưới (color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Trừ màu của ảnh khỏi một màu RGB tham chiếu. Với cài đặt mặc định, ảnh sẽ hiện màu đen (color negative).</value>
+    <value>Trừ màu của ảnh khỏi một màu RGB tham chiếu (color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Xóa nền theo sắc độ và độ bão hòa, đồng thời khử màu key tràn lên chủ thể (green screen, blue screen, keylight, despill, spill suppressor).</value>

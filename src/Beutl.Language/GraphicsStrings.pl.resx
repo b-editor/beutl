@@ -3483,7 +3483,7 @@
     <value>Miesza pędzel z obrazem. Aby mieszać z warstwami poniżej, użyj trybu mieszania obiektu (color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Odejmuje kolory obrazu od referencyjnego koloru RGB. Przy ustawieniach domyślnych obraz wygląda na czarny (color negative).</value>
+    <value>Odejmuje kolory obrazu od referencyjnego koloru RGB (color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Usuwa tło według odcienia i nasycenia oraz tłumi rozlewanie się koloru kluczowego na obiekt (green screen, blue screen, keylight, despill, spill suppressor).</value>
