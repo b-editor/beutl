@@ -128,6 +128,10 @@ internal sealed class FilterEffectInputChain : IDisposable
             path = [.. path, current];
             if (current is FilterEffectGroup group)
             {
+                // Where FilterEffectGroup.Resource has it too.
+                if (context.Conditions.LeadingEffect is { } leading && ReferenceEquals(leading.Group, group))
+                    Collect(leading.Effect, path, enabled && currentEnabled, clock);
+
                 foreach (FilterEffect child in group.Children)
                     Collect(child, path, enabled && currentEnabled, clock);
             }

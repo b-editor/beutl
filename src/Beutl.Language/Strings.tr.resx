@@ -1169,6 +1169,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Tümünü sıfırla</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Beyaz dengesini ön izlemede ayarla</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Beyaz veya gri bir alana tıklayın. Bitirmek için Esc.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Katman sayısı</value>
   </data>
@@ -2499,6 +2505,27 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   </data>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Zaman çizelgesinde sesi olan iki veya daha fazla öğe seçin, ardından menülerinden Ses düzeyini eşitle’yi seçin</value>
+  </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Renk eşleştirme</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Renk eşleştirme…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Ölçüt: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>İki tarafta da aynı nesneye tıklayın</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Sağda aynı nesneye tıklayın</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Solda aynı nesneye tıklayın</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Nokta eklemek için tıklayın</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Öğenin sesi çözümleniyor…</value>

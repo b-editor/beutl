@@ -1025,6 +1025,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>全部重置</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>在预览中设置白平衡</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>单击白色或灰色区域。按 Esc 结束。</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>图层数</value>
   </data>
@@ -2302,6 +2308,27 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>请在时间轴上选择两个或更多有声音的元素，然后从右键菜单中选择“统一音量”</value>
+  </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>颜色匹配</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>颜色匹配…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>基准：{0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>在左右两侧单击同一主体</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>在右侧单击同一主体</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>在左侧单击同一主体</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>单击以添加点</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>正在分析元素的音频…</value>

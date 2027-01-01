@@ -594,6 +594,10 @@ public sealed partial class EditViewModel
         if (Player.SubjectPicking.Value?.TakeBackWaitingClick() == true)
             return ValueTask.FromResult(true);
 
+        // So is a click that compares two pictures.
+        if (Player.ColorMatch.Value?.UndoClick() == true)
+            return ValueTask.FromResult(true);
+
         // So is a stroke that is still being painted.
         if (Player.CutoutBrush.Value?.Drop() == true)
             return ValueTask.FromResult(true);

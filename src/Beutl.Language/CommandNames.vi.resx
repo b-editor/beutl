@@ -317,6 +317,9 @@
   <data name="LevelVolume" xml:space="preserve">
     <value>Cân bằng âm lượng</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Khớp màu</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Đổi track matte</value>
   </data>

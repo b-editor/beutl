@@ -1169,6 +1169,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Сбросить всё</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Задать баланс белого в предпросмотре</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Щёлкните белый или серый участок. Esc — завершить.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Количество слоёв</value>
   </data>
@@ -2499,6 +2505,27 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Выберите на шкале времени два или более элемента со звуком, затем в их меню — «Выровнять громкость»</value>
+  </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Подгонка цвета</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Подгонка цвета…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Ориентир: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Щёлкните один и тот же объект с обеих сторон</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Щёлкните тот же объект справа</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Щёлкните тот же объект слева</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Щёлкните, чтобы добавить точку</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Анализ звука элемента…</value>

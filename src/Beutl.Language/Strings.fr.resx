@@ -1169,6 +1169,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Tout réinitialiser</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Régler la balance des blancs dans l'aperçu</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Cliquez sur une zone blanche ou grise. Esc pour terminer.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Nombre de calques</value>
   </data>
@@ -2499,6 +2505,27 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Sélectionnez au moins deux éléments avec du son sur la timeline, puis choisissez Égaliser le volume dans leur menu</value>
+  </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Correspondance des couleurs</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Correspondance des couleurs…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Référence : {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Cliquez sur le même sujet des deux côtés</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Cliquez sur le même sujet à droite</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Cliquez sur le même sujet à gauche</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Cliquez pour ajouter un point</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analyse de l'audio de l'élément…</value>

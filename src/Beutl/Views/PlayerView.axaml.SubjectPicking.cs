@@ -69,15 +69,26 @@ public partial class PlayerView
 
     private void OnSubjectPickUndoClick(object? sender, RoutedEventArgs e)
     {
+        ColorMatch?.UndoClick();
         SubjectPicking?.UndoClick();
         framePanel.Focus();
     }
 
     private void OnSubjectPickCancelClick(object? sender, RoutedEventArgs e)
-        => (DataContext as PlayerViewModel)?.CancelPickingSubjects();
+    {
+        if (DataContext is not PlayerViewModel viewModel) return;
+
+        viewModel.CancelColorMatch();
+        viewModel.CancelPickingSubjects();
+    }
 
     private void OnSubjectPickDoneClick(object? sender, RoutedEventArgs e)
-        => (DataContext as PlayerViewModel)?.FinishPickingSubjects();
+    {
+        if (DataContext is not PlayerViewModel viewModel) return;
+
+        viewModel.FinishColorMatch();
+        viewModel.FinishPickingSubjects();
+    }
 
     private bool IsOnSubjectPickBar(RoutedEventArgs e)
         => e.Source is Visual source && (source == subjectPickBar || subjectPickBar.IsVisualAncestorOf(source));

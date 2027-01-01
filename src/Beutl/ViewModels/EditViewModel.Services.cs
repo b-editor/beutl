@@ -113,6 +113,7 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<Beutl.Editor.Components.Helpers.IPreviewPuppetPinEditor>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewSubjectPicker>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewCutoutBrush>(() => Player)
+        .Add<Beutl.Editor.Components.Helpers.IPreviewColorMatcher>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IToolDockHost>(() => DockHost)
         .Add<IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.Helpers.IExtensionFinder>(() => EditorService.AppServices.GetService<AppRuntime>())

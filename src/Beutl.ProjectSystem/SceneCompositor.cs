@@ -267,6 +267,35 @@ public sealed partial class SceneCompositor : ICompositor
     internal CompositionFrame EvaluateGraphicsWithBypassedFilterEffect(MediaTime time, FilterEffect effect)
         => EvaluateGraphics(time, null, null, bypassedFilterEffect: effect);
 
+    /// <summary>
+    /// Evaluates one of the objects that <paramref name="element"/> draws, at a time in it, as it is before the matte, the
+    /// transition and the layers of the frame. Effects of <paramref name="disabled"/> are left out, and
+    /// <paramref name="leading"/> goes ahead of those of its group. This compositor owns the resource, which holds until it
+    /// evaluates again.
+    /// </summary>
+    internal Drawable.Resource? EvaluateDrawable(
+        Element element, Drawable drawable, MediaTime time, IReadOnlySet<EngineObject>? disabled, LeadingFilterEffect? leading)
+    {
+        BeginQueryGeneration();
+        DisposeDetachedResources();
+        using var elements = new PooledList<Element>();
+        using var objects = new PooledList<EngineObject>();
+        using var flow = new PooledList<EngineObject.Resource>();
+        var context = new CompositorContext(time, this, flow, elements, CompositionTarget.Graphics);
+        context.Conditions = context.Conditions with { DisabledObjects = disabled, LeadingEffect = leading };
+        element.CollectObjects(CompositionTarget.Graphics, objects);
+        // Those before it may be its inputs, as those of a 3D scene are.
+        foreach (EngineObject obj in objects.Span)
+        {
+            EngineObject.Resource resource = GetOrCreateResource(obj, context);
+            if (ReferenceEquals(obj, drawable)) return resource as Drawable.Resource;
+
+            flow.Add(resource);
+        }
+
+        return null;
+    }
+
     // Inherited conditions bring their own cancellation and frame rate; cancellationToken and frameRate apply
     // only without them.
     private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,

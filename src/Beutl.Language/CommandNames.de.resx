@@ -317,6 +317,9 @@
   <data name="LevelVolume" xml:space="preserve">
     <value>Lautstärke angleichen</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Farbabgleich</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Track-Matte ändern</value>
   </data>

@@ -1169,6 +1169,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Đặt lại tất cả</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Đặt cân bằng trắng trên bản xem trước</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Nhấp vào vùng trắng hoặc xám. Nhấn Esc để hoàn tất.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Số lớp</value>
   </data>
@@ -2499,6 +2505,27 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Chọn ít nhất hai phần tử có âm thanh trên dòng thời gian, rồi chọn Cân bằng âm lượng trong menu của chúng</value>
+  </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Khớp màu</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Khớp màu…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Tham chiếu: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Nhấp vào cùng một chủ thể ở cả hai bên</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Nhấp vào cùng chủ thể ở bên phải</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Nhấp vào cùng chủ thể ở bên trái</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Nhấp để thêm điểm</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Đang phân tích âm thanh của phần tử…</value>

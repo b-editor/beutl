@@ -1164,6 +1164,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>すべてリセット</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>プレビューでホワイトバランスを設定</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>白またはグレーの部分をクリック。Escで終了</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>レイヤーの数</value>
   </data>
@@ -2494,6 +2500,27 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>タイムラインで音のある要素を2つ以上選択し、右クリックのメニューから「音量を揃える」を選んでください</value>
+  </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>カラーマッチ</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>カラーマッチ…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>基準: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>左右で同じ被写体をクリック</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>右側で同じ被写体をクリック</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>左側で同じ被写体をクリック</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>クリックして点を追加</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>要素の音声を解析しています…</value>

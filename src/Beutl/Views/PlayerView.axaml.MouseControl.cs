@@ -249,7 +249,7 @@ public partial class PlayerView
 
     private void OnFrameKeyDown(object? sender, KeyEventArgs e)
     {
-        if (HandleSubjectPickKey(e) || HandleBrushKey(e) || HandlePersonPickKey(e))
+        if (HandleColorMatchKey(e) || HandleSubjectPickKey(e) || HandleBrushKey(e) || HandlePersonPickKey(e))
         {
             e.Handled = true;
             return;

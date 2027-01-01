@@ -317,6 +317,9 @@
   <data name="LevelVolume" xml:space="preserve">
     <value>Uniforma volume</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Corrispondenza colore</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Cambia track matte</value>
   </data>

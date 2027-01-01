@@ -95,6 +95,7 @@ public partial class PlayerView : UserControl
         });
         SetupPointPicking();
         SetupSubjectPicking();
+        SetupColorMatch();
         SetupSubjectFraming();
         SetupCutoutBrush();
 
@@ -430,6 +431,7 @@ public partial class PlayerView : UserControl
             SubscribeMotionPath(vm);
             SubscribeSceneInputs(vm);
             SubscribeSubjectPicking(vm);
+            SubscribeColorMatch(vm);
             SubscribeCutoutBrush(vm);
             SubscribeAgentMarks(vm);
             SubscribeTurnPlayback(vm);
@@ -483,7 +485,8 @@ public partial class PlayerView : UserControl
     private void SubscribeCursor(PlayerViewModel vm)
     {
         var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView, vm.SubjectPicking,
-            vm.CutoutBrush, static (point, effect, stage, frameOnly, subjects, brush) => (point, effect, stage, frameOnly, subjects, brush));
+            vm.CutoutBrush.CombineLatest(vm.ColorMatch),
+            static (point, effect, stage, frameOnly, subjects, tools) => (point, effect, stage, frameOnly, subjects, tools.First, tools.Second));
         // While inputs are added, a click does the same with these tools as with any other.
         var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, vm.IsCameraMode, vm.AddsSceneInputs,
             static (crop, note, camera, adds) => (crop || note || camera) && !adds);
@@ -491,7 +494,7 @@ public partial class PlayerView : UserControl
             .ObserveOnUIDispatcher()
             .Subscribe(t =>
             {
-                var (point, puppet, stage, frameOnly, subjects, brush) = t.Third;
+                var (point, puppet, stage, frameOnly, subjects, brush, match) = t.Third;
                 // The frame-only view takes no edits, and its pointer is the plain arrow except while it pans.
                 if (frameOnly)
                 {
@@ -501,14 +504,17 @@ public partial class PlayerView : UserControl
                     return;
                 }
 
-                RevealMotion.SetIsShown(puppetPlacementHint, subjects is null && brush is null && (puppet is not null || stage is not null));
-                RevealMotion.SetIsShown(subjectPickBar, subjects is not null);
+                RevealMotion.SetIsShown(puppetPlacementHint, subjects is null && brush is null && match is null
+                    && (puppet is not null || point?.Hint is not null || stage is not null));
+                RevealMotion.SetIsShown(subjectPickBar, subjects is not null || match is not null);
                 if (subjects is not null)
                     subjectPickMessage.Text = GraphicsStrings.BackgroundRemoval_PickHint;
                 else if (puppet is not null)
                     puppetPlacementMessage.Text = ReferenceEquals(point?.LocalOwner, puppet)
                         ? GraphicsStrings.Puppet_PlacementHint
                         : GraphicsStrings.Puppet_PreparingPlacement;
+                else if (point?.Hint is { } hint)
+                    puppetPlacementMessage.Text = hint;
                 else if (stage is not null)
                     puppetPlacementMessage.Text = stage.EditingStageHint;
                 // The brush is drawn where it paints.

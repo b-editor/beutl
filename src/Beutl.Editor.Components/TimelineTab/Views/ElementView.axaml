@@ -194,6 +194,11 @@
                                          Click="OpenVolumeLevels_Click"
                                          Text="{x:Static lang:Strings.LevelVolume_ToValue}" />
                 </ui:FAMenuFlyoutSubItem>
+                <!--  With the element before it, or of all that are selected with the one that was clicked.  -->
+                <ui:FAMenuFlyoutItem x:Name="matchColor"
+                                     usage:UsageTracking.Feature="Timeline.MatchColor"
+                                     Click="MatchColor_Click"
+                                     Text="{x:Static lang:Strings.ColorMatchMenu}" />
                 <ui:FAMenuFlyoutItem x:Name="detectCuts"
                                      usage:UsageTracking.Feature="Timeline.DetectCuts"
                                      Click="DetectCuts_Click"

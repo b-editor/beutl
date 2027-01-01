@@ -164,6 +164,7 @@ public sealed partial class ElementView : UserControl
         autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
         estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
         levelVolumeMenu.IsVisible = timeline.CanLevelVolume(model);
+        matchColor.IsVisible = timeline.CanMatchColor(model);
         detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
         change2OriginalDuration.IsVisible = editable && viewModel.HasOriginalDuration();
         addMarker.IsVisible = editable && !several;
@@ -318,6 +319,11 @@ public sealed partial class ElementView : UserControl
     private void OpenVolumeLevels_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ElementViewModel viewModel) viewModel.Timeline.OpenVolumeLevels(viewModel.Model, toValue: true);
+    }
+
+    private void MatchColor_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.MatchColor(viewModel.Model);
     }
 
     private void DetectCuts_Click(object? sender, RoutedEventArgs e)
