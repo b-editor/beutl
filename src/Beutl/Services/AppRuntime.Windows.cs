@@ -1,6 +1,4 @@
-﻿using System.Net;
-using Avalonia.Threading;
-using Beutl.Api.Objects;
+﻿using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
@@ -11,8 +9,6 @@ using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using NuGet.Packaging.Core;
-using Refit;
 
 namespace Beutl.Services;
 
@@ -40,11 +36,7 @@ internal sealed partial class AppRuntime : IExtensionFinder
     // Raised with the disposal of a window once its close was accepted while others are open.
     public event Action<MainViewModel, Task>? WindowClosed;
 
-    // What the store was asked for since the start. It answers with null for an extension it does not have.
-    private readonly Dictionary<string, Task<Package?>> _storePackages = new(StringComparer.OrdinalIgnoreCase);
-
-    // The package that brings each assembly, read from the disk once for what is installed.
-    private (PackageIdentity[] Installed, Dictionary<string, string> Packages) _assemblyPackages = ([], []);
+    private readonly ExtensionNames _extensionNames;
 
     // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
     // restricted mode.
@@ -231,73 +223,16 @@ internal sealed partial class AppRuntime : IExtensionFinder
     // Opens the Extensions window on what the store has for keyword, over the window used last.
     void IExtensionFinder.Find(string keyword) => OpenExtensions(page => page.OpenSearch(keyword));
 
-    string? IExtensionFinder.FindInstalledName(string packageId)
-        => ApiApplication.GetResource<PackageManager>().FindLoadedPackage(packageId) is [{ } loaded, ..] ? PackageDisplayNames.Default.GetName(loaded)
-            : ApiApplication.GetResource<InstalledPackageRepository>().ExistsPackage(packageId) ? PackageDisplayNames.Default.GetName(packageId)
-            : FindPackageOf(packageId) is { } other ? PackageDisplayNames.Default.GetName(other)
-            : null;
+    string? IExtensionFinder.FindInstalledName(string packageId) => _extensionNames.FindInstalled(packageId);
 
-    // A project names the assembly of what it misses, which can be called otherwise than the package that brings it.
-    private string? FindPackageOf(string assembly)
-    {
-        PackageIdentity[] installed = [.. ApiApplication.GetResource<InstalledPackageRepository>().GetLocalPackages()];
-        if (!installed.SequenceEqual(_assemblyPackages.Installed))
-        {
-            var packages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var everywhere = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
-            foreach (PackageIdentity package in installed)
-            {
-                if (Helper.PackagePathResolver.GetInstalledPath(package) is not { } folder) continue;
-
-                string lib = Path.Combine(folder, "lib");
-                if (!Directory.Exists(lib)) continue;
-
-                foreach (string file in Directory.EnumerateFiles(lib, "*.dll", everywhere))
-                    packages.TryAdd(Path.GetFileNameWithoutExtension(file), package.Id);
-            }
-
-            _assemblyPackages = (installed, packages);
-        }
-
-        return _assemblyPackages.Packages.GetValueOrDefault(assembly);
-    }
-
-    async Task<string?> IExtensionFinder.FindNameAsync(string packageId, CancellationToken cancellationToken)
-    {
-        // Several things of one extension ask for it once, and one that closes does not take the answer from the others. After a
-        // failure the next one asks again.
-        if (!_storePackages.TryGetValue(packageId, out Task<Package?>? request) || request.IsFaulted || request.IsCanceled)
-            _storePackages[packageId] = request = AskStoreAsync(packageId);
-
-        try
-        {
-            Package? package = await request.WaitAsync(cancellationToken);
-            return package?.DisplayName.Value is { Length: > 0 } name ? name : package?.Name;
-        }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested && PackageDisplayNames.Default.Find(packageId) is not null)
-        {
-            // It was on this computer once.
-            return PackageDisplayNames.Default.GetName(packageId);
-        }
-    }
-
-    private async Task<Package?> AskStoreAsync(string packageId)
-    {
-        try
-        {
-            return await ApiApplication.GetResource<DiscoverService>().GetPackage(packageId, CancellationToken.None);
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-    }
+    Task<string?> IExtensionFinder.FindNameAsync(string packageId, CancellationToken cancellationToken)
+        => _extensionNames.AskStoreAsync(packageId, cancellationToken);
 
     void IExtensionFinder.Show(string packageId)
     {
-        if (((IExtensionFinder)this).FindInstalledName(packageId) is not null)
+        if (_extensionNames.FindInstalled(packageId) is not null)
             OpenExtensionsLibrary(checkUpdates: false);
-        else if (_storePackages.GetValueOrDefault(packageId) is { IsCompletedSuccessfully: true, Result: { } package })
+        else if (_extensionNames.FindAnswer(packageId) is { } package)
             OpenExtensions(page => page.OpenPackage(package, version: null));
         else
             OpenExtensions(page => page.OpenSearch(packageId));
