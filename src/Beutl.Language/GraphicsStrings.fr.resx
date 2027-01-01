@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Rognage diagonal</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 rogne un côté. Les valeurs positives rognent l'extérieur de la bande ; les valeurs négatives rognent l'intérieur. La valeur absolue définit la largeur de la bande.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Conserver</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Largeur de la bande</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Un côté</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Dans une bande</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Hors d'une bande</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Comme la scène</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Personnalisé</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Étalonnage</value>
@@ -3943,8 +3961,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Une variable portant ce nom existe déjà.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 utilise la taille de la scène.</value>
   </data>
 </root>

@@ -12,6 +12,7 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
+using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Graphics;
@@ -41,16 +42,27 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         ScanProperties<HtmlClip>();
     }
 
+    public override void Deserialize(ICoreSerializationContext context)
+    {
+        base.Deserialize(context);
+        context.ReadSizing(Sizing, Width, Height);
+    }
+
     [Display(Name = nameof(GraphicsStrings.Source), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<HtmlSource?> Source { get; } = Property.CreateExpression<HtmlSource?>();
 
+    [Display(Name = nameof(Strings.Size), ResourceType = typeof(Strings))]
+    public IExpressionProperty<DrawableSizing> Sizing { get; } = Property.CreateExpression(DrawableSizing.Scene);
+
     [Display(Name = nameof(GraphicsStrings.Width), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [UsedWhen(nameof(Sizing), DrawableSizing.Custom)]
     [CombinedEditor(nameof(Height), Name = nameof(Strings.Size), ResourceType = typeof(Strings))]
     public IExpressionProperty<float> Width { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.Height), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [UsedWhen(nameof(Sizing), DrawableSizing.Custom)]
     public IExpressionProperty<float> Height { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.HtmlClipVariables), ResourceType = typeof(GraphicsStrings))]
@@ -429,6 +441,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             _canLookahead = obj.ClipId.Value is null
                 && context.TimeRemappedTarget is null
                 && IsStaticProperty(obj.Source)
+                && IsStaticProperty(obj.Sizing)
                 && IsStaticProperty(obj.Width)
                 && IsStaticProperty(obj.Height)
                 && AreVariablesStatic(obj.Variables);
@@ -863,14 +876,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
 
         protected override Size MeasureCore(Size availableSize) => new(
-            ToPixels(ResolveDimension(Width, availableSize.Width)),
-            ToPixels(ResolveDimension(Height, availableSize.Height)));
-
-        private static float ResolveDimension(float value, float available)
-        {
-            float extent = value == 0 ? available : value;
-            return float.IsFinite(extent) ? Math.Max(extent, 0) : 0;
-        }
+            ToPixels(Sizing.Resolve(Width, availableSize.Width)),
+            ToPixels(Sizing.Resolve(Height, availableSize.Height)));
 
         private static int ToPixels(float value) => (int)Math.Clamp(MathF.Round(value), 0, MaxSide);
 

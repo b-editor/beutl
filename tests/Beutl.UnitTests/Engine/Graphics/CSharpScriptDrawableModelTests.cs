@@ -13,8 +13,20 @@ namespace Beutl.UnitTests.Engine.Graphics;
 [TestFixture]
 public sealed class CSharpScriptDrawableModelTests
 {
+    // Before there was a choice, 0 was the scene's size.
+    [TestCase(0f, 0f, DrawableSizing.Scene)]
+    [TestCase(640f, 0f, DrawableSizing.Custom)]
+    public void A_size_that_was_saved_without_a_choice_is_kept(float width, float height, DrawableSizing sizing)
+    {
+        JsonObject json = CoreSerializer.SerializeToJsonObject(new CSharpScriptDrawable { Width = { Value = width }, Height = { Value = height } });
+        Assert.That(json.Remove(nameof(CSharpScriptDrawable.Sizing)), Is.True);
+
+        var read = (CSharpScriptDrawable)CoreSerializer.DeserializeFromJsonObject(json, typeof(CSharpScriptDrawable));
+        Assert.That((read.Sizing.Value, read.Width.Value, read.Height.Value), Is.EqualTo((sizing, width, height)));
+    }
+
     [Test]
-    public void MeasureUsesTheAvailableSizeForEachZeroDimension()
+    public void It_is_as_large_as_the_scene_unless_it_has_a_size_of_its_own()
     {
         var drawable = new CSharpScriptDrawable();
         var frame = new Size(320, 180);
@@ -22,6 +34,10 @@ public sealed class CSharpScriptDrawableModelTests
         Assert.That(automatic.Measure(frame), Is.EqualTo(frame));
 
         drawable.Width.Value = 120;
+        using var unused = (CSharpScriptDrawable.Resource)drawable.ToResource(CompositionContext.Default);
+        Assert.That(unused.Measure(frame), Is.EqualTo(frame));
+
+        drawable.Sizing.Value = DrawableSizing.Custom;
         using var mixed = (CSharpScriptDrawable.Resource)drawable.ToResource(CompositionContext.Default);
         Assert.That(mixed.Measure(frame), Is.EqualTo(new Size(120, 180)));
 

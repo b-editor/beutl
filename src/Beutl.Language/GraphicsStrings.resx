@@ -432,8 +432,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Diagonal Clipping</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 clips one side. Positive values clip outside the band; negative values clip inside it. The absolute value sets the band width.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Band width</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>One side</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Inside a band</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Outside a band</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Same as scene</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Custom</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Color Grading</value>
@@ -3944,8 +3962,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>A variable with this name already exists.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 uses the scene size.</value>
   </data>
 </root>

@@ -153,7 +153,8 @@ public sealed class HtmlClipPropertiesEditorTests
         {
             Assert.That(host.Contexts[0], Is.InstanceOf<HtmlClipPropertiesViewModel>());
             Assert.That(host.ViewModel.SourceEditor.Value, Is.Not.Null);
-            Assert.That(host.ViewModel.SizeEditor.Value, Is.Not.Null);
+            Assert.That(host.ViewModel.SizingEditor.Value, Is.Not.Null);
+            Assert.That(host.ViewModel.ShowsSize.Value, Is.False, "The page is as large as the scene.");
             Assert.That(host.Contexts.Count, Is.GreaterThan(1), "Inherited Drawable editors should follow.");
             Assert.That(host.ViewModel.IsVariablesExpanded.Value, Is.True);
         }
@@ -327,7 +328,7 @@ public sealed class HtmlClipPropertiesEditorTests
         var errorBanner = host.Editor.FindControl<FAInfoBar>("renderErrorBanner")!;
         var warningsBanner = host.Editor.FindControl<FAInfoBar>("renderWarningsBanner")!;
         var sourceHost = host.Editor.FindControl<ContentControl>("sourceEditorHost")!;
-        var sizeHost = host.Editor.FindControl<ContentControl>("sizeEditorHost")!;
+        var sizeHost = host.Editor.FindControl<ContentControl>("sizingEditorHost")!;
 
         Assert.That(errorBanner.IsOpen, Is.False);
         Assert.That(errorBanner.IsVisible, Is.False);

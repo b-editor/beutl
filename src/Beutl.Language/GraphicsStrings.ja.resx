@@ -427,8 +427,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>斜めクリッピング</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0は片側を切り落とします。正の値は帯の外側、負の値は帯の内側を切り落とします。絶対値が帯の幅になります。</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>残す範囲</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>帯の幅</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>片側</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>帯の内側</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>帯の外側</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>シーンと同じ</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>指定</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>カラーグレーディング</value>
@@ -3939,8 +3957,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>同じ名前の変数が既に存在します。</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 の場合はシーンサイズを使用します。</value>
   </data>
 </root>

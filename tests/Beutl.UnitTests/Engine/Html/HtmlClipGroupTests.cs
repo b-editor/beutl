@@ -399,6 +399,7 @@ public sealed class HtmlClipGroupTests
             // Another size is another page, and other variables are another run of it.
             clips[2].Width.Value = 32;
             clips[2].Height.Value = 24;
+            clips[2].Sizing.Value = DrawableSizing.Custom;
             clips[3].Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 2f } });
             RenderFrame(renderer, 1).Dispose();
 

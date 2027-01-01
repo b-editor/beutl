@@ -407,6 +407,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Pixels => "px",
             PropertyUnit.Megabytes => " MB",
             PropertyUnit.Gibibytes => " GiB",
+            PropertyUnit.FramesPerSecond => " fps",
             _ => null
         };
 

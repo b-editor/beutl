@@ -56,6 +56,26 @@ public class NumberEditor<TValue> : ValueStringEditor<TValue>
         set => SetValue(NumberFormatProperty, value);
     }
 
+    // The word that stands for 0, where 0 is no amount but turns the setting off.
+    internal string? ZeroName
+    {
+        get;
+        set
+        {
+            field = value;
+            if (InnerTextBox?.IsKeyboardFocusWithin != true) Text = Format(Value);
+            UpdateUnit();
+        }
+    }
+
+    private protected override bool HasUnit => ZeroName is null || !TValue.IsZero(Value);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ValueProperty && ZeroName is not null) UpdateUnit();
+    }
+
     internal TValue HapticReferenceValue { get; set; } = TValue.Zero;
 
     private protected override void OnScrubbed(TValue oldValue, ulong timestamp)
@@ -69,15 +89,22 @@ public class NumberEditor<TValue> : ValueStringEditor<TValue>
 
     private protected override string Format(TValue value)
     {
-        return NumberEditorHelper.Format(value, NumberFormat);
+        return ZeroName is { } zero && TValue.IsZero(value) ? zero : NumberEditorHelper.Format(value, NumberFormat);
     }
 
-    private protected override string FormatShort(TValue value) => NumberEditorHelper.FormatShort(value, NumberFormat);
+    private protected override string FormatShort(TValue value)
+        => ZeroName is { } zero && TValue.IsZero(value) ? zero : NumberEditorHelper.FormatShort(value, NumberFormat);
 
     private protected override bool Differs(TValue x, TValue y) => x != y;
 
     private protected override bool TryParse(string? text, [MaybeNullWhen(false)] out TValue value)
     {
+        if (ZeroName is { } zero && string.Equals(text?.Trim(), zero, StringComparison.CurrentCultureIgnoreCase))
+        {
+            value = TValue.Zero;
+            return true;
+        }
+
         return NumberEditorHelper.TryParse(text, out value) && value is not null;
     }
 

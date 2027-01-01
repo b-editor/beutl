@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Çapraz kırpma</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 bir tarafı kırpar. Pozitif değerler bandın dışını, negatif değerler içini kırpar. Mutlak değer bandın genişliğini belirler.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Korunacak alan</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Bant genişliği</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Tek taraf</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Bandın içi</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Bandın dışı</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Sahneyle aynı</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Özel</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Renk derecelendirme</value>
@@ -3943,8 +3961,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Bu adda bir değişken zaten var.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 sahne boyutunu kullanır.</value>
   </data>
 </root>

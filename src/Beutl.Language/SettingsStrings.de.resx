@@ -525,7 +525,7 @@
     <value>Spitzenhelligkeit der Anzeige (Nits)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Die Spitze, in die „An Anzeige anpassen“ Lichter auf einer Windows-HDR-Anzeige ausklingen lässt. 0 verwendet den von Windows gemeldeten Wert.</value>
+    <value>Die Spitze, in die „An Anzeige anpassen“ Lichter auf einer Windows-HDR-Anzeige ausklingen lässt. Automatisch verwendet den von Windows gemeldeten Wert.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Diese Anzeige meldet eine Spitzenhelligkeit von {0:F0} Nits und einen SDR-Weißpegel von {1:F0} Nits.</value>

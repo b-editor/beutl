@@ -24,6 +24,7 @@ public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     protected override bool CanEditUnderExpression => true;
 
     private readonly EnumItem[] _enumItems;
+    private bool _isOnSwitch;
 
     public EnumEditorViewModel(IPropertyAdapter<T> property) : base(property)
     {
@@ -49,17 +50,26 @@ public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     {
         if (IsDisposed) return;
 
-        // The box also confirms what it shows when that follows the playhead, which is no edit for the other elements either.
         T value = FromEdit(newValue);
-        if (!EqualityComparer<T>.Default.Equals(value, ShownValue.Value)) SetValue(ShownValue.Value, value);
+        if (Changes(value)) SetValue(ShownValue.Value, value);
     }
+
+    // A box also confirms what it shows when that follows the playhead, which is no edit for the other elements either. A switch
+    // confirms only what the user chose, which can be the value of the first of several elements, for the others.
+    private protected bool Changes(T value)
+        => !EqualityComparer<T>.Default.Equals(value, ShownValue.Value) || (_isOnSwitch && ValueDifference.Value is not null);
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
-        if (visitor is EnumEditor editor && !Disposables.IsDisposed)
-        {
+        if (Disposables.IsDisposed) return;
+
+        if (visitor is EnumEditor editor)
             editor.Items = _enumItems;
+        else if (visitor is ChoiceSwitchEditor choices)
+        {
+            choices.Items = _enumItems;
+            _isOnSwitch = true;
         }
     }
 }

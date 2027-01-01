@@ -515,7 +515,8 @@ public class EffectScaleParityTests
     {
         Angle = { Value = 31f },
         Position = { Value = 17.25f },
-        Width = { Value = width },
+        Keep = { Value = width == 0 ? DiagonalClippingKeep.OneSide : width > 0 ? DiagonalClippingKeep.InsideBand : DiagonalClippingKeep.OutsideBand },
+        Width = { Value = Math.Abs(width) },
     };
 
     [TestCase(PolarCoordinatesDirection.RectangularToPolar, false)]

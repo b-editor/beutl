@@ -525,7 +525,7 @@
     <value>Luminance de crête de l'écran (nits)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Le pic vers lequel "Ajuster à l'écran" ramène les hautes lumières sur un écran HDR Windows. 0 utilise celui que Windows indique.</value>
+    <value>Le pic vers lequel "Ajuster à l'écran" ramène les hautes lumières sur un écran HDR Windows. Automatique utilise celui que Windows indique.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Cet écran indique un pic de {0:F0} nits et un niveau de blanc SDR de {1:F0} nits.</value>

@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>对角裁剪</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 裁掉一侧。正值裁掉带外侧，负值裁掉带内侧。绝对值为带宽。</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>保留范围</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>条带宽度</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>单侧</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>条带内侧</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>条带外侧</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>与场景相同</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>自定义</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>颜色分级</value>
@@ -3943,8 +3961,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>已存在同名的变量。</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 表示使用场景尺寸。</value>
   </data>
 </root>

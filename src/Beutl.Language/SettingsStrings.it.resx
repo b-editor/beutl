@@ -525,7 +525,7 @@
     <value>Luminanza di picco del display (nit)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Il picco verso cui "Adatta al display" comprime le alte luci su un display HDR di Windows. Con 0 si usa quello indicato da Windows.</value>
+    <value>Il picco verso cui "Adatta al display" comprime le alte luci su un display HDR di Windows. Con Automatico si usa quello indicato da Windows.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Questo display indica un picco di {0:F0} nit e un livello di bianco SDR di {1:F0} nit.</value>

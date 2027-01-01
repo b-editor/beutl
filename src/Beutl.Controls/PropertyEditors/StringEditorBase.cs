@@ -42,6 +42,26 @@ public abstract partial class StringEditorBase : PropertyEditor
     [GeneratedStyledProperty]
     internal partial object? ValueListContent { get; set; }
 
+    // The unit, as far as the text is an amount of it.
+    public static readonly DirectProperty<StringEditorBase, string?> ShownUnitProperty =
+        AvaloniaProperty.RegisterDirect<StringEditorBase, string?>(nameof(ShownUnit), o => o.ShownUnit);
+
+    public string? ShownUnit
+    {
+        get;
+        private set => SetAndRaise(ShownUnitProperty, ref field, value);
+    }
+
+    private protected virtual bool HasUnit => true;
+
+    private protected void UpdateUnit() => ShownUnit = HasUnit ? UnitSymbol : null;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == UnitSymbolProperty) UpdateUnit();
+    }
+
     protected TextBox? InnerTextBox { get; set; }
 
     protected override Type StyleKeyOverride => typeof(StringEditor);

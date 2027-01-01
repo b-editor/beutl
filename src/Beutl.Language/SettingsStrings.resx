@@ -612,7 +612,7 @@
     <comment/>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>The peak that "Fit to display" rolls highlights off into on a Windows HDR display. 0 uses the one Windows reports.</value>
+    <value>The peak that "Fit to display" rolls highlights off into on a Windows HDR display. Automatic uses the one Windows reports.</value>
     <comment/>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
