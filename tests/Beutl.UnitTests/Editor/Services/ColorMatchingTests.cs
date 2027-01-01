@@ -101,6 +101,10 @@ public sealed class ColorMatchingTests
             Assert.That(ColorMatchEdits.Find(scene, [text, c, b, a], b)?.Targets, Is.EqualTo(new[] { a, c }));
         });
 
+        // What the output does not show is no reference unless one chooses it.
+        b.IsVisibleInOutput.Value = false;
+        Assert.That(ColorMatchEdits.Find(scene, [], c)?.Reference, Is.SameAs(a));
+        b.IsVisibleInOutput.Value = true;
         a.IsLocked.Value = true;
         Assert.Multiple(() =>
         {

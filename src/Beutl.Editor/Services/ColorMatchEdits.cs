@@ -24,8 +24,9 @@ internal static class ColorMatchEdits
 
     /// <summary>The effects that a correction of <paramref name="element"/> goes ahead of, or null where it can take none.</summary>
     public static FilterEffectGroup? FindEffects(Element element)
-        => ElementEditability.IsEditable(element) && FindPicture(element) is { FilterEffect: { HasExpression: false, Value: FilterEffectGroup group } }
-            ? group : null;
+        => ElementEditability.IsEditable(element)
+            && FindPicture(element) is { FilterEffect: { HasExpression: false, Value: FilterEffectGroup { IsEnabled.Value: true } group } }
+                ? group : null;
 
     /// <summary>
     /// What is matched with what when the colors of <paramref name="clicked"/> are to be matched. Among several elements the
@@ -53,7 +54,12 @@ internal static class ColorMatchEdits
     {
         Element target = targets.First();
         MediaTime start = target.Start.Value;
-        Element[] others = [.. scene.Children.Where(element => !targets.Contains(element) && FindPicture(element) is not null)];
+        // One that the output does not show can still be chosen.
+        Element[] others =
+        [
+            .. scene.Children.Where(element => !targets.Contains(element)
+                && element.IsEnabled.Value && element.IsVisibleInOutput.Value && FindPicture(element) is not null),
+        ];
         return others.Where(element => element.ZIndex.Value == target.ZIndex.Value && element.Start.Value < start)
                 .MaxBy(static element => element.Start.Value)
             ?? others.OrderBy(element => DistanceBetween(element.Range, target.Range))
