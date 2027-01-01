@@ -1,9 +1,11 @@
 ﻿using System.Collections.Immutable;
 using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Threading;
 using Beutl.Configuration;
+using Beutl.Engine;
 using Beutl.Media.Proxy;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -19,6 +21,8 @@ public partial class EditViewModel
 {
     // Frames that an edit replaces within moments are never written.
     private static readonly TimeSpan s_storeDelay = TimeSpan.FromSeconds(10);
+    // What an update of Beutl has to change for the pictures to change. The last one changes with every release.
+    private static readonly Type[] s_drawingTypes = [typeof(EngineObject), typeof(Beutl.NodeGraph.GraphModel), typeof(Scene), typeof(EditViewModel)];
 
     private readonly SceneFrames? _frames;
     private readonly DispatcherTimer _storeTimer = new(DispatcherPriority.Background) { Interval = s_storeDelay };
@@ -108,10 +112,13 @@ public partial class EditViewModel
     {
         try
         {
-            // The scene as it was opened: an edit that comes meanwhile gives its frames new versions.
-            FrameStampSource source = DescribeSavedScene();
-            // The store lists what it has first.
+            // The store lists what it has first, and the editor shows itself.
             await frames.Store.FlushAsync();
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+            if (_disposed || !frames.Store.IsEnabled) return;
+
+            // An edit that comes meanwhile gives its frames new versions.
+            FrameStampSource source = DescribeSavedScene();
             string stamp = await Task.Run(source.Compute);
             if (_disposed || !frames.Store.IsEnabled) return;
 
@@ -195,26 +202,30 @@ public partial class EditViewModel
                 .Select(static uri => uri is { IsFile: true } ? uri.LocalPath : string.Empty)
         ];
         ImmutableArray<string> media = [.. CollectMediaUris().Select(static uri => new Uri(uri).LocalPath)];
-        HashSet<string> paths = [.. media];
-        string[] extensions = [.. ExtensionProvider.Extensions.Select(static extension => extension.TypeName)];
-        var environment = new List<string>
-        {
-            $"source {configuration.EditorConfig.PreviewSourceMode.Value} {configuration.ProxyStoreConfig.DefaultPreset.Value}",
-        };
-        environment.AddRange(extensions.Select(static name => "extension " + name));
-        environment.AddRange(AppDomain.CurrentDomain.GetAssemblies()
-            .Where(assembly => !assembly.IsDynamic && assembly.GetName().Name is { } name
-                && (name.StartsWith("Beutl", StringComparison.Ordinal) || extensions.Any(type => type.StartsWith(name + ".", StringComparison.Ordinal))))
-            .Select(static assembly => $"build {assembly.GetName().Name} {assembly.ManifestModule.ModuleVersionId:N}"));
-        environment.AddRange(this.GetRequiredService<Beutl.Media.FontManager>().FontFamilies.Select(static family => "font " + family.Name));
-        if (this.GetService<IProxyStore>() is { } proxies)
-        {
-            environment.AddRange(proxies.Enumerate()
-                .Where(entry => entry.State == ProxyState.Ready && paths.Contains(entry.Source.AbsolutePath))
-                .Select(static entry => string.Create(CultureInfo.InvariantCulture, $"proxy {entry.Source.AbsolutePath} {entry.Preset} {entry.GeneratedAtUtc:O}")));
-        }
+        string source = $"source {configuration.EditorConfig.PreviewSourceMode.Value} {configuration.ProxyStoreConfig.DefaultPreset.Value}";
+        Type[] extensions = [.. ExtensionProvider.AllExtensions.Select(static extension => extension.GetType())];
+        var fonts = this.GetRequiredService<Beutl.Media.FontManager>();
+        var proxies = this.GetService<IProxyStore>();
+        return new FrameStampSource(documents, media, () => [source, .. DescribeEnvironment(extensions, fonts, proxies, [.. media])]);
+    }
 
-        environment.Sort(StringComparer.Ordinal);
-        return new FrameStampSource(documents, media, [.. environment]);
+    // Runs on any thread.
+    private static IEnumerable<string> DescribeEnvironment(
+        Type[] extensions, Beutl.Media.FontManager fonts, IProxyStore? proxies, HashSet<string> media)
+    {
+        foreach (Type extension in extensions)
+            yield return "extension " + extension.FullName;
+
+        foreach (Assembly assembly in s_drawingTypes.Concat(extensions).Select(static type => type.Assembly).Distinct())
+            yield return $"build {assembly.GetName().Name} {assembly.ManifestModule.ModuleVersionId:N}";
+
+        foreach (string name in fonts.FontFamilies.Select(static family => family.Name))
+            yield return "font " + name;
+
+        foreach (ProxyEntry entry in proxies?.Enumerate() ?? (IReadOnlyList<ProxyEntry>)[])
+        {
+            if (entry.State == ProxyState.Ready && media.Contains(entry.Source.AbsolutePath))
+                yield return string.Create(CultureInfo.InvariantCulture, $"proxy {entry.Source.AbsolutePath} {entry.Preset} {entry.GeneratedAtUtc:O}");
+        }
     }
 }

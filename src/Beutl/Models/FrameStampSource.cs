@@ -7,8 +7,8 @@ namespace Beutl.Models;
 
 // What the pictures of a saved scene depend on. Two times that give the same stamp give the same pictures. Documents are the files
 // of the scene, which are read, and Media the files that it shows, whose size and time are enough. A missing file is part of the
-// stamp too.
-internal sealed record FrameStampSource(ImmutableArray<string> Documents, ImmutableArray<string> Media, ImmutableArray<string> Environment)
+// stamp too. Environment tells what else there is, on the thread of Compute.
+internal sealed record FrameStampSource(ImmutableArray<string> Documents, ImmutableArray<string> Media, Func<IEnumerable<string>> Environment)
 {
     // The page of a web composition names further files beside it.
     private const int MaxFilesBesidePage = 2000;
@@ -30,7 +30,7 @@ internal sealed record FrameStampSource(ImmutableArray<string> Documents, Immuta
                 : "missing " + file);
         }
 
-        foreach (string value in Environment)
+        foreach (string value in Environment().Order(StringComparer.Ordinal))
             Append(hash, value);
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
