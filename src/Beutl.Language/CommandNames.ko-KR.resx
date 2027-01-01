@@ -260,6 +260,9 @@
   <data name="EditProperty" xml:space="preserve">
     <value>속성 편집</value>
   </data>
+  <data name="EditPropertyFormat" xml:space="preserve">
+    <value>{0} 변경</value>
+  </data>
   <data name="CreateSceneInput" xml:space="preserve">
     <value>장면 입력 만들기</value>
   </data>

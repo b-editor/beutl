@@ -60,7 +60,9 @@ public partial class CurvesTabView : UserControl
                     restore();
             }
 
-            return scrub = DragSession.Begin(viewModel, owner, CommandNames.EditProperty, () => End(false), () => End(true));
+            return scrub = DragSession.Begin(
+                viewModel, owner, viewModel.SelectedCurve.Value?.EditName ?? CommandNames.EditProperty,
+                () => End(false), () => End(true), EditNames.Expression);
         };
         box.ValueChanged += (_, e) =>
         {
@@ -187,7 +189,7 @@ public partial class CurvesTabView : UserControl
             && DataContext is CurvesTabViewModel { SelectedCurve.Value: { } presenter } viewModel)
         {
             _drag = DragSession.Begin(
-                viewModel, editor, CommandNames.EditProperty, () => EndDrag(editor, presenter), () => EndDrag(editor, presenter));
+                viewModel, editor, presenter.EditName, () => EndDrag(editor, presenter), () => EndDrag(editor, presenter), EditNames.Expression);
             presenter.Drag = _drag;
         }
     }

@@ -50,7 +50,7 @@ internal sealed class LiveEditDrag
     {
         if (_drag is null && owner is not null)
         {
-            _drag = DragSession.Begin(editor, owner, CommandNames.EditProperty, OnConfirmed, OnCancelled);
+            _drag = DragSession.Begin(editor, owner, EditNames.Of(editor), OnConfirmed, OnCancelled, EditNames.Expression);
             if (_drag is not null)
             {
                 _drag.EndPreview = endPreview;

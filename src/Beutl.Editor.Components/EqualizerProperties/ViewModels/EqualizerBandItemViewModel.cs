@@ -81,7 +81,7 @@ public sealed class EqualizerBandItemViewModel : IDisposable
     public void Commit()
     {
         EndEdit();
-        _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+        _services?.GetService<HistoryManager>()?.Commit(EditNames.Change(AudioStrings.Equalizer), EditNames.Expression);
     }
 
     // Takes out the keyframes that an edit on the curve added without changing the value there.

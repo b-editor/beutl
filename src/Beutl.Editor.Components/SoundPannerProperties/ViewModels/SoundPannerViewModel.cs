@@ -203,7 +203,7 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
     {
         _addedKeyFrames.RemoveUnchanged();
         _addedKeyFrames.Clear();
-        _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+        _services?.GetService<HistoryManager>()?.Commit(EditNames.Change(Sound.Pan), EditNames.Expression);
     }
 
     public void ReadFromJson(JsonObject json)

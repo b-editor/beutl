@@ -75,7 +75,7 @@ internal sealed class DragSession : IPropertyEditorDragSession
                 return null;
 
             DragSession? drag = null;
-            drag = Begin(editor, owner, CommandNames.EditProperty, () =>
+            drag = Begin(editor, owner, EditNames.Of(editor), () =>
             {
                 stop();
                 if (drag?._session?.Transaction.HasOperations == true)
@@ -83,7 +83,7 @@ internal sealed class DragSession : IPropertyEditorDragSession
                     using var scope = drag.Enter();
                     completeRepair();
                 }
-            }, stop);
+            }, stop, EditNames.Expression);
             if (drag is not null)
                 drag.EndPreview = endPreview;
             return drag;

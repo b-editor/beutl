@@ -203,7 +203,8 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         if (context is PropertyEditorViewModel viewModel)
         {
             editor.Classes.Set(PropertyEditor.NamedClass, viewModel.RowName is not null);
-            editor.Header = viewModel.HeaderWithoutUnit;
+            // Three or four numbers have no room for the unit after each of them, so it follows the name.
+            editor.Header = editor is VectorEditorBase { Letters.Length: > 2 } ? viewModel.Header : viewModel.HeaderWithoutUnit;
             editor[!PropertyFieldPanel.MixedTextProperty] = viewModel.ValueDifference
                 .Select(difference => difference is null ? null : Strings.PropertyPanel_Mixed)
                 .ToBinding();

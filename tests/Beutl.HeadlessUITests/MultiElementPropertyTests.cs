@@ -7,6 +7,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Controls;
+using Beutl.Editor.Components.CurvesProperties.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -1163,6 +1164,32 @@ public class MultiElementPropertyTests
         {
             Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.All.EqualTo(100f));
             Assert.That(Editor(tab, Copy<RectShape>(tab).Opacity).ValueDifference.Value, Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task ACurveThatOnlyAnotherElementAdjustsIsShown()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        foreach (RectShape shape in shapes) Effects(shape).Children.Add(new Curves());
+        ((Curves)Effects(shapes[1]).Children[0]).RedCurve.Value = new CurveMap([new CurveControlPoint(0, 0.1f), new CurveControlPoint(1, 1)]);
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+
+        var effect = (FilterEffectEditorViewModel)EffectList(tab, Copy<RectShape>(tab)).Items[0].Context!;
+        effect.IsExpanded.Value = true;
+        HeadlessTestHelpers.Settle();
+        CurvesPropertiesViewModel curves = effect.Properties.Value!.Properties.OfType<CurvesPropertiesViewModel>().Single();
+        var red = (PropertyEditorViewModel)curves.Adjusted.Single();
+        Assert.That(red.HeaderWithoutUnit, Is.EqualTo(GraphicsStrings.Curves_RedCurve));
+
+        red.MatchOtherElements();
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(((Curves)Effects(shapes[1]).Children[0]).RedCurve.Value, Is.EqualTo(new Curves().RedCurve.Value));
+            Assert.That(curves.Adjusted, Is.Empty);
         });
     }
 

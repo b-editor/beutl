@@ -56,7 +56,7 @@
                                           Icon="Open" />
                         <pe:PropertyFieldPanel Margin="0,0,8,0">
                             <TextBlock Text="{Binding HeaderWithoutUnit}" Theme="{StaticResource PropertyFieldName}" />
-                            <TextBlock VerticalAlignment="Center" Text="{Binding #TextElement.Text}" />
+                            <TextBlock x:Name="FieldTextElement" VerticalAlignment="Center" Text="{Binding #TextElement.Text}" />
                         </pe:PropertyFieldPanel>
                     </DockPanel>
                 </Button>

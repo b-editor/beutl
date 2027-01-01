@@ -4,6 +4,9 @@ using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.CurvesProperties.ViewModels;
+using Beutl.Editor.Components.CurvesProperties.Views;
+using Beutl.Editor.Components.CurvesTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
@@ -325,6 +328,74 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(2);
         Assert.That(drawable.BlendMode.Value, Is.EqualTo(BlendMode.Multiply));
         Assert.That(choices.SelectedIndex, Is.EqualTo(2));
+    }
+
+    [AvaloniaTest]
+    public async Task The_history_names_the_setting_that_an_edit_changed()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var drawable = (Drawable)panel.Object;
+        panel.Type(drawable.Opacity, "50");
+        Assert.That(panel.History.PeekUndo()!.DisplayName, Is.EqualTo(string.Format(CommandNames.EditPropertyFormat, GraphicsStrings.Opacity)));
+
+        ((EnumEditorViewModel<BlendMode>)panel.Editor(drawable.BlendMode)).ConfirmEdit(0, 2);
+        Assert.That(panel.History.PeekUndo()!.DisplayName, Is.EqualTo(string.Format(CommandNames.EditPropertyFormat, GraphicsStrings.Drawable_BlendMode)));
+    }
+
+    [AvaloniaTest]
+    public async Task Numbers_in_a_table_have_their_unit_after_the_name()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new Beutl.Graphics3D.Primitives.Cube3D());
+        var cube = (Beutl.Graphics3D.Object3D)panel.Object;
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel.Field(cube.Position).Header, Is.EqualTo(GraphicsStrings.Position));
+            Assert.That(panel.Field(cube.Rotation).Header, Is.EqualTo($"{GraphicsStrings.Rotation} (°)"));
+            Assert.That(panel.Field(cube.Scale).Header, Is.EqualTo($"{GraphicsStrings.Scale} (×)"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_curves_effect_names_only_the_curves_that_are_not_straight()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(
+            () => new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { new Curves() } } } });
+        var curves = (Curves)((FilterEffectGroup)((Drawable)panel.Object).FilterEffect.Value!).Children[0];
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        var editor = panel.View.GetVisualDescendants().OfType<CurvesPropertiesEditor>().Single();
+        Assert.That(Shown(), Is.Empty);
+
+        curves.HueVsHue.Value = new CurveMap([new CurveControlPoint(0, 0.5f), new CurveControlPoint(0.5f, 0.8f), new CurveControlPoint(1, 0.5f)]);
+        curves.RedCurve.Value = new CurveMap([new CurveControlPoint(0, 0.1f), new CurveControlPoint(1, 1)]);
+        Assert.That(Shown(), Is.EqualTo(new[] { GraphicsStrings.Curves_RedCurve, GraphicsStrings.Curves_HueVsHue }));
+
+        ClickRow(editor.GetVisualDescendants().OfType<CurveMapEditor>().Last());
+        var tab = panel.EditorContext.FindToolTab<CurvesTabViewModel>()!;
+        Assert.That((tab.Effect.Value, tab.SelectedGroup.Value), Is.EqualTo((curves, CurveGroup.HueVsHue)));
+        ClickRow(editor.GetVisualDescendants().OfType<CurveMapEditor>().First());
+        Assert.That((tab.SelectedGroup.Value, tab.SelectedChannel.Value), Is.EqualTo((CurveGroup.Custom, CustomCurveChannel.Red)));
+
+        // The row above them opens the tab for the whole effect.
+        panel.EditorContext.CloseToolTab(tab);
+        ClickRow(editor);
+        Assert.That(panel.EditorContext.FindToolTab<CurvesTabViewModel>()!.Effect.Value, Is.SameAs(curves));
+
+        var viewModel = (CurvesPropertiesViewModel)editor.DataContext!;
+        ((PropertyEditorViewModel)viewModel.Adjusted[0]).Reset();
+        Assert.That(Shown(), Is.EqualTo(new[] { GraphicsStrings.Curves_HueVsHue }));
+
+        static void ClickRow(Control row)
+        {
+            HeadlessTestHelpers.Click(row.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible));
+            HeadlessTestHelpers.Settle();
+        }
+
+        string[] Shown()
+        {
+            HeadlessTestHelpers.Render(4);
+            return [.. editor.GetVisualDescendants().OfType<CurveMapEditor>().Select(row => ((PropertyEditorViewModel)row.DataContext!).HeaderWithoutUnit)];
+        }
     }
 
     private static T Read<T>(string path)

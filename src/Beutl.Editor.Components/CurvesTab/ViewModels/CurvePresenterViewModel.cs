@@ -27,9 +27,11 @@ public sealed class CurvePresenterViewModel : IDisposable
     // The view's drag on this curve; its writes go to the drag's edit session.
     internal DragSession? Drag { get; set; }
 
+    internal string EditName => EditNames.Change(_property);
+
     public void EndEdit()
     {
-        _history.Commit(CommandNames.EditProperty);
+        _history.Commit(EditName, EditNames.Expression);
     }
 
     // Viewからの変更を反映

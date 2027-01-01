@@ -41,7 +41,7 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
         // An expression can replace a value that loading dropped.
         if (_element is { } element)
             ElementRecoveryService.TryCompleteRepair(element, _history!);
-        _history!.Commit(CommandNames.EditProperty);
+        _history!.Commit(EditNames.Change(_adapter.DisplayName), EditNames.Expression);
         error = null;
         return true;
     }

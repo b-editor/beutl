@@ -86,7 +86,7 @@ public class EqualizerPropertiesEditorTests
 
         host.Drag(host.Curve.GetHandleCenter(band), host.Curve.PlotBounds.TopRight);
 
-        Assert.That(host.History.History.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.EditProperty));
+        Assert.That(host.History.History.PeekUndo()!.DisplayName, Is.EqualTo(string.Format(CommandNames.EditPropertyFormat, AudioStrings.Equalizer)));
     }
 
     [AvaloniaTest]

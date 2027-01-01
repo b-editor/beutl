@@ -81,7 +81,9 @@ public partial class EditViewModel : IContextCommandStateNotifier
             _logger.LogInformation("Added marker at {Time}.", time);
         }
 
-        HistoryManager.Commit();
+        HistoryManager.Commit(
+            existing != null ? CommandNames.RemoveMarker : CommandNames.AddMarker,
+            existing != null ? "CommandNames.RemoveMarker" : "CommandNames.AddMarker");
     }
 
     internal void SeekToAdjacentMarker(bool forward)

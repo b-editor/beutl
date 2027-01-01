@@ -7,6 +7,7 @@ using Beutl.Editor.Components.ColorGradingProperties;
 using Beutl.Editor.Components.ColorGradingTab;
 using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.CompressorProperties;
+using Beutl.Editor.Components.CurvesProperties;
 using Beutl.Editor.Components.CurvesTab;
 using Beutl.Editor.Components.CutDetectionTab;
 using Beutl.Editor.Components.DelayAnimationProperties;
@@ -72,6 +73,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         ColorGradingTabExtension.Instance,
         CurvesTabExtension.Instance,
         ColorGradingPropertiesExtension.Instance,
+        CurvesPropertiesExtension.Instance,
         EqualizerPropertiesExtension.Instance,
         CompressorPropertiesExtension.Instance,
         DelayAnimationPropertiesExtension.Instance,

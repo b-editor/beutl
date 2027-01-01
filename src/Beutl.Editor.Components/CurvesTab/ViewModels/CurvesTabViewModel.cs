@@ -216,6 +216,20 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
         WritePinToJson(json);
     }
 
+    // Shows the effect in the tab, with the curve of the property when one is given.
+    internal static void Open(IEditorContext editorContext, Curves curves, string? propertyName = null)
+    {
+        CurvesTabViewModel tab = ToolTabReuse.Find<CurvesTabViewModel>(
+                                     editorContext,
+                                     t => t.Effect.Value == curves,
+                                     t => t.Effect.Value is null,
+                                     retargetAnyOpen: true)
+                                 ?? new CurvesTabViewModel(editorContext);
+        tab.Effect.Value = curves;
+        if (propertyName != null) tab.SelectCurveByPropertyName(propertyName);
+        editorContext.OpenToolTab(tab);
+    }
+
     public void SelectCurveByPropertyName(string propertyName)
     {
         switch (propertyName)
