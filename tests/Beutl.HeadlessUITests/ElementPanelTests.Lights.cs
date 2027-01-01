@@ -9,6 +9,7 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ArrangedProperties.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
@@ -115,6 +116,13 @@ public sealed partial class ElementPanelTests
         float start = 0;
         using IDisposable shown = ((DirectionAngleEditorViewModel)movement.Start.Value!).EditValue.Subscribe(angle => start = angle);
         Assert.That(start, Is.EqualTo(90).Within(1e-3));
+
+        string[] fields = ShownFields(moving);
+        ComponentAnimations.Separate(turning.Direction);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(ShownFields(moving), Is.EqualTo(fields), "Two angles also while the graph editor has the numbers apart.");
+        moving.Type(NamedField(moving, GraphicsStrings.Direction_Horizontal), "0");
+        Assert.That(Vector3.Distance((Vector3)AnimationOperations.GetEditingValue(turning.Direction.GetPropertyAnimation()!, MediaTime.Zero, null)!, Vector3.UnitZ), Is.LessThan(1e-3));
     }
 
     [AvaloniaTest]
