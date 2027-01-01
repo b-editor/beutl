@@ -72,7 +72,7 @@ public sealed partial class SchemaGenerator
 
     private EffectRecipeSpec[] CreateEffectRecipeSpecs()
     {
-        const string duplicateInputHint = "Apply to a COPY, never the original. Call duplicate_object: the copy of a direct Element.Objects drawable is an Element of its own, drawn right over the original for the same time, and needs no group. Apply this recipe's drawable patch to the returned ObjectId inside the returned ElementId. For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to copy inside the existing group, and apply the patch at the copy's actual path from read_document, preserving all parent groups.";
+        const string duplicateInputHint = "Apply to a COPY, never the original. Call duplicate_object: the copy of a direct Element.Objects drawable is an Element of its own, drawn right over the original for the same time. Apply this recipe's drawable patch to the returned ObjectId inside the returned ElementId. The copy blends with everything behind it, which shows most with Multiply; to blend it with the original alone, take both rows into a DrawableGroup through a PortalObject (see get_examples insert-camera-rig-portal). For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to copy inside the existing group, and apply the patch at the copy's actual path from read_document, preserving all parent groups.";
         EffectRecipeSpec[] curated =
         [
             CreateEffectRecipe(
