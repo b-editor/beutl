@@ -498,6 +498,18 @@
   <data name="Keymap_Conflict" xml:space="preserve">
     <value>Conflicts with {0}</value>
   </data>
+  <data name="Keymap_Playback" xml:space="preserve">
+    <value>Playback and navigation</value>
+  </data>
+  <data name="Keymap_FilesAndWindows" xml:space="preserve">
+    <value>Files and windows</value>
+  </data>
+  <data name="Keymap_Tool" xml:space="preserve">
+    <value>{0} tool</value>
+  </data>
+  <data name="Keymap_RefreshExtensions" xml:space="preserve">
+    <value>Refresh the list of extensions</value>
+  </data>
   <data name="Keymap_Unassigned" xml:space="preserve">
     <value>Unassigned</value>
   </data>

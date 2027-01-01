@@ -494,6 +494,18 @@
   <data name="Keymap_Conflict" xml:space="preserve">
     <value>{0} と競合</value>
   </data>
+  <data name="Keymap_Playback" xml:space="preserve">
+    <value>再生と移動</value>
+  </data>
+  <data name="Keymap_FilesAndWindows" xml:space="preserve">
+    <value>ファイルとウィンドウ</value>
+  </data>
+  <data name="Keymap_Tool" xml:space="preserve">
+    <value>{0}ツール</value>
+  </data>
+  <data name="Keymap_RefreshExtensions" xml:space="preserve">
+    <value>拡張機能の一覧を更新</value>
+  </data>
   <data name="Keymap_Unassigned" xml:space="preserve">
     <value>未割り当て</value>
   </data>

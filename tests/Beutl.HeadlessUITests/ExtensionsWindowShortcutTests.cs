@@ -71,7 +71,7 @@ public sealed class ExtensionsWindowShortcutTests
         await HeadlessTestHelpers.WaitUntilAsync(() => searchRefreshes == 1 && search.Refresh.CanExecute());
 
         using var model = new KeyMapSettingsPageViewModel(manager, TestShell.Extensions);
-        var f5 = model.Group.Single(group => group.Extension == extension).Items.Single(item => item.GestureIndex == 0);
+        var f5 = model.Group.SelectMany(group => group.Items).Single(item => item.Command.Definition.Id == "extensions.refresh").Keys[0];
         f5.SetKeyGesture(new KeyGesture(Key.F7));
 
         Press(window, PhysicalKey.F5);

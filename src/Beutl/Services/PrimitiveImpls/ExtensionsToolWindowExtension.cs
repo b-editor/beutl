@@ -30,6 +30,7 @@ public sealed class ExtensionsToolWindowExtension : ToolWindowExtension
         new ContextCommandDefinition<ExtensionsPageViewModel>("extensions.refresh", Strings.Refresh,
             keyGestures: [new("F5"), new("Ctrl+R"), new("Cmd+R")])
         {
+            ShortName = SettingsStrings.Keymap_RefreshExtensions,
             CanExecuteOn = (_, execution) => GetRefreshCommand(execution)?.CanExecute() == true,
             ExecuteOnAsync = (_, execution) => GetRefreshCommand(execution)?.ExecuteAsync() ?? Task.CompletedTask,
         },

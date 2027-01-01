@@ -425,6 +425,18 @@
   <data name="Keymap_Conflict" xml:space="preserve">
     <value>Xung đột với {0}</value>
   </data>
+  <data name="Keymap_Playback" xml:space="preserve">
+    <value>Phát và di chuyển</value>
+  </data>
+  <data name="Keymap_FilesAndWindows" xml:space="preserve">
+    <value>Tệp và cửa sổ</value>
+  </data>
+  <data name="Keymap_Tool" xml:space="preserve">
+    <value>Công cụ {0}</value>
+  </data>
+  <data name="Keymap_RefreshExtensions" xml:space="preserve">
+    <value>Làm mới danh sách tiện ích mở rộng</value>
+  </data>
   <data name="Keymap_Unassigned" xml:space="preserve">
     <value>Chưa gán</value>
   </data>

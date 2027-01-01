@@ -190,6 +190,7 @@ public sealed partial class SceneEditorExtension
         string id, string name, string gesture, Action<PlayerViewModel> execute)
         => new(id, $"{Strings.Camera3DControl} ({name})", "", [new(gesture)])
         {
+            ShortName = name,
             CanExecuteOn = (editor, execution) =>
             {
                 if (!editor.Player.IsCameraMode.Value)
@@ -215,6 +216,7 @@ public sealed partial class SceneEditorExtension
         string id, string name, string gesture, PreviewTool tool)
         => new(id, $"{Strings.Preview} ({name})", "", [new(gesture)])
         {
+            ShortName = string.Format(SettingsStrings.Keymap_Tool, name),
             CanExecuteOn = (editor, execution) => (tool != PreviewTool.Note || editor.Player.CanMarkNotes)
                 && (execution.KeyEventArgs is null
                     || (!execution.IsFromTextInput

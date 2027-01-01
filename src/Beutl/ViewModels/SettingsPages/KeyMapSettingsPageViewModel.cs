@@ -7,61 +7,78 @@ using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 
-public class KeyMapSettingsGroup
+public class KeyMapSettingsGroup(int order, string title, KeyMapSettingsItem[] items)
 {
-    public KeyMapSettingsGroup(Extension extension, KeyMapSettingsItem[] items)
-    {
-        Extension = extension;
-        Items = items;
-    }
+    // An extension can be called like one of Beutl's groups, so the title alone does not tell which one this is.
+    internal (int Order, string Title) Key => (order, Title);
 
-    public Extension Extension { get; }
+    public string Title { get; } = title;
 
-    public KeyMapSettingsItem[] Items { get; }
+    public KeyMapSettingsItem[] Items { get; } = items;
 
     public ReactivePropertySlim<bool> IsExpanded { get; init; } = new(false);
 }
 
+// A command, with each of its keys.
 public class KeyMapSettingsItem
 {
     private readonly ContextCommandManager _commandManager;
 
-    public KeyMapSettingsItem(ContextCommandEntry command, ContextCommandManager commandManager, int gestureIndex)
+    public KeyMapSettingsItem(ContextCommandEntry command, ContextCommandManager commandManager)
     {
         _commandManager = commandManager;
         Command = command;
-        GestureIndex = gestureIndex;
-        KeyGesture? gesture = ContextCommandManager.CurrentGestures(command).ElementAtOrDefault(gestureIndex);
-        KeyGesture = new ReactiveProperty<KeyGesture?>(gesture);
+        int slots = Math.Max(1, ContextCommandManager.CurrentGestures(command).Count());
+        Keys =
+        [
+            .. Enumerable.Range(0, slots)
+                .Where(index => ContextCommandManager.IsListed(command, ContextCommandManager.CurrentPlatform, index))
+                .Select(index => new KeyMapSettingsKey(this, index)),
+        ];
     }
 
-    public ContextCommandEntry Command { get; set; }
+    public ContextCommandEntry Command { get; }
 
-    /// <summary>
-    /// Which of the command's same-platform gesture slots this row edits. A command binding
-    /// several gestures (e.g. V and Escape) gets one row per slot, so remapping one binding
-    /// leaves the others intact.
-    /// </summary>
-    public int GestureIndex { get; }
-
+    // What the rest of the app calls it.
     internal string CommandName => Command.Definition.DisplayName ?? Command.Definition.Id;
 
-    public string DisplayName => GestureIndex == 0 ? CommandName : $"{CommandName} ({GestureIndex + 1})";
+    public string DisplayName => Command.Definition.ShortName ?? CommandName;
 
-    public ReactiveProperty<KeyGesture?> KeyGesture { get; set; }
+    public KeyMapSettingsKey[] Keys { get; }
 
     public string? ConflictMessage { get; internal set; }
 
     public ReactivePropertySlim<bool> ShowReset { get; } = new(false);
 
+    public void Reset() => _commandManager.ResetKeyGestures(Command, ContextCommandManager.CurrentPlatform);
+
+    internal void SetKeyGesture(int gestureIndex, KeyGesture? gesture)
+        => _commandManager.ChangeKeyGesture(Command, gesture, ContextCommandManager.CurrentPlatform, gestureIndex);
+}
+
+// One key of a command. Remapping it leaves the command's others, such as Escape beside V, as they are.
+public class KeyMapSettingsKey
+{
+    internal KeyMapSettingsKey(KeyMapSettingsItem item, int gestureIndex)
+    {
+        Item = item;
+        GestureIndex = gestureIndex;
+        KeyGesture = new ReactiveProperty<KeyGesture?>(ContextCommandManager.CurrentGestures(item.Command).ElementAtOrDefault(gestureIndex));
+    }
+
+    public KeyMapSettingsItem Item { get; }
+
+    // Its place among the command's keys on this platform.
+    public int GestureIndex { get; }
+
+    public ReactiveProperty<KeyGesture?> KeyGesture { get; }
+
     public void SetKeyGesture(KeyGesture? gesture)
     {
         // Persist before updating the UI so a throwing ChangeKeyGesture leaves the displayed binding untouched.
-        _commandManager.ChangeKeyGesture(Command, gesture, ContextCommandManager.CurrentPlatform, GestureIndex);
+        Item.SetKeyGesture(GestureIndex, gesture);
         KeyGesture.Value = gesture;
     }
-
-    public void Reset() => _commandManager.ResetKeyGestures(Command, ContextCommandManager.CurrentPlatform);
 }
 
 public class KeyMapSettingsPageViewModel : PageContext, IDisposable
@@ -96,31 +113,29 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
     {
         if (_disposed) return;
 
-        var expanded = _allGroups.ToDictionary(group => group.Extension.GetType(), group => group.IsExpanded);
-        _allGroups = _commandManager.GetDefinitions()
-            .Where(entry => entry.Definition.RunsFromKeys)
-            .GroupBy(entry => entry.ExtensionType)
-            .Select(entries =>
-            {
-                var extension = _extensionProvider.AllExtensions.FirstOrDefault(extension => extension.GetType() == entries.Key);
-                if (extension is null)
-                    return null;
+        var expanded = _allGroups.ToDictionary(group => group.Key, group => group.IsExpanded);
+        var listed = new List<((int Order, string Title) Group, KeyMapSettingsItem Item)>();
+        foreach (IGrouping<Type, ContextCommandEntry> entries in _commandManager.GetDefinitions()
+                     .Where(entry => entry.Definition.RunsFromKeys)
+                     .GroupBy(entry => entry.ExtensionType))
+        {
+            if (_extensionProvider.AllExtensions.FirstOrDefault(extension => extension.GetType() == entries.Key) is not { } extension)
+                continue;
 
-                return new KeyMapSettingsGroup(extension, entries.SelectMany(entry =>
-                    {
-                        int slots = Math.Max(1, ContextCommandManager.CurrentGestures(entry).Count());
-                        return Enumerable.Range(0, slots)
-                            .Select(index => new KeyMapSettingsItem(entry, _commandManager, index));
-                    }).ToArray())
+            KeyMapSettingsItem[] items = [.. entries.Select(entry => new KeyMapSettingsItem(entry, _commandManager))];
+            MarkConflicts(items);
+            listed.AddRange(items.Select(item => (KeyMapGroups.Find(item.Command, extension), item)));
+        }
+
+        _allGroups =
+        [
+            .. listed.GroupBy(entry => entry.Group, entry => entry.Item)
+                .OrderBy(group => group.Key.Order)
+                .Select(group => new KeyMapSettingsGroup(group.Key.Order, group.Key.Title, [.. group.OrderByDescending(item => KeyMapGroups.IsFirst(item.Command))])
                 {
-                    IsExpanded = expanded.GetValueOrDefault(entries.Key) ?? new(false)
-                };
-            })
-            .OfType<KeyMapSettingsGroup>()
-            .ToArray();
-
-        foreach (KeyMapSettingsGroup group in _allGroups)
-            MarkConflicts(group.Items);
+                    IsExpanded = expanded.GetValueOrDefault(group.Key) ?? new(false)
+                }),
+        ];
 
         FilterGroups();
     }
@@ -129,31 +144,40 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
     {
         // Two bindings only compete on the same extension and command context. Use Matches
         // for equivalences such as the keypad Add key and OemPlus.
-        var boundItems = items.Where(item => item.KeyGesture.Value is not null)
-            .GroupBy(item => (item.Command.Definition.KeyboardContextType, item.KeyGesture.Value!.KeyModifiers));
+        var boundKeys = items
+            .SelectMany(item => ContextCommandManager.CurrentGestures(item.Command).OfType<KeyGesture>(), (item, gesture) => (Item: item, Gesture: gesture))
+            .GroupBy(key => (key.Item.Command.Definition.KeyboardContextType, key.Gesture.KeyModifiers));
 
-        foreach (var scope in boundItems)
+        var conflicts = new Dictionary<KeyMapSettingsItem, HashSet<string>>();
+        foreach (var scope in boundKeys)
         {
-            foreach (KeyMapSettingsItem item in scope)
+            foreach ((KeyMapSettingsItem item, KeyGesture gesture) in scope)
             {
-                KeyGesture gesture = item.KeyGesture.Value!;
                 var input = new KeyEventArgs { Key = gesture.Key, KeyModifiers = gesture.KeyModifiers };
                 string? exclusiveGroup = item.Command.Definition.ExclusiveKeyboardGroup;
-                string[] conflicts = scope
-                    .Where(other => other.Command != item.Command && other.KeyGesture.Value!.Matches(input)
-                        && (exclusiveGroup is null || other.Command.Definition.ExclusiveKeyboardGroup != exclusiveGroup))
-                    .Select(other => other.CommandName).Distinct().ToArray();
-                if (conflicts.Length > 0)
-                    item.ConflictMessage = string.Format(SettingsStrings.Keymap_Conflict, string.Join(", ", conflicts));
+                string[] others = [.. scope
+                    .Where(other => other.Item != item && other.Gesture.Matches(input)
+                        && (exclusiveGroup is null || other.Item.Command.Definition.ExclusiveKeyboardGroup != exclusiveGroup))
+                    .Select(other => other.Item.CommandName)];
+                if (others.Length == 0) continue;
+
+                if (!conflicts.TryGetValue(item, out HashSet<string>? names)) conflicts[item] = names = [];
+                names.UnionWith(others);
             }
         }
+
+        foreach ((KeyMapSettingsItem item, HashSet<string> names) in conflicts)
+            item.ConflictMessage = string.Format(SettingsStrings.Keymap_Conflict, string.Join(", ", names));
     }
 
     private static KeyMapSettingsItem[] FindItems(KeyMapSettingsGroup group, SearchWords words)
-        => words.Match(group.Extension.DisplayName)
+        => words.Match(group.Title)
             ? group.Items
-            : [.. group.Items.Where(item => words.Match(group.Extension.DisplayName, item.CommandName,
-                item.Command.Definition.Id, item.Command.Definition.Description, item.KeyGesture.Value?.ToString(), item.KeyGesture.Value?.ToString("p", null)))];
+            : [.. group.Items.Where(item => words.Match(
+            [
+                group.Title, item.DisplayName, item.CommandName, item.Command.Definition.Id, item.Command.Definition.Description,
+                .. ContextCommandManager.CurrentGestures(item.Command).SelectMany(gesture => new[] { gesture?.ToString(), gesture?.ToString("p", null) }),
+            ]))];
 
     // Whether a search for the text would show a command.
     internal bool HasMatch(string? text)
@@ -174,15 +198,11 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
                 KeyMapSettingsItem[] matches = FindItems(group, words);
                 if (matches.Length == 0) continue;
 
-                result = new KeyMapSettingsGroup(group.Extension, matches) { IsExpanded = new(true) };
+                result = new KeyMapSettingsGroup(group.Key.Order, group.Title, matches) { IsExpanded = new(true) };
             }
 
-            var seenCommands = new HashSet<ContextCommandEntry>();
             foreach (KeyMapSettingsItem item in result.Items)
-            {
-                item.ShowReset.Value = seenCommands.Add(item.Command)
-                    && _commandManager.HasCustomKeyGestures(item.Command, ContextCommandManager.CurrentPlatform);
-            }
+                item.ShowReset.Value = _commandManager.HasCustomKeyGestures(item.Command, ContextCommandManager.CurrentPlatform);
             visible.Add(result);
         }
 
