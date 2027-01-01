@@ -1,10 +1,12 @@
 ﻿using System.Numerics;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
 using Beutl.PropertyAdapters;
@@ -83,7 +85,7 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
             IProperty edited = property.GetEngineProperty()!;
             bool isDetail = s_details.Contains(edited.Name);
             // The angle says what this did.
-            if (edited.Name == nameof(Camera3D.Up) && !IsChanged(edited)) continue;
+            if (edited.Name == nameof(Camera3D.Up) && !IsChangedAnywhere(edited)) continue;
 
             // In a node each row has a port for the whole direction.
             IEnumerable<IPropertyAdapter> parts = !isInNode && edited.Name == nameof(SpotLight3D.Direction) && property is IAnimatablePropertyAdapter<Vector3> direction
@@ -98,7 +100,7 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
                 if (s_rowStarts.Contains(edited.Name)) RowStarts.Add(editor);
             }
 
-            if (isDetail && IsChanged(edited)) IsExpanded.Value = true;
+            if (isDetail && IsChangedAnywhere(edited)) IsExpanded.Value = true;
         }
 
         // What is not in the lists, such as the settings of a light of an extension, comes after what is.
@@ -120,6 +122,12 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
             .Subscribe(any => HasDetails.Value = any)
             .DisposeWith(_subscriptions);
     }
+
+    // In one of the selected elements.
+    private bool IsChangedAnywhere(IProperty property)
+        => IsChanged(property)
+            || property.GetOwnerObject() is EngineObject owner && _parentServices?.GetService<MultiElementEditSession>() is { } session
+            && session.FindEditableTargets(owner).Any(other => other.Properties.FirstOrDefault(one => one.Name == property.Name) is { } own && IsChanged(own));
 
     private static bool IsChanged(IProperty property)
         => !Equals(property.Value, property.DefaultValue) || property is IExpressionProperty { HasExpression: true } || property.GetPropertyAnimation() is not null;

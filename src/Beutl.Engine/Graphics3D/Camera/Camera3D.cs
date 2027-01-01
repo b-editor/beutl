@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Utilities;
@@ -45,6 +46,20 @@ public abstract partial class Camera3D : EngineObject
     [Range(0.001f, float.MaxValue), NumberStep(1, 0.1)]
     public IExpressionProperty<float> FarPlane { get; } = Property.CreateAnimatable(10000f);
 
+    // What is up in the picture: the up vector after the camera leaned.
+    internal Vector3 EvaluatePictureUp(CompositionContext context)
+        => TurnUp(Position.Evaluate(context), Target.Evaluate(context), Up.Evaluate(context), Roll.Evaluate(context));
+
+    private static Vector3 TurnUp(Vector3 position, Vector3 target, Vector3 up, float roll)
+    {
+        if (roll == 0) return up;
+
+        Vector3 forward = Vector3.Normalize(target - position);
+        Vector3 right = Vector3.Normalize(Vector3.Cross(forward, up));
+        (float sin, float cos) = MathF.SinCos(MathUtilities.Deg2Rad(roll));
+        return right * sin + Vector3.Cross(right, forward) * cos;
+    }
+
     /// <summary>
     /// Gets the view matrix for this camera.
     /// </summary>
@@ -71,6 +86,9 @@ public abstract partial class Camera3D : EngineObject
 
     public abstract partial class Resource
     {
+        // What is up in the picture: the up vector after the camera leaned.
+        internal Vector3 PictureUp => TurnUp(Position, Target, Up, Roll);
+
         /// <summary>
         /// Gets the view matrix for this camera.
         /// </summary>
