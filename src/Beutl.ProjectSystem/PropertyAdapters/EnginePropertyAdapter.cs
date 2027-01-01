@@ -54,7 +54,7 @@ public class EnginePropertyAdapter<T> : IPropertyAdapter<T>, IChildObjectSource
 
     public object? GetDefaultValue()
     {
-        return Property.DefaultValue;
+        return InitialValues.Find(Property) ?? Property.DefaultValue;
     }
 
     public IObservable<T?> GetObservable()

@@ -87,11 +87,7 @@ public sealed class SingleTypeLibraryItem : LibraryItem
     public object CreateInstance()
     {
         if (InstanceFactory is not { } factory)
-        {
-            return Activator.CreateInstance(ImplementationType)
-                ?? throw new InvalidOperationException(
-                    $"Could not create an instance of {ImplementationType} for library item '{DisplayName}'.");
-        }
+            return LibraryItemFactory.CreateByType(ImplementationType);
 
         object instance = factory();
         if (!ImplementationType.IsInstanceOfType(instance))
@@ -934,7 +930,14 @@ public static class LibraryItemFactory
         if (item is { IsConfigured: true } && type.IsAssignableFrom(item.ImplementationType))
             return item.CreateInstance();
 
-        return Activator.CreateInstance(type)
+        return CreateByType(type);
+    }
+
+    internal static object CreateByType(Type type)
+    {
+        object instance = Activator.CreateInstance(type)
             ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
+        (instance as IHasInitialValues)?.SetInitialValues();
+        return instance;
     }
 }

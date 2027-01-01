@@ -5,12 +5,13 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Services;
 using SkiaSharp;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.ColorShift), ResourceType = typeof(GraphicsStrings))]
-public partial class ColorShift : FilterEffect
+public partial class ColorShift : FilterEffect, IHasInitialValues
 {
     private const string ShaderSource =
         """
@@ -54,6 +55,12 @@ public partial class ColorShift : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.ColorShift_AlphaOffset), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<PixelPoint> AlphaOffset { get; } = Property.CreateAnimatable<PixelPoint>();
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        RedOffset.Value = new PixelPoint(-8, 0);
+        BlueOffset.Value = new PixelPoint(8, 0);
+    }
 
     // The shader reads the nearest pixel, and at half a pixel that is either side. So the offset on the device is a
     // whole one, toward zero, where the declared bounds hold the picture as long as one channel stays in place.
