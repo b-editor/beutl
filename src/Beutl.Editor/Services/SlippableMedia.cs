@@ -31,8 +31,8 @@ internal static partial class SlippableMedia
 
         public bool IsSupported => SampleMappings.All(m => m.IsSupported);
         public bool IsMappingSupported => SampleMappings.All(m => m.IsMappingSupported);
-        // Whether the time controllers over the source tell its clock, even where the source itself plays by an expression.
-        public bool HasClock => SampleMappings.All(m => m.AreControllersSupported);
+        // Whether what gives the source its time tells its clock, even where the source itself plays by an expression.
+        public bool HasClock => SampleMappings.All(m => m.IsClockSupported);
         public bool CanWriteOffsets => IsSupported && Mapping.CanWriteOffsets;
         public bool HasVariableDuration => SampleMappings.Any(m => m.HasVariableDuration);
         public bool HasSharedClock => SampleMappings.Any(m => m.HasSharedClock);

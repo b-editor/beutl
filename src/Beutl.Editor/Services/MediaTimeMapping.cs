@@ -27,6 +27,9 @@ internal sealed partial class MediaTimeMapping
     private readonly bool _sharesTargetClock;
     private SpeedMap _speed;
     private Controller[] _controllers;
+    // The source, where it is a sound, after the sounds it is heard through, the outermost one first.
+    private readonly (Sound Sound, Clock Clock)[] _sounds;
+    private Stretch[] _stretches;
     private readonly MediaTime? _videoDuration;
     private readonly bool _loopVideo;
     private readonly KeyFrameAnimation<bool>? _loopAnimation;
@@ -46,7 +49,8 @@ internal sealed partial class MediaTimeMapping
     public MediaTimeMapping(Element element, EngineObject source, IProperty<float> speed,
         IReadOnlyList<ControllerLink> controllers, int sampleRate, MediaTime? sourceDuration = null,
         IReadOnlySet<Element>? timingPeers = null, bool ignoreLoops = false,
-        IReadOnlyDictionary<Element, TrimRole>? timingRoles = null, bool portalInput = false)
+        IReadOnlyDictionary<Element, TrimRole>? timingRoles = null, bool portalInput = false,
+        IReadOnlyList<Sound>? heardThrough = null)
     {
         _elementRange = element.Range;
         _sourceClock = new Clock(element, source, timingPeers, timingRoles);
@@ -54,6 +58,8 @@ internal sealed partial class MediaTimeMapping
         // Drawables share SpeedAdjustedTime's speed arithmetic.
         _speed = new SpeedMap(speed, sampleRate, videoPlayback: source is Drawable);
         _controllers = controllers.Select(c => new Controller(element, c, timingPeers, ignoreLoops, timingRoles)).ToArray();
+        _sounds = heardThrough == null ? [] : [.. heardThrough.Select(s => (s, new Clock(element, s, timingPeers, timingRoles)))];
+        _stretches = [.. _sounds.SelectMany(s => GetStretches(s.Sound).Select(effect => new Stretch(effect, s.Clock, sampleRate)))];
         // SourceVideo wraps its position into the file: it loops while IsLoop is set, and
         // otherwise plays a negative position back from the end.
         _videoDuration = source is SourceVideo ? sourceDuration : null;
@@ -83,13 +89,15 @@ internal sealed partial class MediaTimeMapping
         _timelineKnown = source is not ITimeMappedSource { HasDynamicTimeline: true };
     }
 
-    public bool IsSupported => _timelineKnown && _sourceSupported && _speed.IsSupported && _controllers.All(c => c.IsSupported);
+    public bool IsSupported => _timelineKnown && _sourceSupported && _speed.IsSupported && _controllers.All(c => c.IsSupported)
+        && _stretches.All(s => s.Speed.IsSupported);
 
     public bool HasSameClockPath(MediaTimeMapping other)
     {
         if (_controllers.Length != other._controllers.Length
             || _sharesTargetClock != other._sharesTargetClock
-            || _clipToSourceRange != other._clipToSourceRange)
+            || _clipToSourceRange != other._clipToSourceRange
+            || !_stretches.Select(s => s.Effect).SequenceEqual(other._stretches.Select(s => s.Effect)))
             return false;
         for (int i = 0; i < _controllers.Length; i++)
         {
@@ -102,10 +110,10 @@ internal sealed partial class MediaTimeMapping
 
     // A split continues whichever timeline plays and reads speed and controller expressions at the cut, so unlike other
     // edits it needs neither a length nor the stored values.
-    public bool IsMappingSupported => _sourceSupported && _speed.IsMappingSupported && _controllers.All(c => c.IsMappingSupported);
+    public bool IsMappingSupported => _sourceSupported && _speed.IsMappingSupported && IsClockSupported;
 
-    // The same for the controllers alone, whatever they play.
-    public bool AreControllersSupported => _controllers.All(c => c.IsMappingSupported);
+    // The same for what gives the source its time, whatever it plays.
+    public bool IsClockSupported => _controllers.All(c => c.IsMappingSupported) && _stretches.All(s => s.Speed.IsMappingSupported);
 
     // Whether an expression decides what time this controller plays, which a split reads on the back piece too.
     public static bool HasTimeExpression(DrawableTimeController controller)
@@ -116,7 +124,7 @@ internal sealed partial class MediaTimeMapping
             || controller.Reverse.HasExpression || controller.Loop.HasExpression || controller.HoldFirstFrame.HasExpression
             || controller.HoldLastFrame.HasExpression || controller.FrameRate.HasExpression;
 
-    public bool CanWriteOffsets => !_sourceLocked && IsSupported && _speed.CanWriteOffsets;
+    public bool CanWriteOffsets => !_sourceLocked && IsSupported && _speed.CanWriteOffsets && _stretches.All(s => s.Speed.CanWriteOffsets);
 
     public bool HasVariableDuration => _controllers.Any(c => c.HasVariableDuration);
 
@@ -146,12 +154,14 @@ internal sealed partial class MediaTimeMapping
     }
 
     public MediaTime MapControllerTime(MediaTime localTime)
+        => MapControllers(localTime).Min - _sourceClock.GetRange(_elementRange).Start;
+
+    private Interval MapControllers(MediaTime localTime)
     {
-        TimeRange sourceRange = _sourceClock.GetRange(_elementRange);
         var time = new Interval(_elementRange.Start + localTime, _elementRange.Start + localTime);
         foreach (Controller controller in _controllers)
             time = controller.Map(time, _elementRange);
-        return time.Min - sourceRange.Start;
+        return time;
     }
 
     // Grid offsets for the back piece's controllers: frame-counting controllers keep the uncut clip's grid, and
@@ -231,6 +241,13 @@ internal sealed partial class MediaTimeMapping
             moment._controllers[i] = controller;
             time = controller.Map(time, _elementRange);
         }
+        moment._stretches = new Stretch[_stretches.Length];
+        for (int i = 0; i < _stretches.Length; i++)
+        {
+            if (_stretches[i].AtMoment(time.Min, _elementRange) is not { } stretch) return null;
+            moment._stretches[i] = stretch;
+            time = stretch.Map(time, _elementRange);
+        }
         MediaTime elapsed = time.Min - _sourceClock.GetRange(_elementRange).Start;
         if (_speed.AtMoment(time.Min, elapsed) is not { } speed) return null;
         moment._speed = speed;
@@ -278,6 +295,8 @@ internal sealed partial class MediaTimeMapping
             continuesBeforeStart = replaces ? continued : continuesBeforeStart | continued;
             waits = replaces && !continued;
         }
+        foreach (Stretch stretch in _stretches)
+            range = stretch.Map(range, elementRange, extrapolate, conservative);
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
         Interval sourceTime = range;

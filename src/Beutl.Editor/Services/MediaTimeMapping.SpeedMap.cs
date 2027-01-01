@@ -10,12 +10,14 @@ internal sealed partial class MediaTimeMapping
     {
         private readonly float _constant;
         private readonly KeyFrameAnimation<float>? _animation;
-        private readonly SpeedIntegrator _integrator = new();
+        private readonly SpeedIntegrator _integrator;
         private readonly EditorSpeedIntegral? _editorIntegral;
         private readonly float _minimum;
         private readonly float _maximum;
         // The expression that sets the speed, which only reading it at a given moment can tell.
         private readonly IExpressionProperty<float>? _expression;
+        // What playback makes of a value before it uses it.
+        private readonly Func<float, float>? _normalize;
 
         public bool IsSupported { get; }
 
@@ -30,14 +32,17 @@ internal sealed partial class MediaTimeMapping
         // integral for an offset write. Custom audio interpolation has only that range.
         public bool CanWriteOffsets => _editorIntegral?.HasCustomInterpolation != true;
 
-        public SpeedMap(IProperty<float> speed, int sampleRate, bool videoPlayback = false)
+        public SpeedMap(IProperty<float> speed, int sampleRate, bool videoPlayback = false, Func<float, float>? normalize = null)
         {
+            _normalize = normalize;
+            _integrator = new SpeedIntegrator { SpeedTransform = normalize };
             var animation = speed.GetKeyFrameAnimation();
-            _constant = animation is { KeyFrames.Count: 0 } ? 0 : speed.Value;
+            _constant = Normalize(animation is { KeyFrames.Count: 0 } ? 0 : speed.Value);
             _animation = animation is { KeyFrames.Count: > 0 } ? animation : null;
             _minimum = _constant;
             _maximum = _constant;
             bool known = _animation == null || _animation.TryGetOutputRange(out _minimum, out _maximum);
+            if (_animation != null && known) (_minimum, _maximum) = (Normalize(_minimum), Normalize(_maximum));
             // Video/controller playback integrates only nonempty keyframe curves, and an expression over no
             // keyframes multiplies time by its evaluated value instead. Audio evaluates any expression for each
             // window, even over keyframes, so nothing stored says how far it has played.
@@ -48,7 +53,7 @@ internal sealed partial class MediaTimeMapping
 
             _integrator.EnsureCache(_animation);
             if (!videoPlayback && sampleRate > 60 && _animation != null && (!known || _minimum != _maximum))
-                _editorIntegral = new EditorSpeedIntegral(_animation, sampleRate);
+                _editorIntegral = new EditorSpeedIntegral(_animation, sampleRate, normalize);
         }
 
         // This speed at the given time, after elapsed has played, with an expression at the value it gives then. Null when
@@ -57,9 +62,11 @@ internal sealed partial class MediaTimeMapping
         {
             // Playback multiplies the elapsed time by the value, so with none elapsed it is not read.
             if (_expression == null || elapsed == MediaTime.Zero) return this;
-            float percent = _expression.Evaluate(new EvaluationContext(time));
+            float percent = Normalize(_expression.Evaluate(new EvaluationContext(time)));
             return float.IsFinite(percent) && percent >= 0 ? new SpeedMap(Property.CreateValue(percent), 60) : null;
         }
+
+        private float Normalize(float percent) => _normalize?.Invoke(percent) ?? percent;
 
         public Interval Map(Interval time, MediaTime ownerStart, bool extrapolate = false, bool conservative = false)
         {
