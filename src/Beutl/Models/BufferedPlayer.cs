@@ -306,7 +306,7 @@ internal sealed class BufferedPlayer : IDisposable
 
     private void Schedule() => RenderThread.Dispatcher.Dispatch(RenderNextFrame, Threading.DispatchPriority.Medium);
 
-    private void OnPassAdded() => Wake();
+    private void OnPassAdded(LoopPlayback.Pass _) => Wake();
 
     // Waits without a job. Exchange fences against the wakers', so the re-check sees a wake that came before it.
     private void Park(int reason)

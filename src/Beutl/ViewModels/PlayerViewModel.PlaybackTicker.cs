@@ -12,6 +12,10 @@ public partial class PlayerViewModel
         GetLoopPlaybackState()
         => Volatile.Read(ref _activeTicker)?.GetLoopPlaybackState();
 
+    internal IDisposable ObserveLoopPlaybackPasses(Action<LoopPlayback.Pass> observer)
+        => Volatile.Read(ref _activeTicker)?.ObserveLoopPlaybackPasses(observer)
+            ?? throw new InvalidOperationException("Loop playback is not active.");
+
     // Drives one playback run from the frame timer until playback stops, the renderer fails or the scene ends.
     // Ticks run on the thread pool and post, without waiting, what the editor follows (shown frame, clock and
     // IsPlaying) to the UI thread, as in the shuttle loop, since subscribers read collections the UI thread edits.
@@ -99,6 +103,15 @@ public partial class PlayerViewModel
 
             ComputeExpectFrame(out LoopPlayback.Pass pass);
             return (pass.Range, pass.Position, pass.Sample, pass.EndSample, _loop.RetainedPassCount);
+        }
+
+        public IDisposable ObserveLoopPlaybackPasses(Action<LoopPlayback.Pass> observer)
+        {
+            ArgumentNullException.ThrowIfNull(observer);
+            if (_loop == null) throw new InvalidOperationException("Loop playback is not active.");
+
+            _loop.PassAdded += observer;
+            return System.Reactive.Disposables.Disposable.Create(() => _loop.PassAdded -= observer);
         }
 
         private int ComputeExpectFrame(out LoopPlayback.Pass pass)

@@ -28,7 +28,7 @@ internal sealed class LoopPlayback
         _passes.Add(CreatePass(first, 0, 0, 0, firstTime));
     }
 
-    public event Action? PassAdded;
+    public event Action<Pass>? PassAdded;
 
     // For tests, through PlayerViewModel.GetLoopPlaybackState.
     internal int RetainedPassCount
@@ -203,6 +203,7 @@ internal sealed class LoopPlayback
         // Read the selection only as the audio queue reaches a cut. Once queued, the picture
         // must follow the same decision as the samples committed to the audio device.
         PlaybackRange? next = _nextRange();
+        Pass pass;
         lock (_passes)
         {
             if (next is not { } range)
@@ -213,10 +214,11 @@ internal sealed class LoopPlayback
             }
 
             Pass previous = _passes[^1];
-            _passes.Add(CreatePass(range, previous.EndPosition, previous.EndSample, previous.Position));
+            pass = CreatePass(range, previous.EndPosition, previous.EndSample, previous.Position);
+            _passes.Add(pass);
         }
 
-        PassAdded?.Invoke();
+        PassAdded?.Invoke(pass);
         return true;
     }
 
