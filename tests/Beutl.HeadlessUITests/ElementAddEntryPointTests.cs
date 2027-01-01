@@ -13,6 +13,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Composition;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -47,7 +48,6 @@ using Beutl.Views;
 using Beutl.Views.Dock;
 using Beutl.Views.Tools;
 using Dock.Avalonia.Controls;
-using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using SkiaSharp;
@@ -1015,9 +1015,9 @@ public class ElementAddEntryPointTests
                 timeline.ClickedFrame = start;
                 timeline.ClickedPosition = point;
                 Task paste = timeline.Paste.ExecuteAsync();
-                FAMenuFlyoutItem[] choices = await WaitForTemplateMenuAsync(window);
-                Assert.That(choices.Select(item => item.Text), Does.Contain(savedCaptionTemplate!.Name.Value));
-                HeadlessTestHelpers.Click(choices.Single(item => item.Text == Strings.Subtitle_DefaultTemplate));
+                ListBoxItem[] choices = await WaitForTemplatesAsync(window);
+                Assert.That(choices.Select(NameOf), Does.Contain(savedCaptionTemplate!.Name.Value));
+                HeadlessTestHelpers.Click(choices.Single(item => NameOf(item) == Strings.Subtitle_DefaultTemplate));
                 await paste.WaitAsync(TestLimits.Hang);
             }
             else
@@ -1690,20 +1690,20 @@ public class ElementAddEntryPointTests
             window.Activated += (_, _) => activated = true;
 
             await RaiseFileDropAsync(window, view, first);
-            FAMenuFlyoutItem[] firstOffer = await WaitForTemplateMenuAsync(window);
-            string?[] firstNames = [.. firstOffer.Select(item => item.Text)];
-            HeadlessTestHelpers.Click(firstOffer.Single(item => item.Text == saved.Name.Value));
+            ListBoxItem[] firstOffer = await WaitForTemplatesAsync(window);
+            string[] firstNames = [.. firstOffer.Select(NameOf)];
+            HeadlessTestHelpers.Click(firstOffer.Single(item => NameOf(item) == saved.Name.Value));
             await HeadlessTestHelpers.WaitUntilAsync(() => Texts().Length == 2);
 
             // The click lands where the file was dropped, without the pointer moving.
             AvaPoint point = await RaiseFileDropAsync(window, view, second);
-            FAMenuFlyoutItem[] secondOffer = await WaitForTemplateMenuAsync(window);
-            string?[] secondNames = [.. secondOffer.Select(item => item.Text)];
+            ListBoxItem[] secondOffer = await WaitForTemplatesAsync(window);
+            string[] secondNames = [.. secondOffer.Select(NameOf)];
             HeadlessTestHelpers.Click(secondOffer[0], secondOffer[0].PointToClient(window.PointToScreen(point)));
             await HeadlessTestHelpers.WaitUntilAsync(() => Texts().Length == 3);
 
             await RaiseFileDropAsync(window, view, third);
-            await WaitForTemplateMenuAsync(window);
+            await WaitForTemplatesAsync(window);
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             await HeadlessTestHelpers.WaitUntilAsync(() => Texts().Length == 4);
 
@@ -1711,9 +1711,8 @@ public class ElementAddEntryPointTests
             {
                 Assert.That(Texts().Select(text => text.Text.Value), Is.EqualTo(new[] { "Hello", "World", "Again", "Once more" }));
                 Assert.That(Texts().Select(text => text.Size.Value), Is.All.EqualTo(123f));
-                Assert.That(firstNames, Is.EqualTo(new[] { Strings.Subtitle_Template, Strings.Subtitle_DefaultTemplate, saved.Name.Value }));
-                Assert.That(secondNames, Is.EqualTo(new[] { Strings.Subtitle_Template, saved.Name.Value, Strings.Subtitle_DefaultTemplate }));
-                Assert.That(firstOffer[0].IsEffectivelyEnabled, Is.False);
+                Assert.That(firstNames, Is.EqualTo(new[] { Strings.Subtitle_DefaultTemplate, saved.Name.Value }));
+                Assert.That(secondNames, Is.EqualTo(new[] { saved.Name.Value, Strings.Subtitle_DefaultTemplate }));
                 Assert.That(window.OpenedPopups, Is.Empty);
                 Assert.That(activated, Is.True);
             }
@@ -1728,7 +1727,7 @@ public class ElementAddEntryPointTests
     }
 
     [AvaloniaTest]
-    public async Task TimelineView_SubtitleFileDrop_DismissingTheMenuAddsNothing()
+    public async Task TimelineView_SubtitleFileDrop_DismissingThePickerAddsNothing()
     {
         await TestReset.ResetShellAsync();
         (EditViewModel editor, TimelineTabViewModel timeline) =
@@ -1749,7 +1748,7 @@ public class ElementAddEntryPointTests
             string image = CreatePngFile(editor, "beside.png");
 
             await RaiseFileDropAsync(window, view, captions, image);
-            await WaitForTemplateMenuAsync(window);
+            await WaitForTemplatesAsync(window);
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             // short wait: nothing may happen. Long enough for a drop that carried on to reach the scene.
             for (int attempt = 0; attempt < 20 && editor.Scene.Children.Count == 0; attempt++)
@@ -1830,13 +1829,17 @@ public class ElementAddEntryPointTests
         return point;
     }
 
-    private static async Task<FAMenuFlyoutItem[]> WaitForTemplateMenuAsync(Window window)
+    // The tiles of the picker, in their order.
+    private static async Task<ListBoxItem[]> WaitForTemplatesAsync(Window window)
     {
-        await HeadlessTestHelpers.WaitUntilAsync(() => window.OpenedPopups.Any(popup => popup.Child is FAMenuFlyoutPresenter));
+        await HeadlessTestHelpers.WaitUntilAsync(() => window.OpenedPopups.Any(popup => popup.Child is LibraryItemPickerFlyoutPresenter));
         HeadlessTestHelpers.Render(3);
-        Control presenter = window.OpenedPopups.Single(popup => popup.Child is FAMenuFlyoutPresenter).Child!;
-        return [.. presenter.GetVisualDescendants().OfType<FAMenuFlyoutItem>()];
+        Control presenter = window.OpenedPopups.Single(popup => popup.Child is LibraryItemPickerFlyoutPresenter).Child!;
+        ListBox list = presenter.GetVisualDescendants().OfType<ListBox>().Single(list => list.IsEffectivelyVisible);
+        return [.. Enumerable.Range(0, list.ItemCount).Select(index => (ListBoxItem)list.ContainerFromIndex(index)!)];
     }
+
+    private static string NameOf(ListBoxItem item) => ((PinnableLibraryItem)item.DataContext!).DisplayName;
 
     private static void WriteSilentWave(string path, int frames)
     {
@@ -1969,10 +1972,10 @@ public class ElementAddEntryPointTests
             editor.HistoryManager.Commit();
             int undoCount = editor.HistoryManager.UndoCount;
             Task import = TestShell.MainViewModel.MenuBar.ImportMedia.ExecuteAsync();
-            FAMenuFlyoutItem[] templates = await WaitForTemplateMenuAsync(window);
-            FAMenuFlyoutItem template = templates.Single(item => item.Text == saved.Name.Value);
+            ListBoxItem[] templates = await WaitForTemplatesAsync(window);
+            ListBoxItem template = templates.Single(item => NameOf(item) == saved.Name.Value);
             bool templateClicked = false;
-            template.Click += (_, _) => templateClicked = true;
+            template.FindAncestorOfType<LibraryItemPickerFlyoutPresenter>()!.ItemClicked += () => templateClicked = true;
             using IDisposable? suspension = suspendEditor ? TestShell.Editor.SuspendEditor(editor) : null;
             Assert.That(editor.IsEnabled.Value, Is.EqualTo(!suspendEditor));
             HeadlessTestHelpers.Click(template);
@@ -2385,7 +2388,7 @@ public class ElementAddEntryPointTests
     }
 
     [AvaloniaTest]
-    public async Task TimelineStorageDrop_SubtitleFile_DismissingTheMenuAddsNothingAndKeepsNoCopies()
+    public async Task TimelineStorageDrop_SubtitleFile_DismissingThePickerAddsNothingAndKeepsNoCopies()
     {
         await TestReset.ResetShellAsync();
         (EditViewModel editor, TimelineTabViewModel timeline) = await OpenEditorForNewScene("storage-drop-subtitle-dismiss");
@@ -2409,7 +2412,7 @@ public class ElementAddEntryPointTests
             window.DragDrop(point, RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
             window.DragDrop(point, RawDragEventType.Drop, transfer, DragDropEffects.Copy);
 
-            await WaitForTemplateMenuAsync(window);
+            await WaitForTemplatesAsync(window);
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             string storage = Path.Combine(directory, "resources", "storage");
             await HeadlessTestHelpers.WaitUntilAsync(() => !Directory.Exists(storage) || Directory.GetFiles(storage, "*", SearchOption.AllDirectories).Length == 0);

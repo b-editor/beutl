@@ -513,7 +513,7 @@ public sealed partial class TranscriptTabView : UserControl
         if (model.Selection.Count == 0 && !model.IsListening && !model.IsDownloading)
         {
             string? current = model.CanAddSubtitles ? null : model.SubtitleTemplate;
-            if (await _templates.ChooseAsync(MainButton, model.GetTemplates(), current) is { } template)
+            if (await _templates.ChooseBelowAsync(MainButton, model.GetTemplates(), current) is { } template)
                 model.SetSubtitles(template);
             return;
         }

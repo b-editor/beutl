@@ -100,6 +100,9 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
 
     protected virtual bool PinnedItemsFirst => false;
 
+    // The value that comes before the pinned ones while nothing is searched for, such as the one that was picked last.
+    protected virtual object? FirstValue => null;
+
     // A picker that lets the presenter own selection clears its old results before publishing new ones.
     protected virtual bool ManageSelection => true;
 
@@ -173,7 +176,8 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
             bool hasSections = _entries.Any(e => e.Section != null);
             items = _entries
                 .Select(e => CreateItem(e, e.Section))
-                .OrderByDescending(t => t.IsPinned && !hasSections)
+                .OrderByDescending(t => FirstValue is { } first && Equals(t.UserData, first))
+                .ThenByDescending(t => t.IsPinned && !hasSections)
                 .ToArray();
         }
         else

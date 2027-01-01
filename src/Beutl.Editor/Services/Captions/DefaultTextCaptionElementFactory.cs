@@ -85,6 +85,9 @@ public static class CaptionTemplateDefaults
             new CaptionTemplateId($"beutl.user.object-template.{objectTemplate.Id:N}"),
             CaptionTemplateProviders.User,
             objectTemplate.Name.Value);
-        return new CaptionTemplate(descriptor, elementFactory, PreserveCaptionPlacementPolicy.Instance);
+        return new CaptionTemplate(descriptor, elementFactory, PreserveCaptionPlacementPolicy.Instance)
+        {
+            Preview = objectTemplate.Preview,
+        };
     }
 }

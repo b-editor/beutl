@@ -275,6 +275,9 @@ public sealed class CaptionTemplate
 
     public ICaptionPlacementPolicy PlacementPolicy { get; }
 
+    // The PNG that was saved with the template, or null for one without.
+    internal byte[]? Preview { get; init; }
+
     public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context)
     {
         ArgumentNullException.ThrowIfNull(cue);
