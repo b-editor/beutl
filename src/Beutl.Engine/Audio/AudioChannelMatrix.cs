@@ -251,11 +251,11 @@ public sealed class AudioChannelMatrix
 
     // Converts the first count frames, leaving the rest of output as it is. The caller has matched the channel
     // counts and passes distinct buffers unless the matrix is an identity.
-    internal void ApplyFrames(AudioBuffer input, AudioBuffer output, int count)
+    internal void ApplyFrames(AudioBuffer input, AudioBuffer output, int count, int outputStart = 0)
     {
         for (int row = 0; row < OutputChannelCount; row++)
         {
-            Span<float> destination = output.GetChannelData(row)[..count];
+            Span<float> destination = output.GetChannelData(row).Slice(outputStart, count);
             if (_copyInputs[row] >= 0)
             {
                 input.GetChannelData(_copyInputs[row])[..count].CopyTo(destination);

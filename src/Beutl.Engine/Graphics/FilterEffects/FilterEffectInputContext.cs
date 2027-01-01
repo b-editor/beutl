@@ -42,11 +42,10 @@ internal interface IUncutEndInput : IContinuedInput
         if (UncutDuration.Value < lengthBeforeCut) UncutDuration.Value = lengthBeforeCut;
     }
 
-    // The back piece starts that much later, and stores the end only while it is past its own.
-    internal void CarryUncutEnd(MediaTime cut, MediaTime length)
+    // The back piece starts that much later on the clock of what it shows, and stores the end only while it is past its own.
+    internal void CarryUncutEnd(MediaTime shift, MediaTime lengthBeforeCut, MediaTime length)
     {
-        if (UncutDuration.Value == MediaTime.Zero) return;
-        MediaTime rest = UncutDuration.Value - cut;
+        MediaTime rest = (UncutDuration.Value == MediaTime.Zero ? lengthBeforeCut : UncutDuration.Value) - shift;
         UncutDuration.Value = rest > length ? rest : MediaTime.Zero;
     }
 

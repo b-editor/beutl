@@ -1,6 +1,7 @@
 ﻿using Beutl.Audio.Effects;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 
@@ -27,6 +28,8 @@ public sealed class AudioContext : IDisposable
 
     // Has what effects need of the host.
     internal DecoderRegistry? Decoders { get; set; }
+
+    internal ClipMargins? Margins { get; init; }
 
     // The sample rate of the audio at the end of the chain being composed. A sound whose source runs at another rate
     // sets it before its effects, and a node that converts to SampleRate sets it back, so that the next stage knows
@@ -381,16 +384,14 @@ public sealed class AudioContext : IDisposable
         if (duration <= MediaTime.Zero)
             throw new ArgumentOutOfRangeException(nameof(duration), "Duration must be positive.");
 
-        if (_previousNodes?.OfType<ClipNode>().FirstOrDefault(n => n.Duration == duration && n.Start == start) is { } existing)
-        {
-            return AddNode(Reclaim(existing));
-        }
-
-        var node = new ClipNode
-        {
-            Start = start,
-            Duration = duration
-        };
+        ClipNode node = _previousNodes?.OfType<ClipNode>().FirstOrDefault(n => n.Duration == duration && n.Start == start) is { } existing
+            ? Reclaim(existing)
+            : new ClipNode
+            {
+                Start = start,
+                Duration = duration
+            };
+        (node.Before, node.After) = GetMargins(new TimeRange(start, duration));
         return AddNode(node);
     }
 
@@ -704,10 +705,14 @@ public sealed class AudioContext : IDisposable
         }
     }
 
+    // How much of a sound in this range is heard before and after it.
+    internal (MediaTime Before, MediaTime After) GetMargins(TimeRange range)
+        => Margins is { } margins && margins.Clip == range ? (margins.Before, margins.After) : default;
+
     // A context for a child sound that takes its reused nodes from this context's pool.
     internal AudioContext CreateChildContext()
     {
-        var child = new AudioContext(SampleRate, ChannelLayout) { Decoders = Decoders };
+        var child = new AudioContext(SampleRate, ChannelLayout) { Decoders = Decoders, Margins = Margins };
         child._previousNodes = _previousNodes;
         return child;
     }

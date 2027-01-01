@@ -19,11 +19,18 @@ public class ClipNode : AudioNode
 
     public MediaTime Duration { get; set; } = MediaTime.Zero;
 
+    // How much of the input is let through before and after the clip, at times before zero and past Duration.
+    internal MediaTime Before { get; set; }
+
+    internal MediaTime After { get; set; }
+
+    private MediaTime InputEnd => Duration + After;
+
     internal override double? GetFiniteSourceEndSample(int sampleRate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         double start = Start.ToSeconds() * sampleRate;
-        double end = start + Duration.ToSeconds() * sampleRate;
+        double end = start + InputEnd.ToSeconds() * sampleRate;
         int latency = GetMaxInputLatency(sampleRate, drain: false);
         if (latency == int.MaxValue)
             return null;
@@ -39,7 +46,7 @@ public class ClipNode : AudioNode
         InlinePaddingSamples = 0;
         InlineDrainLatencySamples = null;
 
-        var range = new TimeRange(Start, Duration);
+        var range = new TimeRange(Start - Before, Before + InputEnd);
         TimeRange newRange;
         if (context.TimeRange.Intersects(range))
         {
@@ -60,8 +67,9 @@ public class ClipNode : AudioNode
             context.OriginalTimeRange)
         {
             ProcessEndTime = context.ProcessEndTime is { } parentEnd
-                ? (parentEnd - Start < Duration ? parentEnd - Start : Duration)
-                : Duration
+                ? (parentEnd - Start < InputEnd ? parentEnd - Start : InputEnd)
+                : InputEnd,
+            ClipEndTime = After > MediaTime.Zero ? Duration : null
         };
         _lastProcessedLocalEnd = newRange.End - Start;
         using var buffer = Inputs[0].Process(clippedContext);
@@ -105,7 +113,7 @@ public class ClipNode : AudioNode
         ArgumentNullException.ThrowIfNull(context);
 
         var drainContext = new AudioProcessContext(
-            new TimeRange(_lastProcessedLocalEnd ?? Duration, context.TimeRange.Duration),
+            new TimeRange(_lastProcessedLocalEnd ?? InputEnd, context.TimeRange.Duration),
             context.SampleRate,
             context.AnimationSampler,
             context.OriginalTimeRange);
@@ -133,7 +141,7 @@ public class ClipNode : AudioNode
 
         var drainContext = new AudioProcessContext(
             new TimeRange(
-                Duration,
+                InputEnd,
                 AudioProcessContext.GetDurationForSampleCount(drainCount, context.SampleRate)),
             context.SampleRate,
             context.AnimationSampler,

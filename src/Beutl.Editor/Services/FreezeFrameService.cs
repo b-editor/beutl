@@ -4,6 +4,7 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -134,13 +135,17 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
         MediaTime time = at > element.Start.Value ? at - element.Start.Value : MediaTime.Zero;
         return
         [
-            .. GetMoments(element, ElementStructureService.OwnedSplittables(element), time).Select(MediaTime? (item) =>
+            .. GetMoments(element, GetSources(element), time).Select(MediaTime? (item) =>
                 item is { Moment: { } moment, Source: ITimeMappedSource source }
                     ? (MediaTime)SceneInputOperations.Evaluate(source.OffsetPosition, element.Start.Value + moment.ContextTime(time))!
                       + moment.SourcePosition(time)
                     : null),
         ];
     }
+
+    // Effects and visualizers that draw what was before a cut play nothing of their own.
+    private static List<ISplittable> GetSources(Element element)
+        => [.. ElementStructureService.OwnedSplittables(element).Where(static item => item is not IContinuedInput)];
 
     private IEnumerable<(ISplittable Source, SlippableMedia.Target? Moment)> GetMoments(
         Element element, List<ISplittable> sources, MediaTime time)
@@ -152,7 +157,7 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
     // The keyframes give way to the values that they have as the element begins.
     private void Stop(Element still, IEnumerable<EngineObject> objects, MediaTime?[] positions)
     {
-        List<ISplittable> sources = ElementStructureService.OwnedSplittables(still);
+        List<ISplittable> sources = GetSources(still);
         // A time controller shows a source, with its effects and the group it is in, at another time than that of the element.
         Dictionary<ISplittable, MediaTime> times = GetMoments(still, sources, MediaTime.Zero)
             .ToDictionary(static item => item.Source, static item => item.Moment?.ContextTime(MediaTime.Zero) ?? MediaTime.Zero);

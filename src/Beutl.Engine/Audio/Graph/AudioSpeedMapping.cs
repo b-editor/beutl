@@ -124,7 +124,11 @@ internal sealed class AudioSpeedMapping : IDisposable
             return MediaTime.FromSeconds(time.ToSeconds() * factor);
         }
 
-        MediaTime start = animation.UseGlobalClock.Value ? GetOwnerStart(animation) : MediaTime.Zero;
+        // A clip that lets its input through before its start asks for times before zero.
+        if (!animation.UseGlobalClock.Value)
+            return _integrator.IntegrateCached(MediaTime.Zero, time);
+
+        MediaTime start = GetOwnerStart(animation);
         return _integrator.IntegratePlayback(start, time + start);
     }
 

@@ -89,6 +89,18 @@ public partial class Composer : IComposer
     // Told the mix, before its gain and the limiter, which leaves little of what is over full scale.
     internal Action<MediaTime, AudioBuffer>? Mixed { get; init; }
 
+    // Lets the sounds of a clip be heard before and after it.
+    internal ClipMargins? Margins
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            InvalidateCache();
+        }
+    }
+
     /// <summary>
     /// The gain of the whole mix, applied before the master limiter. 1 leaves the mix as it is.
     /// </summary>
@@ -570,7 +582,7 @@ public partial class Composer : IComposer
         if (entry.IsDirty || entry.Version != resource.Version)
         {
             // AudioContextはDisposeしない。AudioNodeが解放されてしまうので
-            var context = new AudioContext(SampleRate, ChannelLayout) { Decoders = resource.Decoders };
+            var context = new AudioContext(SampleRate, ChannelLayout) { Decoders = resource.Decoders, Margins = Margins };
 
             context.BeginUpdate(entry.Nodes);
             sound.Compose(context, resource);

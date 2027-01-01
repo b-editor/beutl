@@ -163,8 +163,6 @@ internal sealed class ElementStructureService : IElementStructureService
             source.Source.NotifySplitted(false, MediaTime.Zero, -backwardDuration);
             if (source.Source is IUncutEndInput front) front.KeepUncutEnd(forwardDuration + backwardDuration);
         }
-        foreach (IUncutEndInput back in OwnedSplittables(backward, withSceneInputs: true).OfType<IUncutEndInput>())
-            back.CarryUncutEnd(forwardDuration, backwardDuration);
         return backward;
     }
 
@@ -523,8 +521,7 @@ internal sealed class ElementStructureService : IElementStructureService
         if (copies.Count != sources.Count
             || !copies.Zip(sources).All(pair => pair.First.GetType() == pair.Second.Source.GetType()))
         {
-            foreach (ISplittable copy in copies)
-                copy.NotifySplitted(true, forwardDuration, -forwardDuration);
+            foreach (ISplittable copy in copies) Notify(copy, forwardDuration);
             return;
         }
 
@@ -582,7 +579,10 @@ internal sealed class ElementStructureService : IElementStructureService
         {
             foreach (Drawable drawable in shifts[i].Objects
                          .SelectMany(static root => ChildObjects.Walk(root, static obj => obj is ProjectItem)).OfType<Drawable>())
+            {
+                if (drawable is IContinuedInput continued) durations.TryAdd(continued, shifts[i].Shift);
                 RecordDuration(drawable.FilterEffect.Value, shifts[i].Shift);
+            }
         }
 
         if (shifted)
@@ -592,7 +592,7 @@ internal sealed class ElementStructureService : IElementStructureService
         {
             if (durations.TryGetValue(copies[i], out MediaTime duration))
             {
-                copies[i].NotifySplitted(true, duration, -forwardDuration);
+                Notify(copies[i], duration);
                 continue;
             }
             if (!supported[i] || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
@@ -601,18 +601,24 @@ internal sealed class ElementStructureService : IElementStructureService
                 // Its own clock, if known, moved by less where a time controller plays on.
                 MediaTime moved = sources[i].ClockAtCut is { } clock
                     && ClockAt(backTargets.GetValueOrDefault(copies[i]), MediaTime.Zero) is { } start ? clock - start : forwardDuration;
-                copies[i].NotifySplitted(true, moved, -forwardDuration);
+                Notify(copies[i], moved);
                 continue;
             }
 
-            MediaTime delta = sources[i].PositionAtCut - atStart.SourcePosition(MediaTime.Zero);
-            copies[i].NotifySplitted(true, delta, -forwardDuration);
+            Notify(copies[i], sources[i].PositionAtCut - atStart.SourcePosition(MediaTime.Zero));
+        }
+
+        void Notify(ISplittable copy, MediaTime delta)
+        {
+            copy.NotifySplitted(true, delta, -forwardDuration);
+            (copy as IUncutEndInput)?.CarryUncutEnd(delta, forwardDuration + backward.Length.Value, backward.Length.Value);
         }
 
         Dictionary<ISplittable, SlippableMedia.Target> Collect(out List<SlippableMedia.Content> contents)
             => CollectSplitTargets(backward, copies, batch, decoders, media.Durations, portals, backward.Start.Value, out contents);
 
-        // Only effects that sample other pictures of their drawable use the measured shift of its clock.
+        // Only what draws other times than its own, such as effects that sample other pictures of their drawable, uses the
+        // measured shift of its clock.
         void RecordDuration(FilterEffect? effect, MediaTime duration)
         {
             if (effect is IContinuedInput or SteppedMotion) durations.TryAdd((ISplittable)effect, duration);

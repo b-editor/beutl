@@ -1,6 +1,8 @@
-﻿using Beutl.Configuration;
+﻿using Beutl.Audio;
+using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media;
@@ -139,10 +141,16 @@ internal sealed partial class ElementResizeService : IElementResizeService
         var after = ElementStructureService.CollectSplitTargets(element, owned, null, _decoders);
         foreach (var target in before.Targets.Concat(before.Followers))
         {
-            if (target.Offset.GetOwnerObject() is Drawable drawable and ISplittable source
-                && after.TryGetValue(source, out var current) && target.IsMappingSupported && current.IsMappingSupported
+            if (target.Offset.GetOwnerObject() is not ISplittable source) continue;
+            // The sound that a visualizer holds plays on the visualizer's clock.
+            Drawable? drawable = source is Sound sound ? sound.FindHierarchicalParent<AudioVisualizerDrawable>() : source as Drawable;
+            if (drawable != null && after.TryGetValue(source, out var current) && target.IsMappingSupported && current.IsMappingSupported
                 && target.AtMoment(delta) is { } cut && current.AtMoment(MediaTime.Zero) is { } start)
-                Adjust(drawable.FilterEffect.Value, cut.ContextTime(delta) - start.ContextTime(MediaTime.Zero));
+            {
+                MediaTime shift = cut.ContextTime(delta) - start.ContextTime(MediaTime.Zero);
+                if (drawable is IContinuedInput input && remaining.Remove(input)) input.MoveCut(shift);
+                Adjust(drawable.FilterEffect.Value, shift);
+            }
         }
 
         foreach (var effect in remaining) effect.MoveCut(delta);

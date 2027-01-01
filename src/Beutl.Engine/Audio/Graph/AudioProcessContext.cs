@@ -30,6 +30,9 @@ public sealed class AudioProcessContext
     // time-mapping nodes translate it before forwarding contexts to their inputs.
     internal MediaTime? ProcessEndTime { get; init; }
 
+    // The end of the clip, where its fade-out ends, while the live input goes on past it. Null where both are the same.
+    internal MediaTime? ClipEndTime { get; init; }
+
     public int SampleRate { get; }
 
     public AnimationSampler AnimationSampler { get; }

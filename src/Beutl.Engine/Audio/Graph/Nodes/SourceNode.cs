@@ -46,6 +46,17 @@ public sealed class SourceNode : AudioNode
         long start = context.TimeRange.Start.ToSamples(resource.SampleRate, MidpointRounding.ToZero);
         long length = context.TimeRange.Duration.ToSamples(resource.SampleRate, MidpointRounding.ToPositiveInfinity);
 
+        // Before its beginning a source is silent, and the rest of the block is read.
+        int silent = (int)Math.Clamp(-start, 0, sampleCount);
+        if (silent > 0)
+        {
+            AudioReadScope.ReportFailure();
+            start += silent;
+            length -= silent;
+            if (length <= 0)
+                return buffer;
+        }
+
         // Resource.Read takes int sample offsets, so an out-of-int-range start/length is unreadable —
         // return silence rather than wrapping the cast to a negative offset.
         if (start < 0 || length < 0 || start > int.MaxValue || length > int.MaxValue)
@@ -63,19 +74,19 @@ public sealed class SourceNode : AudioNode
                     AudioChannelLayout layout = AudioChannelLayout.ForChannelCount(
                         resource.ChannelLayout, audio.ChannelCount);
                     var map = ChannelMap.Resolve(resource.ChannelLayout).Resolve(layout);
-                    int copyLength = Math.Min(audio.SampleCount, buffer.SampleCount);
+                    int copyLength = Math.Min(audio.SampleCount, buffer.SampleCount - silent);
                     if (map.Format != AudioChannelFormat.Auto)
                     {
                         for (int channel = 0; channel < buffer.ChannelCount; channel++)
                         {
                             int source = map.Sources[channel];
                             if (source >= 0)
-                                audio.GetChannelData(source)[..copyLength].CopyTo(buffer.GetChannelData(channel));
+                                audio.GetChannelData(source)[..copyLength].CopyTo(buffer.GetChannelData(channel)[silent..]);
                         }
                     }
                     else
                     {
-                        AudioChannelMatrix.Create(layout, ClipLayout).ApplyFrames(audio, buffer, copyLength);
+                        AudioChannelMatrix.Create(layout, ClipLayout).ApplyFrames(audio, buffer, copyLength, silent);
                     }
                 }
             }
