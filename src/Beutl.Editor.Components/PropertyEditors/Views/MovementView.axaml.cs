@@ -50,10 +50,6 @@ internal sealed partial class MovementView : UserControl
         }));
     }
 
-    private void PreviousClick(object? sender, RoutedEventArgs e) => ViewModel?.GoToPrevious();
-
-    private void NextClick(object? sender, RoutedEventArgs e) => ViewModel?.GoToNext();
-
     private async void PlayClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } viewModel) await viewModel.PlayAsync();

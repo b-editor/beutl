@@ -1,9 +1,14 @@
-﻿using Avalonia.Automation.Peers;
+﻿using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -155,6 +160,51 @@ public sealed partial class ElementPanelTests
         editor.LinkToNewSceneInput();
         HeadlessTestHelpers.Render(2);
         Assert.That(movement.OffersLoop.Value, Is.False);
+    }
+
+    // The fields behind it and the preview stay in reach while it is open.
+    [AvaloniaTest]
+    public async Task The_window_of_a_movement_is_dragged_by_its_head_and_stays_open_until_it_is_closed()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0, 10), (0.5, 60), (1.5, 90));
+        HeadlessTestHelpers.Render(3);
+        MovementView movement = OpenMovement(panel, width);
+        HeadlessCapture.SaveIfRequested(panel.Window, nameof(ElementPanelTests), "movement-window");
+        var presenter = movement.FindAncestorOfType<DraggablePickerFlyoutPresenter>()!;
+        Popup popup = panel.Window.OpenedPopups.OfType<Popup>().Single(open => open.Child == presenter);
+        Assert.That(movement.IsKeyboardFocusWithin, Is.True, "A key goes to the values, and not to the close button.");
+
+        ClickNamed(presenter, "nextButton");
+        Assert.That(((MovementViewModel)movement.DataContext!).Position.Value, Is.EqualTo("2 / 2"));
+
+        Panel head = presenter.GetVisualDescendants().OfType<Panel>().Single(part => part.Name == "DragArea");
+        Point from = head.TranslatePoint(new Point(40, 20), panel.Window)!.Value;
+        var offset = new Vector(popup.HorizontalOffset, popup.VerticalOffset);
+        var moved = new Vector(-20, 30);
+        TimelineTestHost.WaitForHitTest(panel.Window, head, from);
+        panel.Window.MouseDown(from, MouseButton.Left);
+        panel.Window.MouseMove(from + moved, RawInputModifiers.LeftMouseButton);
+        panel.Window.MouseUp(from + moved, MouseButton.Left);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(new Vector(popup.HorizontalOffset, popup.VerticalOffset), Is.EqualTo(offset + moved));
+
+        panel.Window.MouseDown(new Point(2, panel.Window.Height - 2), MouseButton.Left);
+        panel.Window.MouseUp(new Point(2, panel.Window.Height - 2), MouseButton.Left);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Shown<MovementView>(panel), Is.SameAs(movement));
+
+        ClickNamed(presenter, "CloseButton");
+        Assert.That(Shown<MovementView>(panel), Is.Null);
+
+        OpenMovement(panel, width).Focus();
+        panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Shown<MovementView>(panel), Is.Null);
+
+        OpenMovement(panel, width);
+        Assert.That(OpenMovement(panel, width), Is.Null, "The button that opened it closes it.");
     }
 
     private static MovementView OpenMovement(Panel_ panel, IProperty property)

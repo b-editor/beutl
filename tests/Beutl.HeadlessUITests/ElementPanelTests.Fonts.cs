@@ -360,7 +360,7 @@ public sealed partial class ElementPanelTests
 
         HeadlessTestHelpers.Click(panel.Field(text.FontWeight).GetVisualDescendants().OfType<MovementButton>().Single());
         HeadlessTestHelpers.Render(4);
-        Assert.That(OpenList(panel).GetVisualDescendants().OfType<NumberSliderEditor<int>>().Select(editor => editor.Text),
+        Assert.That(Shown<MovementView>(panel)!.GetVisualDescendants().OfType<NumberSliderEditor<int>>().Select(editor => editor.Text),
             Is.EqualTo(new[] { "400", "437" }));
     }
 
