@@ -20,6 +20,8 @@ public partial class GraphEditorView
     private IPointer? _interactionPointer;
     private Point? _marqueeStart;
     private Point? _seekClickStart;
+    // The line that a click would select, until the pointer moves and seeks as it does beside the lines.
+    private (GraphEditorKeyFrameViewModel Previous, GraphEditorKeyFrameViewModel Item, bool Adds)? _pressedLine;
     private IKeyFrame[] _marqueeSelection = [];
     private bool _editStarted;
     private bool _finishingInteraction;
@@ -127,8 +129,10 @@ public partial class GraphEditorView
         }
         if (!e.KeyModifiers.HasFlag(KeyGestureHelper.GetCommandModifier()))
         {
+            bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             _mouseFlag = TimelineHelper.MouseFlags.SeekBarPressed;
-            _seekClickStart = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? null : e.GetPosition(grid);
+            _pressedLine = FindLine(position, e.Source) is var (previous, item) ? (previous, item, shift) : null;
+            _seekClickStart = shift && _pressedLine is null ? null : e.GetPosition(grid);
             CaptureInteraction(e.Pointer);
             OnContentPointerMoved(graphPanel, e);
             return;
@@ -291,7 +295,9 @@ public partial class GraphEditorView
         if (_mouseFlag == TimelineHelper.MouseFlags.SeekBarPressed)
         {
             OnContentPointerMoved(graphPanel, e);
-            if (_seekClickStart != null)
+            if (_pressedLine is var (previous, item, adds))
+                item.Parent.SetSelection([previous.Model, item.Model, .. adds ? SelectedKeyFrames(item.Parent) : []]);
+            else if (_seekClickStart != null)
                 model.SelectedView.Value?.SetSelection([]);
         }
         if (KeyTimeMoveState is { ToggleOnRelease: true, HasMoved: false } state
@@ -325,6 +331,7 @@ public partial class GraphEditorView
             _marqueeStart = null;
             _panStart = null;
             _seekClickStart = null;
+            _pressedLine = null;
             if (_mouseFlag == TimelineHelper.MouseFlags.SeekBarPressed)
                 _mouseFlag = TimelineHelper.MouseFlags.Free;
             SelectionAdorner.Marquee = null;
@@ -336,6 +343,9 @@ public partial class GraphEditorView
         }
         finally { _finishingInteraction = false; }
     }
+
+    private static IEnumerable<IKeyFrame> SelectedKeyFrames(GraphEditorViewViewModel channel)
+        => channel.KeyFrames.Where(item => item.IsSelected.Value).Select(item => item.Model);
 
     internal Point GetKeyPoint(GraphEditorKeyFrameViewModel item)
     {

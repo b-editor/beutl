@@ -125,6 +125,42 @@ public class GraphEditorEasingTests
         Assert.That((graph.BackgroundMenu.IsOpen, graph.View.EasingList.IsOpen), Is.EqualTo((true, false)));
     }
 
+    [AvaloniaTest]
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public async Task A_click_on_a_line_selects_its_two_ends_and_leaves_the_playhead(bool speed, bool locked)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.8) }, Value = { Value = 200 } };
+        graph.Animation.KeyFrames.Add(third);
+        graph.Model.IsSpeedGraph.Value = speed;
+        graph.Model.Element!.IsLocked.Value = locked;
+        HeadlessTestHelpers.Settle();
+        IKeyFrame[] Selected() => [.. graph.Model.SelectedView.Value!.KeyFrames.Where(item => item.IsSelected.Value).Select(item => item.Model)];
+        // The speed does not change along a line that goes straight.
+        Point first = graph.Position(graph.First), second = graph.Position(graph.Second), last = graph.Position(third);
+        Point line = (speed ? new Point((first.X + second.X) / 2, second.Y) : (first + second) / 2) + new Point(0, 4);
+        Point next = speed ? new Point((second.X + last.X) / 2, last.Y) : (second + last) / 2;
+        MediaTime time = graph.Model.CurrentTime.Value;
+
+        graph.Click(line);
+        Assert.That((Selected(), graph.Model.CurrentTime.Value), Is.EqualTo((new[] { graph.First, graph.Second }, time)));
+        graph.Click(next);
+        Assert.That(Selected(), Is.EqualTo(new[] { graph.Second, third }));
+        graph.Click(line, RawInputModifiers.Shift);
+        Assert.That(Selected(), Is.EqualTo(new[] { graph.First, graph.Second, third }));
+
+        // A drag seeks wherever it starts, and keeps the selection.
+        graph.Window.MouseDown(line, MouseButton.Left);
+        graph.Window.MouseMove(line + new Point(12, 0));
+        graph.Window.MouseUp(line + new Point(12, 0), MouseButton.Left);
+        Assert.That(graph.Model.CurrentTime.Value, Is.Not.EqualTo(time));
+        Assert.That(Selected(), Has.Length.EqualTo(3));
+        graph.Click(line + new Point(0, 40));
+        Assert.That(Selected(), Is.Empty);
+    }
+
     // A right click on one of several selected lines is for all of them, also where not both ends of the line are selected.
     [AvaloniaTest]
     [TestCase(true)]

@@ -216,9 +216,12 @@ public partial class GraphEditorView : UserControl
                 {
                     Point delta = e.GetPosition(grid) - start;
                     if (Math.Abs(delta.X) + Math.Abs(delta.Y) >= 3)
+                    {
                         _seekClickStart = null;
+                        _pressedLine = null;
+                    }
                 }
-                viewModel.Seek(_pointerFrame);
+                if (_pressedLine is null) viewModel.Seek(_pointerFrame);
                 e.Handled = true;
             }
             else if (_rulerDrag.Move(_mouseFlag, viewModel.EditorContext, RulerBar, viewModel.Scene, _pointerFrame))

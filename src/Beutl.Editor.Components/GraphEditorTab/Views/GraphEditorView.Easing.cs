@@ -14,7 +14,8 @@ using AvaloniaPath = Avalonia.Controls.Shapes.Path;
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
 // The easings of the lines between the keyframes. The button in the bar names that of the selected keyframes and opens the list that
-// changes it, as the menu of a keyframe does, and a right click on a line opens the list for the line. While one of them is open, or
+// changes it, as the menu of a keyframe does, and a right click on a line opens the list for the line. A click on it selects its two
+// ends. While one of them is open, or
 // the pointer is on what would change an easing, the lines that it goes to are marked.
 public partial class GraphEditorView
 {
@@ -32,7 +33,9 @@ public partial class GraphEditorView
     private void SetupLines()
     {
         graphPanel.PointerMoved += (_, e) => PointAt(
-            _interactionPointer is null && ControlPointMoveState is null ? FindLine(e.GetPosition(graphPanel), e.Source)?.Item : null);
+            _interactionPointer is null && ControlPointMoveState is null && DataContext is GraphEditorViewModel { CanEdit.Value: true }
+                ? FindLine(e.GetPosition(graphPanel), e.Source)?.Item
+                : null);
         graphPanel.PointerExited += (_, _) => PointAt(null);
         // Before the menu of the background.
         graphPanel.AddHandler(ContextRequestedEvent, OnLineContextRequested, RoutingStrategies.Tunnel);
@@ -143,7 +146,8 @@ public partial class GraphEditorView
     // A selection that stands for the line stays, with the other lines that it stands for. Otherwise the two ends of the line become it.
     private void OnLineContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (_interactionPointer is not null || ControlPointMoveState is not null || DataContext is not GraphEditorViewModel model
+        if (_interactionPointer is not null || ControlPointMoveState is not null
+            || DataContext is not GraphEditorViewModel { CanEdit.Value: true } model
             || !e.TryGetPosition(graphPanel, out Point position) || FindLine(position, e.Source) is not var (previous, item))
         {
             return;
@@ -155,12 +159,11 @@ public partial class GraphEditorView
         ShowEasingList(position);
     }
 
-    // The line of the selected view that a point of the graph is on. It cannot be changed in a clip that is only read.
+    // The line of the selected view that a point of the graph is on.
     private (GraphEditorKeyFrameViewModel Previous, GraphEditorKeyFrameViewModel Item)? FindLine(Point position, object? source)
     {
         // A keyframe and a handle are paths.
-        if (source is AvaloniaPath || DataContext is not GraphEditorViewModel { CanEdit.Value: true, SelectedView.Value: { } channel })
-            return null;
+        if (source is AvaloniaPath || DataContext is not GraphEditorViewModel { SelectedView.Value: { } channel }) return null;
 
         (GraphEditorKeyFrameViewModel, GraphEditorKeyFrameViewModel)? nearest = null;
         double reach = LineReach;
