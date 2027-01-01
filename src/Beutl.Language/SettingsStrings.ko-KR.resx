@@ -233,6 +233,21 @@
     <value>프록시 도구 탭에서 기본적으로 선택되는 프리셋입니다.</value>
     <comment />
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>다른 앱에 전달한 파일</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Beutl 밖으로 끌어다 놓은 파일의 복사본입니다. 전달받은 앱이 아직 사용하고 있을 수 있습니다.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>다른 앱에 전달한 파일을 삭제하시겠습니까?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>파일 {0}개({1})를 삭제합니다. 전달받은 앱이 사용 중인 파일은 그 앱에서 더 이상 찾을 수 없습니다. 클라우드 저장소의 파일은 그대로 유지됩니다.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>사용 중이어서 삭제하지 못한 파일: {0}개</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>최대 바이트</value>
     <comment />

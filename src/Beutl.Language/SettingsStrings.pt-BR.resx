@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Predefinição selecionada por padrão na aba de ferramentas Proxies.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Arquivos entregues a outros aplicativos</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Cópias dos arquivos que você arrastou para fora do Beutl. Os aplicativos de destino ainda podem usá-las.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Excluir os arquivos entregues a outros aplicativos?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Arquivos a excluir: {0} ({1}). Um aplicativo que ainda use algum deles não o encontrará mais. Os arquivos no seu armazenamento em nuvem permanecem.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Arquivos ainda em uso que não foram excluídos: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Máximo de bytes</value>
   </data>

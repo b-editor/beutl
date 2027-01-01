@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.Views;
+using Beutl.Services;
 using Beutl.ViewModels.Tools;
 
 namespace Beutl.Views.Tools;
@@ -200,7 +201,7 @@ public sealed partial class CloudStorageView
         var consumption = new StorageDragConsumption();
         var prepared = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pendingDragData = CreateDragData(vm, context, [], () => vm.IsTransferCurrent(context), consumption, prepared.Task);
-        string directory = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads", Guid.NewGuid().ToString("N"));
+        string directory = GivenCloudFiles.BeginDrag();
         bool retained = false;
         var handles = new List<IStorageItem>();
         try
@@ -234,7 +235,7 @@ public sealed partial class CloudStorageView
             trigger.Pointer.Capture(null);
             var effect = DragStarter != null ? await DragStarter(trigger, data) : await DragDrop.DoDragDropAsync(trigger, data, DragDropEffects.Copy);
             // Native consumers may finish reading after the drag callback. Successful exports
-            // are durable downloads; editor drops copy them into scene-owned resources.
+            // stay until the user deletes them in the settings; editor drops copy them into scene-owned resources.
             retained = effect != DragDropEffects.None;
         }
         catch (Exception ex) { if (vm.IsTransferCurrent(context)) vm.ReportActionError(ex); }
@@ -251,6 +252,7 @@ public sealed partial class CloudStorageView
             try { if (!retained && Directory.Exists(directory)) Directory.Delete(directory, true); }
             catch (IOException ex) { if (vm.IsTransferCurrent(context)) vm.ReportActionError(ex); }
             catch (UnauthorizedAccessException ex) { if (vm.IsTransferCurrent(context)) vm.ReportActionError(ex); }
+            GivenCloudFiles.EndDrag(directory);
             _preparingDrag = _nativeDrag = false;
             _pendingDragData = null;
             _releasedToApplication = false;

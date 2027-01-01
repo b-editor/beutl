@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Пресет, выбранный по умолчанию на вкладке инструментов «Прокси».</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Файлы, переданные другим приложениям</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Копии файлов, которые вы перетащили из Beutl. Приложения, получившие их, могут всё ещё их использовать.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Удалить файлы, переданные другим приложениям?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Файлов к удалению: {0} ({1}). Приложение, которое ещё использует один из них, больше его не найдёт. Файлы в облачном хранилище останутся.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Файлов, которые ещё используются и не были удалены: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Максимум байт</value>
   </data>

@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Voreinstellung, die im Werkzeug-Tab „Proxys“ standardmäßig ausgewählt ist.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>An andere Apps übergebene Dateien</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Kopien von Dateien, die Sie aus Beutl herausgezogen haben. Die Ziel-Apps verwenden sie möglicherweise noch.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>An andere Apps übergebene Dateien löschen?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Zu löschende Dateien: {0} ({1}). Eine App, die eine davon noch verwendet, findet sie dann nicht mehr. Die Dateien in Ihrem Cloudspeicher bleiben erhalten.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Noch verwendete und daher nicht gelöschte Dateien: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Maximale Bytes</value>
   </data>
