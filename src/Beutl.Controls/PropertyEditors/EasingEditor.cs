@@ -147,7 +147,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         UpdateSpringPanel();
     }
 
-    private IEnumerable<(NumberEditor<float>? Editor, string Parameter)> SpringEditors()
+    private protected IEnumerable<(NumberEditor<float>? Editor, string Parameter)> SpringEditors()
     {
         yield return (_springMassEditor, nameof(SpringEasing.Mass));
         yield return (_springStiffnessEditor, nameof(SpringEasing.Stiffness));

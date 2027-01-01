@@ -30,6 +30,7 @@ internal sealed class EasingPicker : EasingEditor
     private TabStrip? _ways;
     private UniformGrid? _kinds;
     private Control? _curve;
+    private EasingCurveEditor? _curveEditor;
     private bool _isShowingValue;
     private bool _isUpdating;
     private IReadOnlyList<EasingItem> _shownKinds = [];
@@ -61,10 +62,10 @@ internal sealed class EasingPicker : EasingEditor
             _ways.Items.Add(CreateWay(EasingFamilies.GetShortName(way), way));
 
         // Around what takes the new handles for the value, as they can make the curve straight on their way.
-        var curve = e.NameScope.Get<EasingCurveEditor>("PART_CurveEditor");
-        curve.Editing += (_, _) => _editsSpline = _isDraggingHandle = true;
+        _curveEditor = e.NameScope.Get<EasingCurveEditor>("PART_CurveEditor");
+        _curveEditor.Editing += (_, _) => _editsSpline = _isDraggingHandle = true;
         base.OnApplyTemplate(e);
-        curve.Editing += (_, _) => _isDraggingHandle = false;
+        _curveEditor.Editing += (_, _) => _isDraggingHandle = false;
         ShowValue();
         _ways.SelectionChanged += OnWayChosen;
     }
@@ -73,6 +74,14 @@ internal sealed class EasingPicker : EasingEditor
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsReadOnlyProperty) ShowValue();
+    }
+
+    // Lets go of a handle or a number that is being dragged, which would go on with the easing that comes next.
+    internal void StopDrag()
+    {
+        _curveEditor?.CancelDrag();
+        foreach ((NumberEditor<float>? editor, _) in SpringEditors())
+            editor?.StopValueDrag();
     }
 
     private protected override void OnSelectionSynced()

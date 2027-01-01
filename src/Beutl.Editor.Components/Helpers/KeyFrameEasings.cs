@@ -178,6 +178,7 @@ internal sealed class KeyFrameEasings
             _picker.ValueChanged -= OnPreviewed;
             _picker.ValueConfirmed -= OnConfirmed;
             _subscriptions.Dispose();
+            _picker.StopDrag();
             EndPreview(keeps: true);
         }
 
@@ -258,6 +259,7 @@ internal sealed class KeyFrameEasings
             _preview = History.BeginYieldingEdit(CommandNames.ChangeEasing);
             _preview.CancelRequested = () =>
             {
+                _picker.StopDrag();
                 EndPreview(keeps: false);
                 _easings.OnEdited();
             };

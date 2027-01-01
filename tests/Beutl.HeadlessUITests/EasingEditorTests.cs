@@ -752,6 +752,9 @@ public sealed class EasingEditorTests
             HeadlessTestHelpers.Render(2);
 
             Assert.That(curve.IsDragging, Is.True);
+            var dragged = (SplineEasing)curve.Easing!;
+            Assert.That((double)dragged.X1, Is.EqualTo(0.6).Within(0.01));
+            Assert.That((double)dragged.Y1, Is.EqualTo(y).Within(0.01));
             Assert.That(HandlePixels(window), Is.GreaterThan(pixels * 0.9));
             window.MouseUp(start, MouseButton.Left);
         }

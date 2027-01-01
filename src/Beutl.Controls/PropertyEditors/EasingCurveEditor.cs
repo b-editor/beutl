@@ -382,7 +382,8 @@ public sealed partial class EasingCurveEditor : Control
         Edited?.Invoke(this, new EasingCurveEditedEventArgs(start, unchanged ? start : end));
     }
 
-    private void CancelDrag()
+    // Leaves the curve where it is and tells nothing of it, for an owner that has ended the edit itself.
+    internal void CancelDrag()
     {
         if (!IsDragging) return;
 
