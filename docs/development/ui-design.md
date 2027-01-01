@@ -83,6 +83,7 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 - A row that only names something is plain text. It has a fill while the pointer is over it or while it is selected.
 - Lines divide sections and nothing else: 1 px in `LineDividerBrush`. A group of settings has one thin frame (`Border.options-group`) with lines between its rows.
 - Corners take `ControlCornerRadius` (8 px), or `OverlayCornerRadius` (12 px) on popups and dialogs. Write a number only for a circle, for some corners of a box, or inside a stroke, with a comment.
+- A card that lies over the preview or the timeline has the class `OverlayCard`, which brings the frame, the corners, and the shadow. A small tag on the picture and a card with only an icon keep `ControlCornerRadius`.
 
 ## Colors
 
