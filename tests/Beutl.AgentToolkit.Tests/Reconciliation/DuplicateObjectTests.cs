@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -57,7 +58,10 @@ public sealed class DuplicateObjectTests
             Assert.That(copyGroup.Children, Has.Count.EqualTo(1));
             Assert.That(copyGroup.Children[0], Is.InstanceOf<Blur>());
             Assert.That(copyGroup.Children[0].Id.Value, Is.Not.EqualTo(originalBlurId));
-            Assert.That(result.Value.CreatedIds.Select(item => item.Id), Is.EqualTo(new[] { result.Value.ElementId, result.Value.ObjectId }));
+            Assert.That(result.Value.CreatedIds.Select(item => item.Id),
+                Is.SupersetOf(new CoreObject[] { added, copyGroup, copyGroup.Children[0] }.Select(item => item.Id.Value.ToString())));
+            Assert.That(result.Value.CreatedIds.Single(item => item.Id == result.Value.ObjectId).Path,
+                Is.EqualTo($"$/Elements[Id={added.Id.Value}]/Objects[Id={copy.Id.Value}]"));
         });
     }
 
@@ -119,8 +123,28 @@ public sealed class DuplicateObjectTests
         }
     }
 
+    [Test]
+    public void Duplicate_object_keeps_a_reference_to_another_object_of_the_element()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var leader = new RectShape();
+        var follower = new RectShape();
+        element.AddObject(leader);
+        element.AddObject(follower);
+        follower.Width.Expression = Expression.CreateReference<float>(leader.Id.Value, nameof(RectShape.Width));
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(follower.Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(((RectShape)FindCopy(scene, result.Value!)).Width.Expression!.ExpressionString,
+            Is.EqualTo(follower.Width.Expression!.ExpressionString));
+    }
+
     [TestCase(MatteSourceKind.Above)]
     [TestCase(MatteSourceKind.Below)]
+    [TestCase(MatteSourceKind.Layer)]
     public void Duplicate_object_keeps_the_matte_of_the_original_on_both(MatteSourceKind kind)
     {
         Scene scene = TestWorkspace.CreateScene();
@@ -131,6 +155,8 @@ public sealed class DuplicateObjectTests
         (kind == MatteSourceKind.Above ? element : matte).ZIndex.Value = 1;
         element.MatteMode.Value = MatteMode.Alpha;
         element.MatteSourceKind.Value = kind;
+        // The copy takes this row, and the matte goes to the next one.
+        if (kind == MatteSourceKind.Layer) element.MatteSourceZIndex.Value = matte.ZIndex.Value;
         using var session = new AgentToolkitTestSession(scene);
 
         ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(element.Objects.Single().Id.Value.ToString());

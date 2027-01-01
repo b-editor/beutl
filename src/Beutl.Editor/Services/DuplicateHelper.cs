@@ -61,19 +61,23 @@ internal static class DuplicateHelper
     // caller owns the history transaction.
     internal static (Element Element, EngineObject Object) AddCopyOf(Scene scene, Element element, EngineObject obj)
     {
-        ObjectRegenerator.Regenerate(element, out Element copy);
-        EngineObject copied = copy.Objects[element.Objects.IndexOf(obj)];
-        copy.Objects.Clear();
-        copy.AddObject(copied);
-        foreach (ElementMarker marker in copy.Markers.Where(marker => marker.TargetsProperty && marker.FindTarget(copy) is null).ToArray())
-            copy.Markers.Remove(marker);
+        // The other objects go before the Ids are renewed, so that a reference to one of them still finds the original.
+        Element alone = ObjectRegeneration.CopyForMove(element);
+        EngineObject kept = alone.Objects[element.Objects.IndexOf(obj)];
+        alone.Objects.Clear();
+        alone.AddObject(kept);
+        foreach (ElementMarker marker in alone.Markers.Where(marker => marker.TargetsProperty && marker.FindTarget(alone) is null).ToArray())
+            alone.Markers.Remove(marker);
+        ObjectRegenerator.Regenerate(alone, out Element copy);
 
         // A group is copied behind what it holds, or the copy would be a part of it.
         int row = (int)Math.Min(GroupElement.Of(element)?.LastLayer ?? element.ZIndex.Value, int.MaxValue - 1) + 1;
         copy.ZIndex.Value = row;
         GroupElement[] holders = [.. scene.GroupElements.Where(group => group.Holds(element))];
         // A matte on the nearest row keeps the one it has, though the copy can be nearer.
-        int? matteRow = copy.HasTrackMatte ? FindNearestMatteRow(element) : null;
+        int? matteRow = !copy.HasTrackMatte ? null
+            : copy.MatteSourceKind.Value == MatteSourceKind.Layer ? copy.MatteSourceZIndex.Value
+            : FindNearestMatteRow(element);
         (Element Matte, int Row)[] mattes =
         [
             .. from other in scene.Children
@@ -107,7 +111,7 @@ internal static class DuplicateHelper
 
         if (scene.Uri is { } uri) copy.Uri = ElementFileNaming.GetUri(uri, copy.Id.Value);
         scene.AddChild(copy, ElementOverlapHandling.Allow, autoAdjustDuration: false);
-        return (copy, copied);
+        return (copy, copy.Objects[^1]);
 
         int? FindNearestMatteRow(Element matte)
             => matte.MatteSourceKind.Value == MatteSourceKind.Layer

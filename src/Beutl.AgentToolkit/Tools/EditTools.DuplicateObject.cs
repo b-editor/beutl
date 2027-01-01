@@ -1,6 +1,8 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Documents;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor.Services;
@@ -54,14 +56,13 @@ public sealed partial class EditTools
         session.History.ExecuteInTransaction(
             () => copy = DuplicateHelper.AddCopyOf(scene, location.Element, location.Source), CommandNames.DuplicateElement);
         session.MarkDirtyIfFileSession();
+        var createdIds = new List<AppliedEntityId>();
+        JsonObject json = CoreSerializer.SerializeToJsonObject(
+            copy.Element,
+            DocumentAdapter.CreateOptions(scene) with { BaseUri = DeclarativeDocumentApplier.ResolveBaseUri(copy.Element) });
+        AddCreatedIds(json, "$/Elements", createdIds, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         return new DuplicateObjectResponse(
-            true,
-            copy.Element.Id.Value.ToString(),
-            copy.Object.Id.Value.ToString(),
-            [
-                CreateAppliedEntityId(copy.Element, $"$/Elements[Id={copy.Element.Id.Value}]"),
-                .. copy.Element.Objects.Select(obj => CreateAppliedEntityId(obj, DirectObjectPath(copy.Element, obj))),
-            ]);
+            true, copy.Element.Id.Value.ToString(), copy.Object.Id.Value.ToString(), createdIds);
     }
 
     private static (Scene Scene, DuplicateObjectLocation Location) FindUnlockedObject(
