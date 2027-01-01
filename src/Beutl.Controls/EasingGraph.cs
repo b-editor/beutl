@@ -33,17 +33,18 @@ public sealed partial class EasingGraph : TemplatedControl
 
         if (Easing is not { } easing) return;
 
-        context.DrawGeometry(null, _pen, CreateCurve(easing, Bounds.Size));
+        // With the whole of its stroke inside, as what is beyond the edges can be cut off.
+        context.DrawGeometry(null, _pen, CreateCurve(easing, new Rect(Bounds.Size).Deflate(StrokeThickness / 2)));
     }
 
     // The curve as an area, for an icon that is filled, as that of a menu's item.
     internal static Geometry CreateIcon(Easing easing, double size, double strokeThickness)
     {
         var pen = new Pen(Brushes.Black, strokeThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        return CreateCurve(easing, new Size(size, size)).GetWidenedGeometry(pen);
+        return CreateCurve(easing, new Rect(0, 0, size, size)).GetWidenedGeometry(pen);
     }
 
-    private static StreamGeometry CreateCurve(Easing easing, Size size)
+    private static StreamGeometry CreateCurve(Easing easing, Rect area)
     {
         const int steps = 100;
         Span<double> values = stackalloc double[steps + 1];
@@ -70,6 +71,6 @@ public sealed partial class EasingGraph : TemplatedControl
         return curve;
 
         Point PointAt(ReadOnlySpan<double> values, int i)
-            => new(i / (double)steps * size.Width, (most - values[i]) / (most - least) * size.Height);
+            => new(area.X + (i / (double)steps * area.Width), area.Y + ((most - values[i]) / (most - least) * area.Height));
     }
 }

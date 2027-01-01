@@ -1,9 +1,12 @@
 ﻿using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Animation.Easings;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
@@ -41,6 +44,32 @@ public sealed class EasingPickerTests
         {
             typeof(CubicEaseOut), typeof(ElasticEaseOut), typeof(ElasticEaseInOut), typeof(LinearEasing), typeof(ElasticEaseIn),
         }));
+    }
+
+    // Each of these ends flat at the top edge.
+    [AvaloniaTest]
+    public void The_strokes_on_the_cards_have_their_whole_width()
+    {
+        using var host = new PickerHost(new CubicEaseOut());
+        host.Window.SetRenderScaling(2);
+        HeadlessTestHelpers.Render(3);
+        using var frame = host.Window.CaptureRenderedFrame()!;
+        foreach (Type type in new[] { typeof(CubicEaseOut), typeof(QuarticEaseOut), typeof(QuinticEaseOut), typeof(ExponentialEaseOut) })
+        {
+            EasingGraph curve = Kinds(host.Picker).Single(kind => ((EasingItem)kind.Tag!).Type == type)
+                .GetVisualDescendants().OfType<EasingGraph>().Single();
+            Assert.That(curve.StrokeThickness, Is.EqualTo(1.5));
+            // From the card above it down to below it. The colors depend on the theme.
+            int card = ReadAt(curve, -4);
+            Assert.That(Enumerable.Range(-6, 14).Count(y => Math.Abs(ReadAt(curve, y) - card) > 120), Is.EqualTo(3), type.Name);
+        }
+
+        // In pixels of the screen from the top edge.
+        int ReadAt(EasingGraph curve, int y)
+        {
+            Point edge = curve.TranslatePoint(new Point(curve.Bounds.Width - 2, 0), host.Window)!.Value * host.Window.RenderScaling;
+            return HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)edge.X, (int)Math.Round(edge.Y) + y)).G;
+        }
     }
 
     [AvaloniaTest]
