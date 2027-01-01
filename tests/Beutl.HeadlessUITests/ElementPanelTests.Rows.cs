@@ -6,6 +6,7 @@ using Beutl.Audio;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.CurvesProperties.ViewModels;
 using Beutl.Editor.Components.CurvesProperties.Views;
+using Beutl.Editor.Components.CurvesTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
@@ -369,9 +370,26 @@ public sealed partial class ElementPanelTests
         curves.RedCurve.Value = new CurveMap([new CurveControlPoint(0, 0.1f), new CurveControlPoint(1, 1)]);
         Assert.That(Shown(), Is.EqualTo(new[] { GraphicsStrings.Curves_RedCurve, GraphicsStrings.Curves_HueVsHue }));
 
+        ClickRow(editor.GetVisualDescendants().OfType<CurveMapEditor>().Last());
+        var tab = panel.EditorContext.FindToolTab<CurvesTabViewModel>()!;
+        Assert.That((tab.Effect.Value, tab.SelectedGroup.Value), Is.EqualTo((curves, CurveGroup.HueVsHue)));
+        ClickRow(editor.GetVisualDescendants().OfType<CurveMapEditor>().First());
+        Assert.That((tab.SelectedGroup.Value, tab.SelectedChannel.Value), Is.EqualTo((CurveGroup.Custom, CustomCurveChannel.Red)));
+
+        // The row above them opens the tab for the whole effect.
+        panel.EditorContext.CloseToolTab(tab);
+        ClickRow(editor);
+        Assert.That(panel.EditorContext.FindToolTab<CurvesTabViewModel>()!.Effect.Value, Is.SameAs(curves));
+
         var viewModel = (CurvesPropertiesViewModel)editor.DataContext!;
         ((PropertyEditorViewModel)viewModel.Adjusted[0]).Reset();
         Assert.That(Shown(), Is.EqualTo(new[] { GraphicsStrings.Curves_HueVsHue }));
+
+        static void ClickRow(Control row)
+        {
+            HeadlessTestHelpers.Click(row.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible));
+            HeadlessTestHelpers.Settle();
+        }
 
         string[] Shown()
         {
