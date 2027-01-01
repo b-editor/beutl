@@ -521,6 +521,8 @@ public sealed partial class ElementViewModel : IDisposable
     // this one cannot be changed.
     internal Element LeadOf(Element[] targets) => targets.Contains(Model) ? Model : targets[0];
 
+    internal bool IsLeadShown(Element[] targets) => ElementVisibility.IsShown(LeadOf(targets));
+
     private IElementAttributeService Attributes => Timeline.EditorContext.GetRequiredService<IElementAttributeService>();
 
     // Edits each of targets in one step of the history, which the services that edit calls join.
@@ -540,7 +542,7 @@ public sealed partial class ElementViewModel : IDisposable
     {
         if (GetEditableSelectionOrSelf() is not { Length: > 0 } targets) return;
 
-        bool show = !ElementVisibility.IsShown(LeadOf(targets));
+        bool show = !IsLeadShown(targets);
         EditAll(targets, element => ElementVisibility.Set(element, show, Timeline.EditorContext), CommandNames.ChangeElementEnabled);
     }
 
