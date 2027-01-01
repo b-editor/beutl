@@ -30,6 +30,9 @@ public sealed class EasingPickerTests
         ChooseWay(picker, EasingWay.Out);
         Assert.That(picker.Value, Is.InstanceOf<CubicEaseOut>());
         Assert.That((ChosenKind(picker), Kinds(picker).Length), Is.EqualTo((GraphicsStrings.CubicEaseOut, 10)));
+        // The name is on the card, and a tooltip with it would hide the cards below.
+        TextBlock name = Kinds(picker).Single(kind => kind.IsChecked == true).GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.That((name.Text, ToolTip.GetTip(name)), Is.EqualTo((EasingFamilies.GetFamily(GraphicsStrings.CubicEaseOut), (object?)null)));
 
         ChooseKind(picker, typeof(ElasticEaseOut));
         ChooseWay(picker, EasingWay.InOut);

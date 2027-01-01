@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
@@ -183,6 +182,8 @@ internal sealed class EasingPicker : EasingEditor
                     new TrimmedTextBlock
                     {
                         Text = isOfFamily ? EasingFamilies.GetFamily(item.DisplayName) : item.DisplayName,
+                        // Nothing repeats the name that is there, as it would hide the cards beside it.
+                        Description = string.IsNullOrWhiteSpace(item.Description) ? null : item.Description,
                         FontSize = 12,
                         HorizontalAlignment = HorizontalAlignment.Center,
                     },
@@ -190,18 +191,8 @@ internal sealed class EasingPicker : EasingEditor
             },
         };
         AutomationProperties.SetName(choice, item.DisplayName);
-        ToolTip.SetTip(choice, DescribeKind(item));
         choice.Click += (_, _) => ChooseKind(item);
         return choice;
-    }
-
-    // The whole name, what an extension says of it, and how pronounced it is beside the others, which the curves hardly show.
-    private static string DescribeKind(EasingItem item)
-    {
-        string tip = string.IsNullOrWhiteSpace(item.Description) ? item.DisplayName : $"{item.DisplayName}\n{item.Description}";
-        return !item.IsPreset && EasingFamilies.Find(item.Type) is { Family: < EasingFamilies.StrengthCount and var family }
-            ? $"{tip}\n{string.Format(CultureInfo.CurrentCulture, Strings.Easing_StrengthFormat, family + 1, EasingFamilies.StrengthCount)}"
-            : tip;
     }
 
     private void OnWayChosen(object? sender, SelectionChangedEventArgs e)

@@ -335,8 +335,13 @@
                     </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
             </controls:ToolTabBar.Resources>
-            <WrapPanel x:Name="GraphToolbar" ItemSpacing="4" LineSpacing="4">
+            <WrapPanel x:Name="GraphToolbar" ItemSpacing="12" LineSpacing="4">
                 <WrapPanel.Styles>
+                    <!--  Above the bar, where they hide none of its other buttons.  -->
+                    <Style Selector="Button, ToggleButton, ComboBox">
+                        <Setter Property="ToolTip.Placement" Value="Top" />
+                        <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+                    </Style>
                     <Style Selector="Button"><Setter Property="Theme" Value="{StaticResource ToolTabBarIconButtonTheme}" /></Style>
                     <Style Selector="ToggleButton">
                         <Setter Property="Theme" Value="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}" />
@@ -362,7 +367,7 @@
                     <ComboBoxItem Content="{x:Static lang:Strings.GraphSpeedGraph}" />
                 </ComboBox>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <ToggleButton Tag="Snap" IsChecked="{Binding Snap.Value}" ToolTip.Tip="{x:Static lang:Strings.GraphSnap}"
                                   AutomationProperties.Name="{x:Static lang:Strings.GraphSnap}">
                         <Path Data="M3,2 L3,9 C3,15 13,15 13,9 L13,2 M3,5 L6,5 M10,5 L13,5" />
@@ -377,7 +382,7 @@
                     </ToggleButton>
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <Button x:Name="fitAllButton"
                             usage:UsageTracking.Feature="GraphEditor.FitAll"
                             AutomationProperties.Name="{x:Static lang:Strings.GraphFitAll}"
@@ -407,29 +412,7 @@
                     </Button>
                 </StackPanel>
 
-                <DropDownButton x:Name="EasingButton"
-                                usage:UsageTracking.Feature="GraphEditor.Easing"
-                                Margin="8,0"
-                                VerticalAlignment="Center"
-                                AutomationProperties.Name="{x:Static lang:Strings.Easing}"
-                                Click="GraphActionClick"
-                                Tag="Easing"
-                                Theme="{StaticResource LiteDropDownButtonStyle}"
-                                ToolTip.Tip="{x:Static lang:Strings.Easing}">
-                    <StackPanel Margin="0,0,8,0"
-                                Orientation="Horizontal"
-                                Spacing="8">
-                        <controls:EasingGraph x:Name="EasingButtonCurve"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center"
-                                              BorderBrush="{Binding #EasingButtonText.Foreground}"
-                                              StrokeThickness="1.3" />
-                        <TextBlock x:Name="EasingButtonText" VerticalAlignment="Center" />
-                    </StackPanel>
-                </DropDownButton>
-
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <Button x:Name="VelocityButton"
                             usage:UsageTracking.Feature="GraphEditor.Velocity"
                             AutomationProperties.Name="{x:Static lang:Strings.GraphVelocity}"
@@ -462,6 +445,24 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
+
+                <!--  The last one, as its name can be of any length and would move what comes after it.  -->
+                <DropDownButton x:Name="EasingButton"
+                                usage:UsageTracking.Feature="GraphEditor.Easing"
+                                AutomationProperties.Name="{x:Static lang:Strings.Easing}"
+                                Click="GraphActionClick"
+                                Tag="Easing"
+                                Theme="{StaticResource ToolTabBarDropDownButtonTheme}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <controls:EasingGraph x:Name="EasingButtonCurve"
+                                              Width="14"
+                                              Height="14"
+                                              VerticalAlignment="Center"
+                                              BorderBrush="{Binding #EasingButtonText.Foreground}"
+                                              StrokeThickness="1.3" />
+                        <TextBlock x:Name="EasingButtonText" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DropDownButton>
             </WrapPanel>
         </controls:ToolTabBar>
     </Grid>

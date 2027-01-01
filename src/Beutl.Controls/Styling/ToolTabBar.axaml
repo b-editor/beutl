@@ -38,6 +38,29 @@
         <Setter Property="Padding" Value="{DynamicResource ToolTabBarIconButtonPadding}" />
     </ControlTheme>
 
+    <!--  One with a name, which looks like the icons beside it: a fill only under the pointer, and none while it is disabled.  -->
+    <ControlTheme x:Key="ToolTabBarDropDownButtonTheme"
+                  BasedOn="{StaticResource {x:Type DropDownButton}}"
+                  TargetType="DropDownButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+
+        <Style Selector="^:pointerover /template/ Border#RootBorder">
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
+        </Style>
+        <Style Selector="^:pressed /template/ Border#RootBorder">
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Border#RootBorder">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </ControlTheme>
+
     <!--  A box in the bar, as high as its buttons. Like them it has no fill until the pointer is on it or it is edited.  -->
     <ControlTheme x:Key="ToolTabBarTextBoxTheme"
                   BasedOn="{StaticResource {x:Type TextBox}}"

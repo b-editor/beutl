@@ -41,6 +41,7 @@ public class GraphEditorEasingTests
         TextBlock name = button.GetVisualDescendants().OfType<TextBlock>().Single();
         EasingGraph curve = button.GetVisualDescendants().OfType<EasingGraph>().Single();
         Assert.That((button.IsEffectivelyEnabled, name.Text, curve.IsVisible), Is.EqualTo((false, Strings.Easing, false)));
+        Rect[] icons = Icons();
 
         // A spline that goes straight is what a new keyframe has.
         Select(graph, graph.First);
@@ -52,6 +53,9 @@ public class GraphEditorEasingTests
 
         Select(graph, graph.First, graph.Second, third);
         Assert.That((button.IsEffectivelyEnabled, name.Text, curve.IsVisible), Is.EqualTo((true, Strings.Easing_Several, false)));
+        Assert.That(Icons(), Is.EqualTo(icons), "A longer name moves nothing else in the bar.");
+
+        Rect[] Icons() => [.. graph.View.FindControl<WrapPanel>("GraphToolbar")!.Children.Where(child => child != button).Select(child => child.Bounds)];
     }
 
     // Keyframes that are selected by their places, and the later ends of the lines that they stand for.

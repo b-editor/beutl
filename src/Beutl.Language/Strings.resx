@@ -647,9 +647,6 @@
   <data name="Easing_Basic" xml:space="preserve">
     <value>Basic</value>
   </data>
-  <data name="Easing_StrengthFormat" xml:space="preserve">
-    <value>Strength {0} of {1}</value>
-  </data>
   <data name="Easing_More" xml:space="preserve">
     <value>More easings…</value>
   </data>
