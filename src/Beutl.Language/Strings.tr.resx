@@ -2761,11 +2761,14 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   <data name="RenderScale_Quarter" xml:space="preserve">
     <value>Çeyrek (1/4)</value>
   </data>
-  <data name="RenderScale_FitToPreviewer" xml:space="preserve">
-    <value>Ön izleyiciye sığdır</value>
-  </data>
-  <data name="RenderScale_FitToPreviewer_Short" xml:space="preserve">
+  <data name="RenderScale_Auto" xml:space="preserve">
     <value>Otomatik</value>
+  </data>
+  <data name="RenderScale_Auto_Tip" xml:space="preserve">
+    <value>Ön izlemenin boyutuna uyar. Oynatma sırasında çizim yetişemezse çözünürlük daha da düşürülür.</value>
+  </data>
+  <data name="RenderScale_Lowered_Tip" xml:space="preserve">
+    <value>Çizim yetişemediği için çözünürlük düşürüldü.</value>
   </data>
   <data name="Terminal" xml:space="preserve">
     <value>Terminal</value>

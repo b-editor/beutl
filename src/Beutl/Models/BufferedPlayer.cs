@@ -1,4 +1,6 @@
 ﻿using System.Collections.Immutable;
+using System.Diagnostics;
+using Beutl.Composition;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
 using Beutl.Logging;
@@ -19,6 +21,9 @@ internal sealed class BufferedPlayer : IDisposable
     {
         public int Position { get; init; } = Time;
 
+        // The step it was drawn at because drawing did not keep up, or null when it is as the preview shows it.
+        public PlaybackResolutionSteps.Step? LoweredTo { get; init; }
+
         public void Dispose()
         {
             Bitmap.Dispose();
@@ -32,6 +37,9 @@ internal sealed class BufferedPlayer : IDisposable
     // Keep only a small lead while comparing so the next edited scene reaches the screen quickly.
     private const int MaxComparisonReadAheadFrames = 2;
 
+    // Of the frames at a lower resolution there are fewer, so that better ones are soon seen once there is room for them.
+    private const double LoweredReadAheadSeconds = 0.5;
+
     // A parked producer waits for room in the queue, or at the end of the range for an edit to drop frames.
     private const int Running = 0, WaitingForRoom = 1, WaitingAtEnd = 2;
 
@@ -44,6 +52,8 @@ internal sealed class BufferedPlayer : IDisposable
     private readonly CancellationToken _playbackToken;
     private readonly Rational _rate;
     private readonly LoopPlayback? _loop;
+    // Null when the resolution of the preview is not to follow how fast it draws.
+    private readonly PlaybackResolution? _resolution;
     // The consumer waits at most one frame for the producer, so a stalled render cannot hold the timer thread.
     private readonly TimeSpan _renderWait;
     private readonly BufferedPlayerWaitGate _waitRenderGate;
@@ -94,12 +104,13 @@ internal sealed class BufferedPlayer : IDisposable
         EditViewModel editViewModel,
         IReactiveProperty<bool> isPlaying, Rational rate,
         CancellationToken playbackToken, LoopPlayback? loop = null, bool signalsFirstFrame = false,
-        IObservable<bool>? playing = null)
+        IObservable<bool>? playing = null, PlaybackResolution? resolution = null)
     {
         _editViewModel = editViewModel;
         _isPlaying = isPlaying;
         _rate = rate;
         _loop = loop;
+        _resolution = resolution;
         if (loop != null || signalsFirstFrame) _firstFrameReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _renderWait = TimeSpan.FromSeconds(1d / rate.ToDouble());
         _playbackToken = playbackToken;
@@ -424,6 +435,8 @@ internal sealed class BufferedPlayer : IDisposable
                 return true;
             if (_queue.Count < ReadAheadBudget.MinFrames)
                 return false;
+            if (_resolution is { IsLowered: true } && _editViewModel.Player.CanLowerPlaybackResolution && _queue.Count >= _rate.ToDouble() * LoweredReadAheadSeconds)
+                return true;
 
             int snapshots = _editViewModel.Player.IsCleanPreviewEnabled ? 2 : 1;
             foreach (Frame frame in _queue)
@@ -458,23 +471,39 @@ internal sealed class BufferedPlayer : IDisposable
             }
         }
 
+        PlaybackResolution? resolution = _editViewModel.Player.CanLowerPlaybackResolution ? _resolution : null;
+        long startTimestamp = Stopwatch.GetTimestamp();
         int cacheInvalidations = cacheManager.Invalidations;
-        var compositionFrame = renderer.Compositor.EvaluateGraphics(time, frameRate: null, cancellationToken: default, htmlPrefetchAhead: htmlPrefetchAhead);
-        diagnostics = renderer.RenderWithDiagnostics(compositionFrame);
+        SceneRenderer drawing = resolution?.GetRenderer(renderer, _rate) ?? renderer;
+        PlaybackResolutionSteps.Step? loweredTo = resolution?.LoweredTo;
+        CompositionFrame compositionFrame = resolution?.Evaluate(drawing, time, htmlPrefetchAhead)
+            ?? renderer.Compositor.EvaluateGraphics(time, frameRate: null, cancellationToken: default, htmlPrefetchAhead: htmlPrefetchAhead);
+        diagnostics = drawing.RenderWithDiagnostics(compositionFrame);
+        // The box of the resolution tells already that it is not all there.
+        if (loweredTo is not null) diagnostics = diagnostics with { IsWorkingScaleClamped = false };
         if (IsCanceled)
             return EnqueueResult.Canceled;
 
         _editViewModel.Player.SceneCopy?.Measure(frame, time);
-        using (Ref<Bitmap> bitmap = Ref<Bitmap>.Create(renderer.Snapshot()))
+        using (Ref<Bitmap> bitmap = Ref<Bitmap>.Create(drawing.Snapshot()))
         {
             if (IsCanceled)
                 return EnqueueResult.Canceled;
 
-            using var clean = _editViewModel.Player.CreatePlaybackCleanFrame(renderer, bitmap);
-            EnqueueResult result = TryQueue(new Frame(bitmap.Clone(), frame, clean?.Clone(), diagnostics) { Position = position });
+            using var clean = _editViewModel.Player.CreatePlaybackCleanFrame(drawing, bitmap);
+            int readyFrames = QueuedFrames;
+            EnqueueResult result = TryQueue(new Frame(bitmap.Clone(), frame, clean?.Clone(), diagnostics)
+            {
+                Position = position,
+                LoweredTo = loweredTo
+            });
+            resolution?.Report(compositionFrame, startTimestamp, readyFrames);
+            // It could not be drawn in time as the preview shows it, so the part is one to render while nothing else goes on.
+            if (result == EnqueueResult.Queued && loweredTo is not null) _editViewModel.Player.SkippedFrames.Add(frame);
             // Offload CPU format conversion / YUV compression off RenderThread; invalidations prevents a stale
-            // frame rendered across an edit from being committed after DeleteAndUpdateBlocks.
-            if (result == EnqueueResult.Queued && !EditedSince(editVersion))
+            // frame rendered across an edit from being committed after DeleteAndUpdateBlocks. A paused preview and the next
+            // playback show what is kept, so that is only what was drawn as they do.
+            if (result == EnqueueResult.Queued && loweredTo is null && !EditedSince(editVersion))
             {
                 cacheManager.EnqueueAdd(frame, bitmap.Clone(), diagnostics, cacheInvalidations);
             }

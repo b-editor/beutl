@@ -233,7 +233,7 @@ public class PreviewRenderTests
         Assert.That(editor.Player.PreviewImage.Value, Is.SameAs(image));
         using var hit = ReadCache(cache);
         Assert.That(hit.Value.Width, Is.EqualTo(63));
-        editor.PreviewScale.Value = editor.PreviewScaleOptions.First(x => x != editor.PreviewScale.Value);
+        editor.PreviewScale.Value = RenderScale.Half;
         Drain();
         Assert.That(editor.FrameCacheManager.Value, Is.Not.SameAs(cache));
         using var marker = CacheMarker();

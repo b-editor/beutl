@@ -81,10 +81,11 @@ public sealed partial class MotionBlur : FilterEffect, IUncutEndInput
         {
             double angle = float.IsFinite(ShutterAngle) ? Math.Clamp(ShutterAngle, 0, 3600) : 0;
             _sourceWeight = float.IsFinite(SourceMix) ? Math.Clamp(SourceMix, 0, 100) / 100 : 0;
+            CompositionContext context = input.EvaluationContext;
             int count = angle == 0 || _sourceWeight == 1 ? 1 : Math.Clamp(Samples, 1, 64);
+            if (context.Conditions.MaxTimeSamples is { } limit) count = Math.Min(count, Math.Max(limit, 1));
             if (count == 1) return false;
 
-            CompositionContext context = input.EvaluationContext;
             double rate = context.FrameRate.ToDouble();
             if (!double.IsFinite(rate) || rate <= 0) rate = CompositionConditions.DefaultFrameRate.ToDouble();
             double exposure = angle / 360 / rate;

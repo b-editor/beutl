@@ -61,7 +61,8 @@
                                   Theme="{StaticResource PropertyFieldComboBox}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:RenderScale">
-                                    <TextBlock Text="{CompiledBinding Converter={x:Static converters:RenderScaleNameConverter.Instance}}" />
+                                    <TextBlock Text="{CompiledBinding Converter={x:Static converters:RenderScaleNameConverter.Instance}}"
+                                               ToolTip.Tip="{CompiledBinding Converter={x:Static converters:RenderScaleNameConverter.Tip}}" />
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>

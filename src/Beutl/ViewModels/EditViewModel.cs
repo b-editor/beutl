@@ -444,7 +444,7 @@ public sealed partial class EditViewModel
     public ReactivePropertySlim<RenderScale> PreviewScale { get; }
 
     /// <summary>Selectable preview-quality options for the preview-scale picker.</summary>
-    public RenderScale[] PreviewScaleOptions { get; } = Enum.GetValues<RenderScale>();
+    public RenderScale[] PreviewScaleOptions { get; } = [RenderScale.FitToPreviewer, RenderScale.Full, RenderScale.Half, RenderScale.Quarter];
 
     IReactiveProperty<RenderScale> IPreviewRenderQuality.PreviewScale => PreviewScale;
 
