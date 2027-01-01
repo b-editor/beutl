@@ -31,7 +31,7 @@ internal sealed class AddedKeyFrames
         if (insert() is not { } keyFrame)
             return null;
 
-        // Only splitting a spline gives the keyframe after another easing.
+        // Only splitting an easing in two splines gives the keyframe after another one.
         bool split = previous is not null && next is not null && !ReferenceEquals(next.Easing.Value, easing);
         _entries.Add(new Entry(
             animation, keyFrame, keyFrame.Value, easing,
