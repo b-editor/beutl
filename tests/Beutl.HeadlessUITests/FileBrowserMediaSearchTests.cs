@@ -32,8 +32,6 @@ public class FileBrowserMediaSearchTests
         File.WriteAllText(source, "source");
         File.WriteAllText(partial, "unfinished");
         File.WriteAllText(staged, "unfinished");
-        File.SetAttributes(partial, File.GetAttributes(partial) | FileAttributes.Hidden);
-        File.SetAttributes(stagingDirectory, File.GetAttributes(stagingDirectory) | FileAttributes.Hidden);
 
         var decoder = new RecordingDecoderInfo();
         TestShell.Decoders.Register(decoder);
