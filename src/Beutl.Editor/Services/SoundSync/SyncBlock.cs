@@ -12,7 +12,15 @@ internal sealed record SyncSource(Element Element, ITimeMappedSource Media, stri
     public bool IsPicture => Media is SourceVideo;
 
     // As it is played.
-    public double Speed => (Media.Speed?.Value ?? 100) / 100f;
+    public double Speed => (Media.Speed?.Value ?? 100) / 100f * EffectFactor;
+
+    private double EffectFactor => (Media as Sound)?.EffectSpeedFactor ?? 1;
+
+    // Has it played at that speed, by its effects too.
+    public void SetSpeed(double speed)
+    {
+        if (Media.Speed is { } property) property.Value = (float)(100 * speed / EffectFactor);
+    }
 
     // The time of the file at which the element starts.
     public double Offset => Media.OffsetPosition.Value.ToSeconds();
@@ -35,7 +43,8 @@ internal sealed record SyncSource(Element Element, ITimeMappedSource Media, stri
                 _ => null,
             };
             if (file is { HasUri: true, Uri.IsFile: true } && content is ITimeMappedSource media && IsConstant(media.OffsetPosition)
-                && (media.Speed is null || (IsConstant(media.Speed) && media.Speed.Value > 0)))
+                && (media.Speed is null || (IsConstant(media.Speed) && media.Speed.Value > 0))
+                && content is not Sound { EffectSpeedFactor: null })
             {
                 yield return new SyncSource(element, media, System.IO.Path.GetFullPath(file.Uri.LocalPath));
             }

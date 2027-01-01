@@ -82,12 +82,12 @@ internal sealed class SoundSyncer(
         double at = anchor.Start + ((time - anchor.Offset) / anchor.Speed);
         double before = own.Speed;
         double start = own.Start;
-        float? speed = placement.IsDrifting ? (float)(100 * anchor.Speed * (1 - match.Drift!.Value)) : null;
+        double? speed = placement.IsDrifting ? anchor.Speed * (1 - match.Drift!.Value) : null;
         foreach (IGrouping<Element, SyncSource> sources in placement.Block.Sources.Where(source => source.Path == own.Path).GroupBy(static source => source.Element))
         {
             foreach (SyncSource source in sources)
             {
-                if (speed is { } value && source.Media.Speed is { } property) property.Value = value;
+                if (speed is { } value) source.SetSpeed(value);
             }
 
             SyncSource first = sources.First();

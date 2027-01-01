@@ -70,7 +70,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
         var (before, after, moments) = await Task.Run(() =>
         {
             var (before, after) = (scene.CopyBefore(), scene.CopyAfter());
-            return (before, after, FindMoments(scene.Changes, before, after, playhead).Take(MaxTurnMoments).ToArray());
+            Guid[] rewritten = [.. scene.FindWithOtherHtml(after).Select(element => element.Id.Value)];
+            return (before, after, FindMoments(scene.Changes, rewritten, before, after, playhead).Take(MaxTurnMoments).ToArray());
         }, cancellationToken);
         SceneRenderer? drawsBefore = null;
         SceneRenderer? drawsAfter = null;
@@ -124,14 +125,14 @@ internal sealed partial class BeutlAgentWorkspaceHost
     }
 
     // The moments that show the most of what changed, the best first: the one at the playhead, if it is as good as any.
-    private static IEnumerable<MediaTime> FindMoments(SceneChanges changes, Scene before, Scene after, MediaTime? playhead)
+    private static IEnumerable<MediaTime> FindMoments(SceneChanges changes, IReadOnlyList<Guid> rewritten, Scene before, Scene after, MediaTime? playhead)
     {
         var window = new TimeRange(after.Start.Value, after.Duration.Value);
         Rational rate = after.GetFrameRate();
         var (oldRanges, newRanges) = (RangesOf(before), RangesOf(after));
         // An element that was only moved or trimmed looks the same where it is in both.
         var elements = changes.Elements.Select(element => (Id: element.ElementId, IsOnlyRetimed: element.Items.All(IsTiming)))
-            .Concat(FindOnChangedLayers(changes, after).Select(id => (Id: id, IsOnlyRetimed: false)))
+            .Concat(FindOnChangedLayers(changes, after).Concat(rewritten).Select(id => (Id: id, IsOnlyRetimed: false)))
             .Select(element => (Old: oldRanges.GetValueOrDefault(element.Id), New: newRanges.GetValueOrDefault(element.Id), element.IsOnlyRetimed))
             .ToArray();
         // Between two of these, the same of them are there.

@@ -73,9 +73,11 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
+    private Func<IPreviewEncoder> _createAudioEncoder = static () => new Encoder(new PreviewEncoder(0, 0, false, audio: true));
+
     private async Task EncodeAudioAsync()
     {
-        PreviewEncoder? encoder = null;
+        IPreviewEncoder? encoder = null;
         long nextSample = 0;
         bool isBehind = false;
         // The encoder copies each packet into shared memory before it returns.
@@ -106,8 +108,8 @@ internal sealed partial class MobilePreviewServer
                 }
                 // It gets silence before anything plays, as it takes a while to start.
                 if (!sampled && encoder is not null) continue;
-                encoder ??= new PreviewEncoder(0, 0, false, audio: true);
-                byte[] data = await encoder.EncodeAsync(packet, false, _stop.Token).ConfigureAwait(false);
+                encoder ??= _createAudioEncoder();
+                byte[] data = await (await encoder.BeginEncodeAsync(packet, false, _stop.Token).ConfigureAwait(false)).ConfigureAwait(false);
                 if (!sampled) continue;
                 lock (_gate)
                 {

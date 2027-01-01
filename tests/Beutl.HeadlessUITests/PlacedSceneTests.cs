@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Audio;
+using Beutl.Audio.Effects;
 using Beutl.Editor.Components;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
@@ -108,6 +109,13 @@ public sealed class PlacedSceneTests
             Assert.That(PlacedScene.FindTime(sound, placed, MediaTime.FromSeconds(2)), Is.EqualTo(MediaTime.FromSeconds(3)));
             Assert.That(PlacedScene.FindTime(sound, placed, MediaTime.FromSeconds(6)), Is.Null);
         });
+
+        // An effect plays it at half the speed, until nobody can tell how fast it is (#6851).
+        var stretch = new TimeStretchEffect { Speed = { Value = 50 } };
+        sound.Effect.Value = stretch;
+        Assert.That(PlacedScene.FindTime(sound, placed, MediaTime.FromSeconds(2)), Is.EqualTo(MediaTime.FromSeconds(2)));
+        stretch.Speed.Expression = new StringExpression<float>("50f");
+        Assert.That(PlacedScene.FindTime(sound, placed, MediaTime.FromSeconds(2)), Is.Null);
     }
 
     [AvaloniaTest]

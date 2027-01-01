@@ -6,8 +6,10 @@ namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
 internal static class FileSystemEnumerator
 {
+    // Windows does not mark a name that starts with a dot as hidden, unlike macOS and Linux.
     internal static bool IsVisible(FileSystemInfo entry)
-        => (entry.Attributes & FileAttributes.Hidden) == 0
+        => !entry.Name.StartsWith('.')
+           && (entry.Attributes & FileAttributes.Hidden) == 0
            && (entry is DirectoryInfo || !DirectoryWatcherService.IsEditorSaveTemporaryFile(entry.FullName));
 
     internal static bool HasEntriesChanged(IEnumerable<FileSystemItemViewModel> items, string path)

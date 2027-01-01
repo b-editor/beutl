@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.AgentHost;
 using Beutl.Audio;
+using Beutl.Audio.Effects;
 using Beutl.Configuration;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
@@ -16,6 +17,7 @@ using Beutl.Editor.Components.TranscriptTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
 using Beutl.Editor.VersionControl;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
@@ -246,6 +248,27 @@ public class TranscriptTabTests
         Assert.That(host.Find<TextBox>("CorrectionBox").IsEffectivelyVisible, Is.True);
         Assert.That(host.Find<TextBox>("CorrectionBox").Text, Is.EqualTo("言葉0。"));
         Assert.That(scroll.Offset.Y, Is.LessThan(50));
+    }
+
+    // A Time Stretch effect plays the words sooner or later than the speed of the sound says (#6851).
+    [AvaloniaTest]
+    public async Task Words_AreWhereTheyAreHeard_ThroughATimeStretch()
+    {
+        await using Host host = await Host.OpenAsync();
+        SourceSound sound = host.Sounds[0].Objects.OfType<SourceSound>().Single();
+        double before = StartOf("今日は");
+        Assert.That(before, Is.GreaterThan(0.1));
+        var stretch = new TimeStretchEffect { Speed = { Value = 200 } };
+
+        host.Editor.HistoryManager.ExecuteInTransaction(() => sound.Effect.Value = new AudioEffectGroup { Children = { stretch, new TimeStretchEffect { Speed = { Value = 125 } } } }, "Stretch");
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(StartOf("今日は"), Is.EqualTo(before / 2.5).Within(0.001));
+
+        stretch.Speed.Expression = new StringExpression<float>("200f");
+        Assert.That(SpeechTimeline.FindClip(host.Sounds[0], isLocked: false), Is.Null, "Nobody can tell where the words are then.");
+
+        double StartOf(string word) => host.Model.Timeline.Items.Single(item => item.Text == word).SceneStart;
     }
 
     [AvaloniaTest]

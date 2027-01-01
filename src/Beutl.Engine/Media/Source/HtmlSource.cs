@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 using Beutl.Composition;
 using Beutl.Engine;
 
@@ -26,6 +27,9 @@ public sealed class HtmlSource : MediaSource
         source.ReadFrom(new Uri(Path.GetFullPath(path)));
         return source;
     }
+
+    /// <summary>What is shown in place of what the file holds, such as an earlier text of it, or null for the file. Not saved.</summary>
+    internal string? Text { get; set; }
 
     public override void ReadFrom(Uri uri)
     {
@@ -68,10 +72,14 @@ public sealed class HtmlSource : MediaSource
         /// <summary>The HTML file in <see cref="Folder"/>.</summary>
         public string? EntryFile { get; private set; }
 
+        /// <summary>What is shown in place of what the file holds, or null.</summary>
+        internal string? Text { get; private set; }
+
         /// <summary>
         /// Names the state of the HTML file: it changes when the file is saved or a reload of it is asked for, and it is the same
         /// for every resource that shows the file in one state. A frame drawn before is not taken for one of now, and a resource
-        /// that is made after the change does not start from a number that the pages of before were kept under.
+        /// that is made after the change does not start from a number that the pages of before were kept under. It is below zero for a
+        /// text that is shown in place of the file.
         /// </summary>
         public long Revision { get; private set; }
 
@@ -93,6 +101,7 @@ public sealed class HtmlSource : MediaSource
                 path = uri.LocalPath;
                 folder = Path.GetDirectoryName(path);
                 entry = Path.GetFileName(path);
+                offline = source.Text is null;
                 try
                 {
                     var info = new FileInfo(path);
@@ -107,7 +116,7 @@ public sealed class HtmlSource : MediaSource
                 }
             }
 
-            long revision = path is null ? 0 : FileVersions.Get(path, stamp);
+            long revision = path is null ? 0 : source.Text is { } text ? FileVersions.Get(text) : FileVersions.Get(path, stamp);
             bool changed = !Equals(_loadedUri, source.HasUri ? source.Uri : null) || _stamp != stamp || ReloadRequested
                 || offline != IsOffline || revision != Revision;
             if (!changed)
@@ -119,6 +128,7 @@ public sealed class HtmlSource : MediaSource
             _stamp = stamp;
             Folder = folder;
             EntryFile = entry;
+            Text = source.Text;
             IsOffline = offline;
             Revision = revision;
             Version++;
@@ -136,6 +146,11 @@ public sealed class HtmlSource : MediaSource
         private static readonly Lock s_lock = new();
         private static readonly Dictionary<string, Entry> s_entries = new(StringComparer.Ordinal);
         private static long s_last;
+        private static readonly ConditionalWeakTable<string, StrongBox<long>> s_texts = [];
+        private static long s_lastText;
+
+        // The same text has one number for as long as somebody holds it.
+        public static long Get(string text) => s_texts.GetValue(text, static _ => new StrongBox<long>(Interlocked.Decrement(ref s_lastText))).Value;
 
         public static long Get(string path, long stamp)
         {

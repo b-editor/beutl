@@ -619,6 +619,26 @@ public sealed class MobilePreviewTests
         public void Dispose() => IsDisposed = true;
     }
 
+    // Is done at once. A computer without an encoder for 10-bit VP9 would give up HDR after the first picture, which empties the cache, and one
+    // without any would end the sharing.
+    private sealed class InstantEncoder(MobilePreviewServer.StreamSettings settings) : IPreviewEncoder
+    {
+        public bool Relayed => settings.Relayed;
+
+        public bool Background => settings.Background;
+
+        public static IPreviewEncoder Create(int width, int height, bool hdr, MobilePreviewServer.StreamSettings settings) => new InstantEncoder(settings);
+
+        public static IPreviewEncoder CreateAudio() => new InstantEncoder(default);
+
+        public Task<Task<byte[]>> BeginEncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken cancellationToken)
+            => Task.FromResult(Task.FromResult(new byte[] { 0x10, 0, 1 }));
+
+        public void Dispose()
+        {
+        }
+    }
+
     [Test]
     public void A_background_stream_takes_a_small_picture()
     {
@@ -872,7 +892,7 @@ public sealed class MobilePreviewTests
         var oldMode = config.ToneMappingMode.Value;
         bool oldHdr = config.UseHdrPreview.Value;
         bool oldCache = config.IsFrameCacheEnabled.Value;
-        var mobile = new MobilePreviewTabViewModel(editor);
+        var mobile = new MobilePreviewTabViewModel(editor) { CreateEncoder = InstantEncoder.Create, CreateAudioEncoder = InstantEncoder.CreateAudio };
         try
         {
             config.UseHdrPreview.Value = false;
@@ -975,7 +995,7 @@ public sealed class MobilePreviewTests
                 Fill = { Value = new SolidColorBrush(Colors.White) },
                 FilterEffect = { Value = new ColorGrading { Exposure = { Value = 2 } } }
             }, MediaTime.Zero, MediaTime.FromSeconds(10));
-            await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { });
+            await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { }, InstantEncoder.Create);
             await OfferViewer(server, "phone", true);
             Assert.That(server.HasViewer, Is.True);
             using var mobile = new MobilePreviewPlayer(editor.Player, server);

@@ -538,7 +538,7 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             }
             else
             {
-                handler = new FileResourceHandler(events.Files.Resolve(url!));
+                handler = events.Files.Open(url!);
             }
 
             // The handler lives as long as CEF keeps its reference; the one it started with is handed over.

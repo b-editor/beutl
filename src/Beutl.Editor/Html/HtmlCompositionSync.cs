@@ -155,6 +155,20 @@ internal sealed partial class HtmlCompositionSync : IDisposable
         return new Unsubscribe(() => Interlocked.Decrement(ref _suppressed));
     }
 
+    /// <summary>The text of each composition as it was last read or written, by the path of its file.</summary>
+    public IReadOnlyDictionary<string, string> Texts
+    {
+        get
+        {
+            lock (_gate)
+            {
+                // Of a composition that has only copies of clips here, nothing but what they show is known.
+                return _placements.Values.Select(placement => (placement.Path, Text: placement.LastText ?? placement.ShownText))
+                    .Where(item => item.Text is not null).ToDictionary(item => item.Path, item => item.Text!, PathComparer);
+            }
+        }
+    }
+
     /// <summary>The files whose compositions have elements in the scene.</summary>
     public IReadOnlyList<string> Paths
     {

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Animation;
 using Beutl.Audio.Graph;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
@@ -24,6 +25,8 @@ public sealed partial class TimeStretchEffect : AudioEffect
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(DefaultSpeed);
 
     internal override bool ChangesSpeed => true;
+
+    internal override double? SpeedFactor => AnimationSampler.IsAnimated(Speed) ? null : Normalize(Speed.Value) / 100d;
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {

@@ -379,6 +379,28 @@ public sealed class HtmlFrameServiceTests
     }
 
     [Test]
+    public void The_length_of_an_earlier_text_is_not_that_of_the_file()
+    {
+        var provider = new FakeHtmlPageProvider { DurationOf = LengthOf };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        HtmlPageRequest earlier = Request() with { EntryText = "<html>" };
+
+        service.GetFrame(earlier, -1, 0, 30, Three, CancellationToken.None).Release();
+        bool isKnownBefore = service.TryGetKnownDuration("folder", "index.html", Three, out _) || service.TryGetKnownDuration("folder", "index.html", out _);
+        Frame(service, 0, Eight).Release();
+        service.GetFrame(earlier, -1, 1, 30, Three, CancellationToken.None).Release();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isKnownBefore, Is.False);
+            Assert.That(service.TryGetKnownDuration("folder", "index.html", out double seconds), Is.True);
+            Assert.That(seconds, Is.EqualTo(8));
+            Assert.That(service.TryGetKnownDuration("folder", "index.html", Three, out _), Is.False);
+            Assert.That(provider.Opened.Select(request => request.EntryText), Is.EqualTo(new[] { "<html>", null }), "Each is a page.");
+        }
+    }
+
+    [Test]
     public void A_question_about_the_clips_with_new_values_learns_the_length_for_them()
     {
         var provider = new FakeHtmlPageProvider

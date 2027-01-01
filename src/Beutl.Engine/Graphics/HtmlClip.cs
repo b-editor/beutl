@@ -469,7 +469,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 return null;
             }
 
-            return new HtmlPageRequest(folder, entry, width, height, PageScale(outputScale, width, height));
+            return new HtmlPageRequest(folder, entry, width, height, PageScale(outputScale, width, height)) { EntryText = Source.Text };
         }
 
         // A page is drawn at the density it is shown at, so its text stays sharp in a zoomed or enlarged output.
@@ -907,7 +907,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 return;
             }
 
-            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
+            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height)) { EntryText = source.Text };
 
             // A clip that is drawn with the clips next to it asks for all of them in one render, and only the lowest of them does.
             HtmlClipSet? parts = _group?.Clips ?? HtmlClipSet.FromClipId(ClipId);

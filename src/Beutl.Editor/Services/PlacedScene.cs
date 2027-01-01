@@ -60,8 +60,8 @@ internal static class PlacedScene
         MediaTime? found = content switch
         {
             SceneDrawable drawable => drawable.CreateInputContext(scene, time).Time,
-            SceneSound sound when !sound.Speed.HasExpression && !AnimationSampler.IsAnimated(sound.Speed) && !sound.OffsetPosition.HasExpression
-                => scene.FromWindowTime(MediaTime.FromSeconds((time - sound.Start).ToSeconds() * sound.Speed.Value / 100) + sound.OffsetPosition.Value),
+            SceneSound { EffectSpeedFactor: { } faster } sound when !sound.Speed.HasExpression && !AnimationSampler.IsAnimated(sound.Speed) && !sound.OffsetPosition.HasExpression
+                => scene.FromWindowTime(MediaTime.FromSeconds((time - sound.Start).ToSeconds() * faster * sound.Speed.Value / 100) + sound.OffsetPosition.Value),
             _ => null,
         };
         return found is not { } exact ? null

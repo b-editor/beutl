@@ -24,6 +24,9 @@ public sealed class HtmlPageOptions
     /// <summary>The page's HTML file inside <see cref="RootDirectory"/>.</summary>
     public string EntryFile { get; init; } = "index.html";
 
+    /// <summary>What the page loads in place of what <see cref="EntryFile"/> holds, or null for the file itself.</summary>
+    public string? EntryText { get; init; }
+
     /// <summary>The size the page lays out at, in CSS pixels.</summary>
     public required int Width { get; init; }
 
@@ -261,6 +264,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 {
                     RootDirectory = options.RootDirectory,
                     EntryFile = options.EntryFile,
+                    EntryText = options.EntryText,
                     Width = options.Width,
                     Height = options.Height,
                     DeviceScaleFactor = scale,

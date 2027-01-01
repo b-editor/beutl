@@ -16,7 +16,8 @@ internal sealed record PageOptions(
     string? VariablesJson,
     TimeSpan ReadyTimeout,
     TimeSpan FrameTimeout,
-    bool SharedTextures = false);
+    bool SharedTextures = false,
+    string? EntryText = null);
 
 /// <summary>What opening a page learned about it.</summary>
 internal sealed record PageInfo(
@@ -1152,7 +1153,7 @@ internal sealed class PageSession : IPageEvents
     public PageSession(PageOptions options)
     {
         _options = options;
-        _files = new PageFiles(options.RootDirectory, options.EntryFile);
+        _files = new PageFiles(options.RootDirectory, options.EntryFile) { EntryText = options.EntryText };
         _client = new PageClient(this);
         _observer = new DevToolsObserver(this);
     }
@@ -1198,7 +1199,7 @@ internal sealed class PageSession : IPageEvents
     public async Task<PageInfo> OpenAsync(CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
-        if (!File.Exists(Path.Combine(_files.RootDirectory, _files.EntryFile.Replace('/', Path.DirectorySeparatorChar))))
+        if (_files.EntryText is null && !File.Exists(Path.Combine(_files.RootDirectory, _files.EntryFile.Replace('/', Path.DirectorySeparatorChar))))
         {
             throw new FileNotFoundException("The page's HTML file does not exist.", Path.Combine(_files.RootDirectory, _files.EntryFile));
         }
