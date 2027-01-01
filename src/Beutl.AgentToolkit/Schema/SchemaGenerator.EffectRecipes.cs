@@ -72,7 +72,8 @@ public sealed partial class SchemaGenerator
 
     private EffectRecipeSpec[] CreateEffectRecipeSpecs()
     {
-        const string duplicateInputHint = "Apply to a COPY, never the original. Call duplicate_object: the copy of a direct Element.Objects drawable is an Element of its own, drawn right over the original for the same time. Apply this recipe's drawable patch to the returned ObjectId inside the returned ElementId. The copy blends with everything behind it, which shows most with Multiply; to blend it with the original alone, take both rows into a DrawableGroup through a PortalObject (see get_examples insert-camera-rig-portal). For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to copy inside the existing group, and apply the patch at the copy's actual path from read_document, preserving all parent groups.";
+        const string duplicateInputHint = "Apply to a COPY, never the original. Call duplicate_object: the copy of a direct Element.Objects drawable is an Element of its own, drawn right over the original for the same time. Apply this recipe's drawable patch to the returned ObjectId inside the returned ElementId. For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to copy inside the existing group, and apply the patch at the copy's actual path from read_document, preserving all parent groups.";
+        const string backdropHint = "The copy blends with everything behind it. To blend it with the original alone, take both rows into a DrawableGroup through a PortalObject (see get_examples insert-camera-rig-portal).";
         EffectRecipeSpec[] curated =
         [
             CreateEffectRecipe(
@@ -92,6 +93,7 @@ public sealed partial class SchemaGenerator
                 blendMode: BlendMode.Plus,
                 opacity: 60f,
                 duplicateInputHint,
+                backdropHint,
                 "Lower Opacity (e.g. 35-50) or switch BlendMode to Screen (14) for bright footage that blows out; BlendMode 12 is Plus (additive)."),
             CreateEffectRecipe(
                 "screen-light-leak",
@@ -103,6 +105,7 @@ public sealed partial class SchemaGenerator
                 blendMode: BlendMode.Screen,
                 opacity: 50f,
                 duplicateInputHint,
+                backdropHint,
                 "BlendMode 14 is Screen; it cannot exceed white, making it the safe choice for bright content that would blow out under Plus."),
             CreateEffectRecipe(
                 "multiply-contrast-glaze",
@@ -114,6 +117,7 @@ public sealed partial class SchemaGenerator
                 blendMode: BlendMode.Multiply,
                 opacity: 50f,
                 duplicateInputHint,
+                "Then group the original and the copy, or the glaze darkens what is behind them too: on the row right before the original's, add an Element for the same time that holds PortalObject(Count=2, Clear=false) and then a DrawableGroup with empty Children. Where that row is taken, first raise the ZIndex of the original, the copy and the Elements drawn over them by one. A copy made with wrapInGroup=true is in a group already. See get_examples insert-camera-rig-portal.",
                 "This is the self-composite darkening glaze part; for darker edges, add the Vignette effect instead of painting a dark radial fill."),
             CreateEffectRecipe(
                 "chromatic-aberration-lite",

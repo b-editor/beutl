@@ -1529,6 +1529,7 @@ public sealed class SchemaGenerationTests
             Assert.That(multiplyJson, Does.Contain("\"BlendMode\":24"));
             Assert.That(multiplyJson, Does.Contain("\"Opacity\":50"));
             Assert.That(multiply.Notes, Has.Some.Contains($"add the {nameof(Vignette)} effect"));
+            Assert.That(multiply.Notes, Has.Some.Contains("PortalObject(Count=2"), "Without a group it darkens what is behind it.");
             Assert.That(chromatic.EffectNames, Is.EqualTo(new[] { nameof(LensChromaticAberration) }));
             Assert.That(ContainsDiscriminator(chromatic.Patch, IdentityHelper.WriteDiscriminator(typeof(LensChromaticAberration))), Is.True);
             Assert.That(chromaticJson, Does.Not.Contain("BlendMode"));
