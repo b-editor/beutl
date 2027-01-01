@@ -2375,6 +2375,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>选中位置带有关键帧的元素时，显示其运动路径。</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>自动渲染掉帧的部分</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>在您没有操作时，渲染播放中掉帧的部分。</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>转到此时间</value>
   </data>

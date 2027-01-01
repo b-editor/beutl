@@ -353,6 +353,8 @@ public partial class MainViewModel
         if (!isLast)
             return;
 
+        // The editors have handed their frames over.
+        await Task.Run(_app.DisposeFrameStore);
         try
         {
             await _app.DisposeProxyMediaServicesAsync();

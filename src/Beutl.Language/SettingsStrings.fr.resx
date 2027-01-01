@@ -189,10 +189,22 @@
     <value>Préréglage sélectionné par défaut dans l'onglet d'outils Proxys.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Octets maximum</value>
+    <value>Limite de mémoire</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Le nombre de caches sera ajusté pour ne pas dépasser ce nombre d'octets.</value>
+    <value>Ce qui ne tient pas est placé sur le disque.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Limite de stockage</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Les images les moins récemment utilisées sont supprimées lorsque leur total dépasse cette taille. Avec 0, aucune n’est enregistrée.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Emplacement de stockage</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>Le dossier dans lequel les images rendues sont enregistrées.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Échelle</value>

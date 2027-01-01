@@ -189,10 +189,22 @@
     <value>Ustawienie wybrane domyślnie na karcie narzędzia Proxy.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Maksymalna liczba bajtów</value>
+    <value>Limit pamięci</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Liczba pamięci podręcznych zostanie dostosowana tak, aby nie przekraczała tej liczby bajtów.</value>
+    <value>To, co się nie mieści, trafia na dysk.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Limit miejsca na dysku</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Najdawniej używane klatki są usuwane, gdy łącznie przekroczą ten rozmiar. Przy 0 żadne nie są zapisywane.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Miejsce zapisu na dysku</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>Folder, w którym zapisywane są wyrenderowane klatki.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Skala</value>

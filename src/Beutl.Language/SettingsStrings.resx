@@ -234,12 +234,24 @@
     <comment/>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Maximum bytes</value>
+    <value>Memory limit</value>
     <comment/>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>The number of caches will be adjusted so that it does not exceed this number of bytes.</value>
+    <value>What does not fit goes to the storage.</value>
     <comment/>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Storage limit</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Frames that were used least recently are deleted when their total exceeds this size. With 0, none are stored.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Storage location</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>The folder that rendered frames are stored in.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Scale</value>

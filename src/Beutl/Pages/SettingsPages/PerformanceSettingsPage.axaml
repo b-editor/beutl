@@ -47,6 +47,16 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:Strings.RenderSkippedParts_Description}"
+                                                  Header="{x:Static lang:Strings.RenderSkippedParts}"
+                                                  local:SettingsSyncRow.Keys="Editor.RenderSkippedParts">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch Classes="left"
+                                              IsChecked="{CompiledBinding RendersSkippedParts.Value}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.EnableFrameCache}" local:SettingsSyncRow.Keys="Editor.IsFrameCacheEnabled">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
@@ -66,6 +76,30 @@
                                                    Text="MB" />
                                     </TextBox.InnerRightContent>
                                 </TextBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FrameStorageMaxSize_Description}"
+                                                  Header="{x:Static lang:SettingsStrings.FrameStorageMaxSize}"
+                                                  local:SettingsSyncRow.Keys="Editor.FrameStorageMaxSize">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <TextBox MinWidth="250" Text="{Binding FrameStorageMaxSize.Value}">
+                                    <TextBox.InnerRightContent>
+                                        <TextBlock Margin="8,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="GiB" />
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FrameStoragePath_Description}" Header="{x:Static lang:SettingsStrings.FrameStoragePath}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <!--  A path is only complete at the end, and an empty one becomes the default.  -->
+                                <TextBox x:Name="FrameStoragePathBox"
+                                         MinWidth="250"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding FrameStoragePath.Value, UpdateSourceTrigger=LostFocus}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 

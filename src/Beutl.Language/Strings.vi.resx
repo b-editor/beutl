@@ -2572,6 +2572,12 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Hiển thị đường đi của phần tử được chọn có các khung hình chính cho thuộc tính vị trí.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Tự động kết xuất các khung hình bị rớt</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Kết xuất những phần bị rớt khung hình khi phát, trong lúc bạn không thao tác.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Đến thời điểm này</value>
   </data>

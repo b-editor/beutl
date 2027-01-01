@@ -230,12 +230,24 @@
     <comment/>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>最大バイト数</value>
+    <value>メモリの上限</value>
     <comment/>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>このバイト数を超えないようにキャッシュ数を調整します。</value>
+    <value>超えた分は、ストレージに移します。</value>
     <comment/>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>ストレージの上限</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>超えると、最も使われていないフレームから削除します。0 にすると保存しません。</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>ストレージの保存場所</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>レンダリングしたフレームを保存するフォルダーです。</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>スケール</value>

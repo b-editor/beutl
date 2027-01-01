@@ -1,9 +1,12 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
@@ -91,6 +94,54 @@ public class SettingsDialogTests
             (telemetry.Beutl_Application.Value, telemetry.Beutl_PackageManagement.Value,
                 telemetry.Beutl_Api_Client.Value, telemetry.Beutl_Logging.Value) = previousTelemetry;
             configuration.GraphicsConfig.SelectedGpuName.Value = previousGpu;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_folder_of_the_rendered_frames_counts_once_its_box_is_left_or_the_dialog_is_closed()
+    {
+        await TestReset.ResetShellAsync();
+        IProperty<string> path = TestShell.Configuration.EditorConfig.FrameStoragePath;
+        string root = TestShell.NewWorkspace("frame-storage-path");
+        SettingsDialogViewModel viewModel = TestShell.MainViewModel.CreateSettingsDialog();
+        var dialog = HeadlessAppWindow.Create(() => new SettingsDialog());
+        dialog.DataContext = viewModel;
+        try
+        {
+            dialog.Show();
+            dialog.FindControl<FAFrame>("frame")!.Navigate(typeof(PerformanceSettingsPage), viewModel.Performance);
+            HeadlessTestHelpers.Render(2);
+            var box = dialog.GetVisualDescendants().OfType<TextBox>().Single(static box => box.Name == "FrameStoragePathBox");
+
+            Type(box, Path.Combine(root, "first"));
+            Assert.That(path.Value, Is.EqualTo(EditorConfig.DefaultFrameStoragePath), "It is still being typed.");
+            dialog.GetVisualDescendants().OfType<ToggleSwitch>().First().Focus();
+            Assert.That(path.Value, Is.EqualTo(Path.Combine(root, "first")));
+
+            Type(box, string.Empty);
+            dialog.GetVisualDescendants().OfType<ToggleSwitch>().First().Focus();
+            Assert.That(path.Value, Is.EqualTo(EditorConfig.DefaultFrameStoragePath));
+
+            Type(box, Path.Combine(root, "second"));
+        }
+        finally
+        {
+            dialog.Close();
+            HeadlessTestHelpers.Settle();
+            viewModel.Dispose();
+        }
+
+        Assert.That(path.Value, Is.EqualTo(Path.Combine(root, "second")));
+        path.Value = string.Empty;
+
+        void Type(TextBox box, string text)
+        {
+            box.BringIntoView();
+            box.Focus();
+            box.SelectAll();
+            if (text.Length == 0) box.Clear();
+            else dialog.KeyTextInput(text);
+            HeadlessTestHelpers.Render(1);
         }
     }
 

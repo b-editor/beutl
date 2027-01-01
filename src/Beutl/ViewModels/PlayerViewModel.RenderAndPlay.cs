@@ -80,6 +80,7 @@ public partial class PlayerViewModel
         if (range.StartFrame >= range.EndFrame) return;
 
         ClearRenderingStatus();
+        CancelIdleRendering();
         FinishMatteTools();
         // Decides how large the kept frames are, and drops those of another size.
         UpdatePreviewSurfaceSize();
@@ -182,7 +183,7 @@ public partial class PlayerViewModel
             if (cache.Contains(frame))
             {
                 // What the next one takes, which must not push out one of these.
-                frameBytes = Math.Max(frameBytes, cache.CalculateByteCount(frame, frame + 1));
+                frameBytes = Math.Max(frameBytes, cache.GetByteCount(frame));
                 continue;
             }
 
@@ -191,6 +192,8 @@ public partial class PlayerViewModel
                 rendering.IsFull = true;
                 return;
             }
+
+            if (!await cache.WaitForStoreAsync(rendering.Ended)) return;
 
             // Each frame is a job of its own, so that what the preview asks for waits for one frame at most.
             RenderedFrame? drawn = await RenderThread.Dispatcher.InvokeAsync(() => DrawFrame(rendering, frame, rate));
@@ -207,8 +210,9 @@ public partial class PlayerViewModel
             });
             if (rendering.State != RangeRenderingState.Running) return;
 
-            long bytes = cache.CalculateByteCount(frame, frame + 1);
-            if (bytes == 0 && cache.Invalidations == drawn.Invalidations)
+            _editViewModel.RememberFrames();
+            long bytes = cache.GetByteCount(frame);
+            if (bytes == 0 && cache.Invalidations == drawn.Invalidations && !cache.Contains(frame))
             {
                 rendering.IsFull = true;
                 return;
@@ -351,7 +355,11 @@ public partial class PlayerViewModel
     // Changed on the UI thread, except for State.
     private sealed class RangeRendering(PlaybackRange range, FrameCacheManager cache)
     {
+        private readonly CancellationTokenSource _ended = new();
         private int _state;
+
+        // Canceled when no further frame is wanted.
+        public CancellationToken Ended => _ended.Token;
 
         public PlaybackRange Range { get; } = range;
 
@@ -371,8 +379,15 @@ public partial class PlayerViewModel
         public bool IsFull { get; set; }
 
         public void PlayReady()
-            => Interlocked.CompareExchange(ref _state, (int)RangeRenderingState.PlaysReady, (int)RangeRenderingState.Running);
+        {
+            Interlocked.CompareExchange(ref _state, (int)RangeRenderingState.PlaysReady, (int)RangeRenderingState.Running);
+            _ended.Cancel();
+        }
 
-        public void Cancel() => Interlocked.Exchange(ref _state, (int)RangeRenderingState.Canceled);
+        public void Cancel()
+        {
+            Interlocked.Exchange(ref _state, (int)RangeRenderingState.Canceled);
+            _ended.Cancel();
+        }
     }
 }

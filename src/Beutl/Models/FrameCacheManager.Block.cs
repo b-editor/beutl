@@ -27,21 +27,17 @@ public partial class FrameCacheManager
         int expect = 0;
         int count = 0;
         bool isLocked = false;
-        IEnumerable<KeyValuePair<int, CacheEntry>> items
-            = start == int.MinValue && end == int.MaxValue
-                ? _entries
-                : GetRange(_entries, start, end);
 
-        foreach ((int key, CacheEntry item) in items)
+        foreach ((int key, bool isItemLocked) in GetReadyFrames(start, end))
         {
             if (blockStart == -1)
             {
                 blockStart = key;
-                isLocked = item.IsLocked;
+                isLocked = isItemLocked;
                 expect = key;
             }
 
-            if (expect == key && isLocked == item.IsLocked)
+            if (expect == key && isLocked == isItemLocked)
             {
                 count++;
                 expect = key + 1;
@@ -51,7 +47,7 @@ public partial class FrameCacheManager
                 list.Add(new(blockStart, count, isLocked));
 
                 blockStart = key;
-                isLocked = item.IsLocked;
+                isLocked = isItemLocked;
                 expect = key + 1;
                 count = 1;
             }
@@ -63,6 +59,32 @@ public partial class FrameCacheManager
         }
 
         return [.. list];
+    }
+
+    // Under _lock. In order, with those that are only on the disk.
+    private IEnumerable<(int Frame, bool IsLocked)> GetReadyFrames(int start, int end)
+    {
+        IEnumerable<KeyValuePair<int, CacheEntry>> items
+            = start == int.MinValue && end == int.MaxValue
+                ? _entries
+                : GetRange(_entries, start, end);
+        int[] stored = Frames?.GetFrames(GetShape()) ?? [];
+        int next = 0;
+        foreach ((int frame, CacheEntry entry) in items)
+        {
+            for (; next < stored.Length && stored[next] < frame; next++)
+            {
+                if (start <= stored[next]) yield return (stored[next], false);
+            }
+
+            if (next < stored.Length && stored[next] == frame) next++;
+            yield return (frame, entry.IsLocked);
+        }
+
+        for (; next < stored.Length; next++)
+        {
+            if (start <= stored[next] && stored[next] < end) yield return (stored[next], false);
+        }
     }
 
     public void UpdateBlocks()

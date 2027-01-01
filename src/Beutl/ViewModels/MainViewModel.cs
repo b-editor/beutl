@@ -105,6 +105,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         ExitPrompt = new RunningOutputsExitPrompt(_editorService);
         _editorService.PlaybackStarted = app.PauseOtherWindows;
         _editorService.FrameCacheBudget = app.FrameCacheBudget;
+        _editorService.FrameStoreFactory = () => app.FrameStore;
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
         _editorService.ApiApplication = _beutlClients;
         _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, _app.SessionId);

@@ -2375,6 +2375,12 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Muestra la trayectoria del elemento seleccionado cuando su posición tiene fotogramas clave.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Renderizar automáticamente los fotogramas omitidos</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Renderiza las partes en las que se omitieron fotogramas durante la reproducción mientras no haces nada.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Ir a este momento</value>
   </data>

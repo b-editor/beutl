@@ -99,7 +99,9 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
 
     public void ClearCache()
     {
-        _editViewModel.FrameCacheManager.Value?.Clear();
+        // Otherwise they are rendered again in a moment.
+        _editViewModel.Player.SkippedFrames.Forget(int.MinValue, int.MaxValue);
+        _editViewModel.FrameCacheManager.Value?.RemoveAll();
     }
 
     public void LockCache(int startFrame, int endFrame)
@@ -114,7 +116,8 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
 
     public void DeleteCache(int startFrame, int endFrame)
     {
-        _editViewModel.FrameCacheManager.Value?.DeleteAndUpdateBlocks([(startFrame, endFrame)]);
+        _editViewModel.Player.SkippedFrames.Forget(startFrame, endFrame);
+        _editViewModel.FrameCacheManager.Value?.Remove(startFrame, endFrame);
     }
 
     public long CalculateCacheByteCount(int startFrame, int endFrame)

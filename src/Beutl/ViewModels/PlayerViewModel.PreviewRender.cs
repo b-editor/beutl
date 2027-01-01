@@ -147,6 +147,8 @@ public partial class PlayerViewModel
 
     private void QueueRender(bool coalesceSceneEdits = false)
     {
+        // What changes the frame that is shown can have dropped others.
+        Rest();
         CancellationTokenSource? previousCts;
         lock (_renderRequestLock)
         {

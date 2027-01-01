@@ -189,10 +189,22 @@
     <value>Пресет, выбранный по умолчанию на вкладке инструментов «Прокси».</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Максимум байт</value>
+    <value>Лимит памяти</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Число кэшей будет подстраиваться так, чтобы не превышать это число байт.</value>
+    <value>То, что не помещается, переносится на диск.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Лимит места на диске</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Наименее недавно использованные кадры удаляются, когда их общий размер превышает это значение. При 0 кадры не сохраняются.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Папка на диске</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>Папка, в которой сохраняются отрендеренные кадры.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Масштаб</value>

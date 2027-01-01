@@ -234,12 +234,24 @@
     <comment />
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>最大字节数</value>
+    <value>内存上限</value>
     <comment />
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>缓存数量将进行调整，使其不超过此字节数。</value>
+    <value>超出的部分会移到存储空间。</value>
     <comment />
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>存储上限</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>总大小超过此值时，将删除最久未使用的帧。设为 0 时不保存。</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>存储位置</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>保存已渲染帧的文件夹。</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>缩放</value>
