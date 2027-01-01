@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using Beutl.Engine;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 
@@ -52,6 +53,75 @@ internal static class DuplicateHelper
 
             // Something in a group can be linked with an element outside it.
             targets = FindWithGroupSiblings(scene, withContents.Select(element => element.Id.Value));
+        }
+    }
+
+    // Adds a copy of obj, one of element's objects, as an element of its own that is drawn right over element: for the same time,
+    // with the same transitions and matte, and in the same groups. What is drawn over element is drawn over the copy too. The
+    // caller owns the history transaction.
+    internal static (Element Element, EngineObject Object) AddCopyOf(Scene scene, Element element, EngineObject obj)
+    {
+        // The other objects go before the Ids are renewed, so that a reference to one of them still finds the original.
+        Element alone = ObjectRegeneration.CopyForMove(element);
+        EngineObject kept = alone.Objects[element.Objects.IndexOf(obj)];
+        alone.Objects.Clear();
+        alone.AddObject(kept);
+        foreach (ElementMarker marker in alone.Markers.Where(marker => marker.TargetsProperty && marker.FindTarget(alone) is null).ToArray())
+            alone.Markers.Remove(marker);
+        ObjectRegenerator.Regenerate(alone, out Element copy);
+
+        // A group is copied behind what it holds, or the copy would be a part of it.
+        int row = (int)Math.Min(GroupElement.Of(element)?.LastLayer ?? element.ZIndex.Value, int.MaxValue - 1) + 1;
+        copy.ZIndex.Value = row;
+        GroupElement[] holders = [.. scene.GroupElements.Where(group => group.Holds(element))];
+        // A matte on the nearest row keeps the one it has, though the copy can be nearer.
+        int? matteRow = !copy.HasTrackMatte ? null
+            : copy.MatteSourceKind.Value == MatteSourceKind.Layer ? copy.MatteSourceZIndex.Value
+            : FindNearestMatteRow(element);
+        (Element Matte, int Row)[] mattes =
+        [
+            .. from other in scene.Children
+               where other.HasTrackMatte && other.Range.Intersects(element.Range) && !scene.IsElementLocked(other)
+               let nearest = FindNearestMatteRow(other)
+               where nearest is not null && nearest < row != other.ZIndex.Value < row
+               select (other, nearest.Value)
+        ];
+
+        SceneRowInsertion? insertion = null;
+        if (scene.IsLayerLocked(row) || scene.ElementIndex.Overlaps(row, copy.Range)
+            || scene.GroupElements.Any(group => group.Span.Holds(copy, row, copy.Range) != group.Holds(element)))
+        {
+            insertion = new SceneRowInsertion(scene, row, 1, new HashSet<Element>());
+            if (insertion.CanApply)
+            {
+                insertion.Apply();
+                foreach (GroupElement holder in holders.Where(holder => holder.CanResize && holder.LastLayer < row))
+                    holder.Portal.Count.Value = row - holder.Layer;
+            }
+            else
+            {
+                insertion = null;
+                copy.ZIndex.Value = ElementPlacementHelper.FindFreeLayer(scene, [copy], row)
+                    ?? throw new InvalidOperationException("No free layer was found for the copy.");
+            }
+        }
+
+        if (matteRow is { } source) SetMatteRow(copy, source);
+        foreach ((Element matte, int nearest) in mattes) SetMatteRow(matte, nearest);
+
+        if (scene.Uri is { } uri) copy.Uri = ElementFileNaming.GetUri(uri, copy.Id.Value);
+        scene.AddChild(copy, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        return (copy, copy.Objects[^1]);
+
+        int? FindNearestMatteRow(Element matte)
+            => matte.MatteSourceKind.Value == MatteSourceKind.Layer
+                ? null
+                : matte.GetMatteSourceZIndex(scene, matte.Start.Value > element.Start.Value ? matte.Start.Value : element.Start.Value);
+
+        void SetMatteRow(Element matte, int nearest)
+        {
+            matte.MatteSourceKind.Value = MatteSourceKind.Layer;
+            matte.MatteSourceZIndex.Value = insertion?.GetRow(nearest) ?? nearest;
         }
     }
 

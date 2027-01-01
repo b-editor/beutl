@@ -484,11 +484,10 @@ public sealed class AgentTimeInputTests
         });
     }
 
-    // duplicate_object puts the flick counts of a copy into the document it applies; they keep their exact value.
     [Test]
     public void Duplicating_an_object_keeps_the_exact_flicks_of_its_keyframes()
     {
-        (EditTools tools, _, Element element) = CreateSceneWithRect();
+        (EditTools tools, Scene scene, Element element) = CreateSceneWithRect();
         var rect = (RectShape)element.Objects.Single();
         var animation = new KeyFrameAnimation<float>();
         // Off every tick and frame, so that only flicks read as flicks give these back.
@@ -499,7 +498,7 @@ public sealed class AgentTimeInputTests
         ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(rect.Id.Value.ToString());
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var copy = (RectShape)element.Objects[1];
+        var copy = (RectShape)scene.FindById(Guid.Parse(result.Value!.ObjectId))!;
         Assert.That(
             copy.Opacity.GetKeyFrameAnimation()!.KeyFrames.Select(keyFrame => keyFrame.KeyTime.Value.Flicks),
             Is.EqualTo(new long[] { 987_654_321, 1_234_567_891 }));

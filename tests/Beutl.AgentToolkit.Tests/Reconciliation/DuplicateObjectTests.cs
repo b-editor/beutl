@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -16,7 +17,7 @@ namespace Beutl.AgentToolkit.Tests.Reconciliation;
 public sealed class DuplicateObjectTests
 {
     [Test]
-    public void Duplicate_object_appends_copy_with_fresh_ids()
+    public void Duplicate_object_puts_a_copy_with_fresh_ids_into_an_element_over_the_original()
     {
         Scene scene = TestWorkspace.CreateScene();
         Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
@@ -40,22 +41,27 @@ public sealed class DuplicateObjectTests
         ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(originalRectId.ToString());
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var copy = (RectShape)element.Objects[1];
+        Element added = scene.Children.Single(item => item != element);
+        var copy = (RectShape)added.Objects.Single();
         var copyGroup = (FilterEffectGroup)copy.FilterEffect.Value!;
 
         Assert.Multiple(() =>
         {
             Assert.That(result.Value!.Valid, Is.True);
-            Assert.That(element.Objects, Has.Count.EqualTo(2));
-            Assert.That(element.Objects[0].Id.Value, Is.EqualTo(originalRectId));
+            Assert.That(element.Objects, Is.EqualTo(new[] { rect }));
+            Assert.That((added.Range, added.ZIndex.Value), Is.EqualTo((element.Range, element.ZIndex.Value + 1)));
+            Assert.That(added.Uri, Is.Not.Null.And.Not.EqualTo(element.Uri));
             Assert.That(copy.Id.Value, Is.Not.EqualTo(originalRectId));
             Assert.That(result.Value.ObjectId, Is.EqualTo(copy.Id.Value.ToString()));
-            Assert.That(result.Value.ElementId, Is.EqualTo(element.Id.Value.ToString()));
+            Assert.That(result.Value.ElementId, Is.EqualTo(added.Id.Value.ToString()));
             Assert.That(copyGroup.Id.Value, Is.Not.EqualTo(originalGroupId));
             Assert.That(copyGroup.Children, Has.Count.EqualTo(1));
             Assert.That(copyGroup.Children[0], Is.InstanceOf<Blur>());
             Assert.That(copyGroup.Children[0].Id.Value, Is.Not.EqualTo(originalBlurId));
-            Assert.That(result.Value.CreatedIds, Is.Not.Empty);
+            Assert.That(result.Value.CreatedIds.Select(item => item.Id),
+                Is.SupersetOf(new CoreObject[] { added, copyGroup, copyGroup.Children[0] }.Select(item => item.Id.Value.ToString())));
+            Assert.That(result.Value.CreatedIds.Single(item => item.Id == result.Value.ObjectId).Path,
+                Is.EqualTo($"$/Elements[Id={added.Id.Value}]/Objects[Id={copy.Id.Value}]"));
         });
     }
 
@@ -71,7 +77,7 @@ public sealed class DuplicateObjectTests
         EditTools tools = session.CreateEditTools();
 
         ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(rect.Id.Value.ToString());
-        int afterDuplicate = element.Objects.Count;
+        int afterDuplicate = scene.Children.Count;
 
         bool undone = session.History.Undo();
 
@@ -80,9 +86,132 @@ public sealed class DuplicateObjectTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(afterDuplicate, Is.EqualTo(2));
             Assert.That(undone, Is.True);
-            Assert.That(element.Objects, Has.Count.EqualTo(1));
-            Assert.That(element.Objects[0].Id.Value, Is.EqualTo(rect.Id.Value));
+            Assert.That(scene.Children, Is.EqualTo(new[] { element }));
+            Assert.That(element.Objects, Is.EqualTo(new[] { rect }));
         });
+    }
+
+    [Test]
+    public void Duplicate_object_keeps_what_is_over_the_original_over_the_copy_and_the_copy_in_the_group()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element group = AddRow(0, new DrawableGroup()), plate = AddRow(1, new RectShape()), title = AddRow(2, new TextBlock()),
+            outside = AddRow(3, new RectShape());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 2;
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+
+        Element overPlate = Duplicate(plate);
+        Assert.That(new[] { group, plate, overPlate, title, outside }.Select(item => item.ZIndex.Value), Is.EqualTo(new[] { 0, 1, 2, 3, 4 }));
+        Element overTitle = Duplicate(title);
+        Assert.That(new[] { title, overTitle, outside }.Select(item => item.ZIndex.Value), Is.EqualTo(new[] { 3, 4, 5 }));
+        Assert.That(GroupElement.Of(group)!.Value.GetMembers(scene), Is.EquivalentTo(new[] { plate, overPlate, title, overTitle }));
+
+        Element Duplicate(Element element)
+        {
+            ToolResult<DuplicateObjectResponse> result = tools.DuplicateObject(element.Objects.Single().Id.Value.ToString());
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            return scene.Children.Single(item => item.Id.Value.ToString() == result.Value!.ElementId);
+        }
+
+        Element AddRow(int row, EngineObject obj)
+        {
+            Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), $"{row}.belm");
+            element.ZIndex.Value = row;
+            element.AddObject(obj);
+            return element;
+        }
+    }
+
+    [Test]
+    public void Duplicate_object_puts_the_copy_of_a_group_behind_the_rows_of_the_group()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element group = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), "group.belm");
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 1;
+        Element member = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        member.ZIndex.Value = 1;
+        member.AddObject(new RectShape());
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools()
+            .DuplicateObject(group.Objects.OfType<DrawableGroup>().Single().Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Element copy = scene.Children.Single(item => item != group && item != member);
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy.ZIndex.Value, Is.EqualTo(2));
+            Assert.That(copy.Objects.Select(obj => obj.GetType()), Is.EqualTo(new[] { typeof(PortalObject), typeof(DrawableGroup) }));
+            Assert.That(GroupElement.Of(group)!.Value.GetMembers(scene), Is.EqualTo(new[] { member }));
+        });
+    }
+
+    [Test]
+    public void Duplicate_object_says_how_to_copy_an_object_inside_a_group()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var child = new RectShape();
+        element.AddObject(new DrawableGroup { Children = { child } });
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(child.Id.Value.ToString());
+
+        Assert.That(result.Error?.Hint, Does.Contain("wrapInGroup=true"));
+        Assert.That(scene.Children, Is.EqualTo(new[] { element }));
+    }
+
+    [Test]
+    public void Duplicate_object_keeps_its_markers_and_a_reference_to_another_object_of_the_element()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var leader = new RectShape();
+        var follower = new RectShape();
+        element.AddObject(leader);
+        element.AddObject(follower);
+        follower.Width.Expression = Expression.CreateReference<float>(leader.Id.Value, nameof(RectShape.Width));
+        foreach (RectShape shape in new[] { leader, follower })
+        {
+            var marker = new ElementMarker();
+            marker.SetTarget(shape.Height);
+            element.Markers.Add(marker);
+        }
+
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(follower.Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        var copy = (RectShape)FindCopy(scene, result.Value!);
+        Assert.That(copy.Width.Expression!.ExpressionString, Is.EqualTo(follower.Width.Expression!.ExpressionString));
+        Assert.That(copy.FindRequiredHierarchicalParent<Element>().Markers.Single().ObjectId.Value, Is.EqualTo(copy.Id.Value));
+    }
+
+    [TestCase(MatteSourceKind.Above)]
+    [TestCase(MatteSourceKind.Below)]
+    [TestCase(MatteSourceKind.Layer)]
+    public void Duplicate_object_keeps_the_matte_of_the_original_on_both(MatteSourceKind kind)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element matte = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2), "matte.belm");
+        matte.AddObject(new TextBlock());
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        element.AddObject(new RectShape());
+        (kind == MatteSourceKind.Above ? element : matte).ZIndex.Value = 1;
+        element.MatteMode.Value = MatteMode.Alpha;
+        element.MatteSourceKind.Value = kind;
+        // The copy takes this row, and the matte goes to the next one.
+        if (kind == MatteSourceKind.Layer) element.MatteSourceZIndex.Value = matte.ZIndex.Value;
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(element.Objects.Single().Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Element copy = scene.Children.Single(item => item != element && item != matte);
+        Assert.That(new[] { element, copy }.Select(item => item.GetMatteSourceZIndex(scene, MediaTime.Zero)), Is.All.EqualTo(matte.ZIndex.Value));
     }
 
     [Test]
@@ -392,7 +521,7 @@ public sealed class DuplicateObjectTests
             session.CreateEditTools().DuplicateObject(probe.Id.Value.ToString(), wrapInGroup: wrapInGroup);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        Assert.That(((SeededCopyProbe)FindCopy(element, result.Value!)).Seed.Value, Is.Not.EqualTo(probe.Seed.Value));
+        Assert.That(((SeededCopyProbe)FindCopy(scene, result.Value!)).Seed.Value, Is.Not.EqualTo(probe.Seed.Value));
     }
 
     // A copy holds a file-backed object itself, or saving it would write over the original's file.
@@ -413,7 +542,7 @@ public sealed class DuplicateObjectTests
             session.CreateEditTools().DuplicateObject(rect.Id.Value.ToString(), wrapInGroup: wrapInGroup);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        KeyFrameAnimation<float> copied = ((RectShape)FindCopy(element, result.Value!)).Width.GetKeyFrameAnimation()!;
+        KeyFrameAnimation<float> copied = ((RectShape)FindCopy(scene, result.Value!)).Width.GetKeyFrameAnimation()!;
         Assert.Multiple(() =>
         {
             Assert.That(copied.Uri, Is.Null);
@@ -422,13 +551,9 @@ public sealed class DuplicateObjectTests
         });
     }
 
-    // The copy a duplicate_object call made, on its element or in the group around the original.
-    private static EngineObject FindCopy(Element element, DuplicateObjectResponse response)
-    {
-        return element.Objects
-            .Concat(element.Objects.OfType<DrawableGroup>().SelectMany(group => group.Children))
-            .Single(item => item.Id.Value.ToString() == response.ObjectId);
-    }
+    // The copy a duplicate_object call made, in an element of its own or in the group around the original.
+    private static EngineObject FindCopy(Scene scene, DuplicateObjectResponse response)
+        => (EngineObject)scene.FindById(Guid.Parse(response.ObjectId))!;
 }
 
 // Renews its seed in a copy. A drawable, so that it can be wrapped in a group.
