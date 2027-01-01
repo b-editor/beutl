@@ -310,6 +310,7 @@ public sealed partial class ElementPanelTests
     // The first of each kind has fields, and only what these do not show has a row, where it stands in the list.
     [AvaloniaTest]
     [TestCase("TRS", "X Y S R")]
+    [TestCase("TSR", "X Y R S", Description = "Other than the usual order, so it looks different.")]
     [TestCase("TRSK", "X Y S R KX KY")]
     [TestCase("TRSD", "X Y S R D C Depth")]
     [TestCase("TTRS", "X Y [T] S R")]

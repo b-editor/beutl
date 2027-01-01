@@ -80,8 +80,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     // The fields among them.
     public IReadOnlyList<IPropertyEditorContext> Fields { get; private set; } = [];
 
-    // The transforms in the order they are shown in. A rotation and a scale that follow each other share a row, in which the
-    // scale comes first; any other order is that of the list.
+    // The transforms in the order they are shown in, which is that of the list. Only a rotation and a scale that follow each other
+    // change places in the row that they share: the usual order then has the scale on the left, and the other one the rotation,
+    // so that the two can be told apart.
     public IReadOnlyList<PlacementUnit> Units { get; private set; } = [];
 
     // The first fields of the transforms, which start a row.
