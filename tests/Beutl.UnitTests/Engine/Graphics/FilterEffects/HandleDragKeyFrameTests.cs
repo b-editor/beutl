@@ -121,7 +121,7 @@ public sealed class HandleDragKeyFrameTests
         TestContext.Out.WriteLine($"Off by {worst:P4} of the pair's move at most, the panel's split by {worstPanel:P4}.");
     }
 
-    // A new keyframe has a spline whatever the easing is, and one that no spline follows stays for the part after it.
+    // A new keyframe has a spline unless the value holds there, and an easing that no spline follows stays for the part after it.
     [Test]
     public void AnEasingThatIsNoSpline_GivesTheNewKeyframeOne()
     {
@@ -129,7 +129,7 @@ public sealed class HandleDragKeyFrameTests
         {
             foreach ((Target target, bool separate) in Handles())
             {
-                foreach (Easing easing in new Easing[] { new CubicEaseInOut(), new SpringEasing(1, 100, 12), new HoldEasing() })
+                foreach (Easing easing in new Easing[] { new CubicEaseInOut(), new SpringEasing(1, 100, 12) })
                 {
                     string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}";
                     var rig = new Rig(target, separate, easing.Copy(), s_rate);
@@ -158,7 +158,7 @@ public sealed class HandleDragKeyFrameTests
     }
 
     [Test]
-    public void WithHoldEasing_TheValueHoldsAfterTheNewKeyframe()
+    public void WithHoldEasing_TheValueHoldsUpToTheNewKeyframe()
     {
         using (Assert.EnterMultipleScope())
         {
@@ -174,9 +174,11 @@ public sealed class HandleDragKeyFrameTests
 
                 AssertAt(rig.Handle(frame), moved, combination);
                 float[] held = rig.Read(rig.At(frame));
-                Assert.That(rig.Read(rig.At(First)), Is.EqualTo(before[Index(First)]), combination);
-                for (int i = frame; i < Next; i++)
-                    Assert.That(rig.Read(rig.At(i)), Is.EqualTo(held), $"{combination}, frame {i}");
+                for (int i = First; i < Next; i++)
+                {
+                    Assert.That(rig.Read(rig.At(i)), Is.EqualTo(i < frame ? before[Index(First)] : held),
+                        $"{combination}, frame {i}");
+                }
 
                 Assert.That(rig.Read(rig.At(Next)), Is.EqualTo(before[Index(Next)]), combination);
             }
@@ -199,9 +201,8 @@ public sealed class HandleDragKeyFrameTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(edited, Is.Positive);
-            Assert.That(rig.Read(rig.At(First)), Is.EqualTo(before[Index(First)]));
-            for (int i = frame; i < Next; i++)
-                Assert.That(rig.Read(rig.At(i)), Is.EqualTo(rest), $"frame {i}");
+            for (int i = First; i < Next; i++)
+                Assert.That(rig.Read(rig.At(i)), Is.EqualTo(i < frame ? before[Index(First)] : rest), $"frame {i}");
         }
     }
 
@@ -431,12 +432,12 @@ public sealed class HandleDragKeyFrameTests
                     (IKeyFrame, Easing, object?)[] editedKeys = rig.KeyFrames();
                     float[][] edited = rig.Sample();
 
-                    // Something of the easings to give back, except for the part that goes on to hold.
+                    // Something of the easings to give back, except for what goes on to hold.
                     for (int i = 0; i < rig.Tracks.Count; i++)
                     {
                         Easing added = rig.Tracks[i].KeyFrames[2].Easing.Value;
                         Easing next = rig.Tracks[i].KeyFrames[3].Easing.Value;
-                        Assert.That(added, Is.InstanceOf<SplineEasing>(), combination);
+                        Assert.That(added, easing is HoldEasing ? Is.InstanceOf<HoldEasing>() : Is.InstanceOf<SplineEasing>(), combination);
                         Assert.That(next, easing is HoldEasing ? Is.SameAs(own[i]) : Is.Not.SameAs(own[i]), combination);
                     }
 

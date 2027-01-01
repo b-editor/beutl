@@ -11,7 +11,7 @@ internal static class KeyFrameInsertion
     // Adds a keyframe to animation at keyTime, which is on its clock and has none on that frame. It has the value that the
     // animation makes there. Without an easing, or with the default one, it gets a spline, which has handles to change it by, and
     // the parts on both sides move as the whole did. The part after it keeps an easing that no spline can follow, such as one
-    // that holds or bounces.
+    // that bounces. What holds goes on to hold on both sides.
     public static KeyFrame<T> Insert<T>(KeyFrameAnimation<T> animation, Easing? easing, MediaTime keyTime)
     {
         (IKeyFrame? previous, IKeyFrame? next) = animation.GetPreviousAndNextKeyFrame(keyTime);
@@ -24,6 +24,10 @@ internal static class KeyFrameInsertion
             {
                 case SplineEasing spline:
                     (easing, rest) = SplineEasingHelper.SplitByT(spline, (float)progress);
+                    break;
+                // A spline would make the value slide to the new keyframe once that is changed.
+                case HoldEasing hold:
+                    easing = hold.Copy();
                     break;
                 case not LinearEasing and var whole:
                     easing = KeyFrameFit.FitSpline(whole, 0, progress).Easing;
