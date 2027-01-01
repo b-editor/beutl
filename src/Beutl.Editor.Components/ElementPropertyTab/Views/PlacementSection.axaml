@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.ElementPropertyTab.Views.PlacementSection"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
@@ -13,7 +14,15 @@
              Background="Transparent">
     <!--  A right click beside the fields. They have menus of their own.  -->
     <UserControl.ContextFlyout>
-        <ui:FAMenuFlyout Placement="Pointer">
+        <ui:FAMenuFlyout Opening="MenuOpening" Placement="Pointer">
+            <!--  Only from the grip of a transform, for that one.  -->
+            <ui:FAToggleMenuFlyoutItem x:Name="visibleItem"
+                                       Click="TurnOffClick"
+                                       Text="{x:Static lang:Strings.Visible}" />
+            <ui:FAMenuFlyoutItem x:Name="deleteItem"
+                                 Click="DeleteClick"
+                                 Text="{x:Static lang:Strings.Delete}" />
+            <ui:FAMenuFlyoutSeparator x:Name="transformSeparator" />
             <ui:FAMenuFlyoutItem Click="ClearClick" Text="{x:Static lang:Strings.ClearValue}" />
         </ui:FAMenuFlyout>
     </UserControl.ContextFlyout>
@@ -62,18 +71,25 @@
             </DockPanel>
         </Grid>
 
-        <ItemsControl x:Name="fields"
-                      IsEnabled="{Binding CanEditFields.Value}"
-                      ItemsSource="{Binding Fields}">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <pev:PropertyFieldsPanel />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-        </ItemsControl>
+        <Panel>
+            <!--  Every transform in the order of the list, with the icons below the last one that has fields.  -->
+            <ItemsControl x:Name="items"
+                          controls:ItemsMotion.RevealsAddedItems="True"
+                          IsEnabled="{Binding CanEditFields.Value}"
+                          ItemsSource="{Binding Items}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <pev:PropertyFieldsPanel RowStarts="{Binding RowStarts.Value}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <!--  Takes no room: what it shows lies over the fields and the edge beside them.  -->
+            <Canvas x:Name="overlay" />
+        </Panel>
 
-        <!--  Icons alone, in the columns of the fields: what concerns X on the left and what concerns Y on the right.  -->
-        <pev:PropertyFieldsPanel x:Name="icons" Margin="0,8,0,0">
+        <!--  Icons alone, in the columns of the fields: what concerns X on the left and what concerns Y on the right. They stand
+              among the items.  -->
+        <pev:PropertyFieldsPanel x:Name="icons">
             <DockPanel x:Name="iconsX">
                 <Button x:Name="flipHorizontallyButton"
                         Margin="0,0,4,0"
@@ -111,14 +127,5 @@
                                 HorizontalAlignment="Left" />
             </DockPanel>
         </pev:PropertyFieldsPanel>
-
-        <!--  Every transform, in the order they apply, once they are more than the fields above show.  -->
-        <StackPanel x:Name="stack"
-                    Margin="0,8,0,0"
-                    IsEnabled="{Binding CanEditFields.Value}"
-                    IsVisible="{Binding ShowsStack.Value}">
-            <pev:ObjectRowList DataContext="{Binding Transform.Group.Value}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <Panel x:Name="ownRow" />
-        </StackPanel>
     </StackPanel>
 </UserControl>

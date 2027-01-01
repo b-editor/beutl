@@ -57,8 +57,8 @@ internal static class CanonicalTransformLayout
 
         if (sIdx < 0)
         {
-            tg.Children.Add(new ScaleTransform());
-            sIdx = tg.Children.Count - 1;
+            sIdx = Math.Max(rIdx, tIdx) + 1;
+            tg.Children.Insert(sIdx, new ScaleTransform());
             added = true;
         }
 
@@ -101,15 +101,16 @@ internal static class CanonicalTransformLayout
 
     /// <summary>
     /// The index at which a new child takes the place <see cref="Ensure"/> gives it: the first enabled translate goes
-    /// on top, the first enabled rotation right below it, and anything else at the end.
+    /// on top, the first enabled rotation right below it, the first enabled scale below both, and anything else at the end.
     /// </summary>
     public static int GetInsertionIndex(IReadOnlyList<Transform> children, Transform added)
     {
-        (int rIdx, _, int tIdx) = FindFirstEnabledIndices(children);
+        (int rIdx, int sIdx, int tIdx) = FindFirstEnabledIndices(children);
         return added switch
         {
             TranslateTransform when tIdx < 0 => 0,
             RotationTransform when rIdx < 0 => tIdx + 1,
+            ScaleTransform when sIdx < 0 => Math.Max(rIdx, tIdx) + 1,
             _ => children.Count,
         };
     }

@@ -1,6 +1,7 @@
 ﻿using Beutl.Composition;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -110,6 +111,17 @@ public class CanonicalTransformLayoutTests
         (TransformGroup group, _, _, _) = CreateGroup("TRS");
 
         Assert.That(CanonicalTransformLayout.GetInsertionIndex(group.Children, new SkewTransform()), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void AMissingScaleGoesBeforeWhatIsStackedOnTheOthers()
+    {
+        (TransformGroup group, _, _, _) = CreateGroup("TR");
+        group.Children.Add(new SkewTransform());
+
+        Assert.That(CanonicalTransformLayout.GetInsertionIndex(group.Children, new ScaleTransform()), Is.EqualTo(2));
+        ScaleTransform scale = CanonicalTransformLayout.Ensure(new RectShape { Transform = { Value = group } }, Context).Scale;
+        Assert.That(group.Children.IndexOf(scale), Is.EqualTo(2));
     }
 
     [Test]

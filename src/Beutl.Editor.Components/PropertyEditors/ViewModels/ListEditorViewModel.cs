@@ -402,19 +402,25 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
         Commit();
     }
 
-    public void MoveItem(int oldIndex, int newIndex)
+    public void MoveItem(int oldIndex, int newIndex) => MoveItems([(oldIndex, newIndex)]);
+
+    // One after the other, as one step of the history.
+    internal void MoveItems(IReadOnlyList<(int OldIndex, int NewIndex)> moves)
     {
         if (!IsElementEditable) return;
         PlacedSceneInputEdits.Prepare(this);
-        if (List.Value is ICoreList<TItem> coreList)
+        foreach ((int oldIndex, int newIndex) in moves)
         {
-            coreList.Move(oldIndex, newIndex);
-        }
-        else
-        {
-            var item = List.Value![oldIndex];
-            List.Value!.RemoveAt(oldIndex);
-            List.Value!.Insert(newIndex, item);
+            if (List.Value is ICoreList<TItem> coreList)
+            {
+                coreList.Move(oldIndex, newIndex);
+            }
+            else
+            {
+                var item = List.Value![oldIndex];
+                List.Value!.RemoveAt(oldIndex);
+                List.Value!.Insert(newIndex, item);
+            }
         }
 
         Commit();
