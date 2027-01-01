@@ -972,7 +972,6 @@ public class CreateNewProjectDialogTests
         return location;
     }
 
-    // Waits until the running check has been applied.
     // The files are written on the UI thread, so a network drive that does not answer held the whole app (#6219).
     [AvaloniaTest]
     public async Task The_dialog_waits_for_a_drive_that_does_not_answer()
@@ -1072,6 +1071,7 @@ public class CreateNewProjectDialogTests
         }
     }
 
+    // Waits until the running check has been applied.
     private static async Task AnsweredAsync(NewDocumentViewModel viewModel)
     {
         await viewModel.Checking.WaitAsync(s_answerTimeout);

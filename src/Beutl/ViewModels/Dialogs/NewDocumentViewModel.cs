@@ -151,6 +151,8 @@ public abstract class NewDocumentViewModel
             if (await Task.WhenAny(answer, Task.Delay(QuietTime, trying.Token)) != answer && !trying.IsCancellationRequested)
                 IsCreating.Value = true;
             await answer;
+            // It can have been canceled after the disk had answered.
+            trying.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (trying.IsCancellationRequested)
         {
