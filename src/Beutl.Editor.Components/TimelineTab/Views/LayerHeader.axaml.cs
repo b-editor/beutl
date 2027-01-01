@@ -10,10 +10,10 @@ using Beutl.Api.Services;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Services.PrimitiveImpls;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
+using Beutl.Services.PrimitiveImpls;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
