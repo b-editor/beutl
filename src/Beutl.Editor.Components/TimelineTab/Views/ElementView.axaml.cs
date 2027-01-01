@@ -11,9 +11,8 @@ using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab;
-using Beutl.Editor.Components.CutDetectionTab.ViewModels;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SilenceSplitTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Components.Views;
@@ -163,11 +162,11 @@ public sealed partial class ElementView : UserControl
         delete.IsVisible = !viewModel.IsLockedByUser.Value;
 
         transcribe.IsVisible = TranscriptTabViewModel.CanOpen(timeline.EditorContext, model);
-        autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
-        estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
+        autoSplit.IsVisible = AutoSplitTabViewModel.CanOpen(viewModel.Scene, [.. viewModel.SelectionOrSelf()]);
+        // It sets one tempo for the whole timeline.
+        estimateBpm.IsVisible = editable && !several && BpmEstimateService.CanAnalyze(model);
         levelVolumeMenu.IsVisible = timeline.CanLevelVolume(model);
         matchColor.IsVisible = timeline.CanMatchColor(model);
-        detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
         change2OriginalDuration.IsVisible = editable && viewModel.HasOriginalDuration();
         addMarker.IsVisible = editable && !several;
 
@@ -285,10 +284,10 @@ public sealed partial class ElementView : UserControl
             TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
     }
 
-    private void AutoSplitBySilence_Click(object? sender, RoutedEventArgs e)
+    private void AutoSplit_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
-            SilenceSplitTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
+        if (DataContext is ElementViewModel viewModel)
+            AutoSplitTabViewModel.Open(viewModel.Timeline.EditorContext, [.. viewModel.SelectionOrSelf()], viewModel.Model);
     }
 
     private void ExpandScene_Click(object? sender, RoutedEventArgs e)
@@ -326,12 +325,6 @@ public sealed partial class ElementView : UserControl
     private void MatchColor_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ElementViewModel viewModel) viewModel.Timeline.MatchColor(viewModel.Model);
-    }
-
-    private void DetectCuts_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
-            CutDetectionTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
     }
 
     private async void EstimateBpm_Click(object? sender, RoutedEventArgs e)

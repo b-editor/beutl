@@ -15,10 +15,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Audio;
 using Beutl.Configuration;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
-using Beutl.Editor.Components.SilenceSplitTab;
-using Beutl.Editor.Components.SilenceSplitTab.ViewModels;
-using Beutl.Editor.Components.SilenceSplitTab.Views;
+using Beutl.Editor.Components.AutoSplitTab;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
+using Beutl.Editor.Components.AutoSplitTab.Views;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Observers;
@@ -40,8 +41,13 @@ using Reactive.Bindings;
 namespace Beutl.HeadlessUITests;
 
 [TestFixture]
-public class SilenceSplitTabTests
+public class AutoSplitTabTests
 {
+    // The padding is kept for all projects.
+    [TearDown]
+    public void ResetPadding()
+        => TestShell.Configuration.EditorConfig.SilencePaddingMilliseconds.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+
     [AvaloniaTest]
     public async Task GroupedSceneExpression_CanBeAnalyzedAndObservesTheReferencedScene()
     {
@@ -131,12 +137,12 @@ public class SilenceSplitTabTests
         scene.AddChild(audio, ElementOverlapHandling.Auto, true);
         editor.HistoryManager.Commit("Setup");
         int ToolWork() => editor.Workspace.Activity.CountOf(Beutl.Services.SessionActivityKind.ToolWork);
-        using var tab = new SilenceSplitTabViewModel(editor);
+        using var tab = new AutoSplitTabViewModel(editor);
 
         tab.Show(audio);
         Assert.That(ToolWork(), Is.EqualTo(1));
         await HeadlessTestHelpers.WaitUntilAsync(() => ToolWork() == 0, message: "The finished analysis ends its lease.");
-        Assert.That(tab.Analysis.Value!.IsBusy.Value, Is.False);
+        Assert.That(tab.Silence().IsBusy.Value, Is.False);
     }
 
     [AvaloniaTest]
@@ -157,13 +163,13 @@ public class SilenceSplitTabTests
         scene.AddChild(video, ElementOverlapHandling.Auto, true);
         scene.Groups.Add([audio.Id.Value, video.Id.Value]);
         editor.HistoryManager.Commit("Setup");
-        using var tab = new SilenceSplitTabViewModel(editor);
+        using var tab = new AutoSplitTabViewModel(editor);
         tab.Show(audio);
-        var model = tab.Analysis.Value!;
+        var model = tab.Silence();
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-        model.PaddingMilliseconds.Value = 0;
+        model.Settings.PaddingMilliseconds.Value = 0;
         model.SetWaveform(Enumerable.Range(0, 500).Select(i => new WaveformChunk(i, 0, i is >= 150 and < 200 ? 0 : 0.5f)).ToArray());
-        model.ModeIndex.Value = (int)SilenceSplitMode.RippleDelete;
+        model.Settings.ModeIndex.Value = (int)SilenceSplitMode.RippleDelete;
         // The editor can open the same source while ApplyAsync is still pausing playback.
         // Wait for the detached preparation's decoder before editing the live scene.
         var applyingContext = new AsyncLocal<bool>();
@@ -193,7 +199,7 @@ public class SilenceSplitTabTests
             Assert.That(model.CanApply.Value, Is.EqualTo(!edit));
             Assert.That(model.Status.Value, Does.Contain(Strings.SilenceSplit_ShortSegment));
             Assert.That(scene.Children, Is.EqualTo(new[] { audio, video }));
-            model.IncludeLinked.Value = false;
+            model.Settings.IncludeLinked.Value = false;
             await tab.ApplyAsync();
             Assert.That(scene.Children.Count, Is.EqualTo(edit ? 2 : 3));
         }
@@ -225,14 +231,14 @@ public class SilenceSplitTabTests
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None)) { }
         int undoCount = editor.HistoryManager.UndoCount;
-        using var tab = new SilenceSplitTabViewModel(editor);
+        using var tab = new AutoSplitTabViewModel(editor);
         tab.Show(audio);
-        var model = tab.Analysis.Value!;
+        var model = tab.Silence();
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
         model.SetWaveform(Enumerable.Range(0, 500).Select(i =>
             new WaveformChunk(i, 0, i is >= 100 and < 150 or >= 300 and < 350 ? 0 : 0.5f)).ToArray());
-        model.ModeIndex.Value = (int)SilenceSplitMode.RippleDelete;
-        var view = new SilenceSplitTabView { DataContext = tab };
+        model.Settings.ModeIndex.Value = (int)SilenceSplitMode.RippleDelete;
+        var view = new AutoSplitTabView { DataContext = tab };
         var window = new Window { Content = view, Width = width, Height = width == 360 ? 680 : 360 };
         window.Show();
         HeadlessTestHelpers.Render();
@@ -273,7 +279,7 @@ public class SilenceSplitTabTests
             HeadlessTestHelpers.Render();
             Assert.That(bar.IsVisible && bar.IsEffectivelyEnabled, Is.True);
             Assert.That(bar.IsIndeterminate, Is.False);
-            Assert.That(tab.IsApplying.Value, Is.True);
+            Assert.That(tab.Current.Value!.IsApplying.Value, Is.True);
             Assert.That(applying.IsCompleted, Is.False);
             Assert.That(model.Status.Value, Does.Contain(Strings.SilenceSplit_Saving));
             Assert.That(view.FindControl<Button>("ApplyButton")!.IsEffectivelyEnabled, Is.False);
@@ -284,7 +290,7 @@ public class SilenceSplitTabTests
             Assert.That(position.Y + bar.Bounds.Height, Is.LessThanOrEqualTo(window.Height));
             await Task.Delay(500); // Let progress-mode and button-color transitions settle before capture.
             HeadlessTestHelpers.Render();
-            HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"progress-saving-{width}-{action}");
+            HeadlessCapture.SaveIfRequested(view, nameof(AutoSplitTabTests), $"progress-saving-{width}-{action}");
             if (action is "retarget" or "close")
             {
                 if (action == "retarget") tab.Show(audio); else tab.Dispose();
@@ -294,14 +300,14 @@ public class SilenceSplitTabTests
             await applying;
             if (action == "retarget")
             {
-                await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Analysis.Value!.IsBusy.Value);
-                Assert.That(tab.Analysis.Value, Is.Not.SameAs(model));
-                Assert.That(tab.Analysis.Value!.Status.Value, Does.Not.Contain(Strings.SilenceSplit_Saving));
+                await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Silence().IsBusy.Value);
+                Assert.That(tab.Silence(), Is.Not.SameAs(model));
+                Assert.That(tab.Silence().Status.Value, Does.Not.Contain(Strings.SilenceSplit_Saving));
             }
             else if (action != "close")
             {
                 HeadlessTestHelpers.Render();
-                Assert.That(model.IsBusy.Value || tab.IsApplying.Value || bar.IsVisible, Is.False);
+                Assert.That(model.IsBusy.Value || tab.Current.Value!.IsApplying.Value || bar.IsVisible, Is.False);
                 Assert.That(model.Status.Value, action == "fail"
                     ? Does.Contain("Injected progress save failure") : Is.EqualTo(Strings.Completed));
             }
@@ -446,7 +452,7 @@ public class SilenceSplitTabTests
             HeadlessTestHelpers.Render();
             Assert.That(view.GetVisualDescendants().OfType<ElementView>().Any(v => v.DataContext == fragment), Is.True,
                 "scrolling must realize the newly visible clip");
-            HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"batch-{silenceCount}");
+            HeadlessCapture.SaveIfRequested(view, nameof(AutoSplitTabTests), $"batch-{silenceCount}");
 
             // Existing view models must observe membership changes and their undo without caching old groups.
             var structure = (IElementStructureService)editor.GetService(typeof(IElementStructureService))!;
@@ -488,14 +494,14 @@ public class SilenceSplitTabTests
             var elements = editor.Scene.Children.OrderBy(e => e.Start.Value).ToArray();
             ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(elements[1]);
             OpenMenu(elements[0], true, click: true);
-            var tab = editor.FindToolTab<SilenceSplitTabViewModel>()!;
+            var tab = editor.FindToolTab<AutoSplitTabViewModel>()!;
             Assert.That(tab.Target, Is.SameAs(elements[0]), "the clicked element is independent of the current selection");
-            Assert.That(SilenceSplitTabExtension.Instance.Header, Is.Null);
+            Assert.That(AutoSplitTabExtension.Instance.Header, Is.Null);
             Assert.That(TestShell.MainViewModel.MenuItems.Single(item => item.Header == Strings.View).Items!
                 .Single(item => item.Header == Strings.Tools).Items!
-                .Any(item => item.Header == Strings.AutoSplitBySilence), Is.False);
+                .Any(item => item.Header == Strings.AutoSplit), Is.False);
             OpenMenu(elements[1], true, click: true);
-            Assert.That(editor.FindToolTab<SilenceSplitTabViewModel>(), Is.SameAs(tab));
+            Assert.That(editor.FindToolTab<AutoSplitTabViewModel>(), Is.SameAs(tab));
             Assert.That(tab.Target, Is.SameAs(elements[1]));
             OpenMenu(elements[2], false, click: false);
             elements[0].IsLocked.Value = true;
@@ -509,16 +515,16 @@ public class SilenceSplitTabTests
                 var flyout = (FAMenuFlyout)element.FindControl<Border>("border")!.ContextFlyout!;
                 flyout.ShowAt(element);
                 HeadlessTestHelpers.Render(3);
-                var item = element.FindControl<FAMenuFlyoutItem>("autoSplitBySilence")!;
+                var item = element.FindControl<FAMenuFlyoutItem>("autoSplit")!;
                 Assert.That(flyout.Items.Contains(item), Is.EqualTo(offered));
-                HeadlessCapture.SaveIfRequested(element, nameof(SilenceSplitTabTests), $"audio-menu-{grouped}-{offered}");
+                HeadlessCapture.SaveIfRequested(element, nameof(AutoSplitTabTests), $"audio-menu-{grouped}-{offered}");
                 if (click) item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 flyout.Hide();
             }
         }
         finally
         {
-            if (editor.FindToolTab<SilenceSplitTabViewModel>() is { } tab) editor.CloseToolTab(tab);
+            if (editor.FindToolTab<AutoSplitTabViewModel>() is { } tab) editor.CloseToolTab(tab);
             TimelineTestHost.Close(view, window);
         }
     }
@@ -537,10 +543,10 @@ public class SilenceSplitTabTests
         using var observer = new CoreObjectOperationObserver(null, scene, sequence);
         history.Subscribe(observer);
         var player = new BlockingPreviewPlayer();
-        using var tab = new SilenceSplitTabViewModel(new EditorContext(scene, history, player));
+        using var tab = new AutoSplitTabViewModel(new EditorContext(scene, history, player));
         tab.Show(element);
-        var model = tab.Analysis.Value!;
-        var view = new SilenceSplitTabView { DataContext = tab };
+        var model = tab.Silence();
+        var view = new AutoSplitTabView { DataContext = tab };
         var window = new Window { Content = view, Width = 360, Height = 680 };
         window.Show();
         try
@@ -548,7 +554,7 @@ public class SilenceSplitTabTests
             HeadlessTestHelpers.Render(30);
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
             model.SetWaveform(Enumerable.Range(0, 500).Select(i => new WaveformChunk(i, 0, i is >= 100 and < 250 ? 0 : 0.5f)).ToArray());
-            model.ModeIndex.Value = 2;
+            model.Settings.ModeIndex.Value = 2;
             HeadlessTestHelpers.Render();
             var button = view.FindControl<Button>("ApplyButton")!;
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -560,24 +566,24 @@ public class SilenceSplitTabTests
             Assert.That(scene.Children, Is.EqualTo(new[] { element }));
             if (editDuringPause) element.Length.Value = MediaTime.FromSeconds(12);
             player.CompletePause();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !tab.IsApplying.Value);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Current.Value!.IsApplying.Value);
             HeadlessTestHelpers.Render();
             Assert.That(progress.IsVisible, Is.False);
             bool applied = !editDuringPause;
             Assert.That(history.UndoCount, Is.EqualTo(applied ? 1 : 0));
             Assert.That(scene.Children.Count, Is.EqualTo(applied ? 2 : 1));
             Assert.That(model.CanApply.Value, Is.False);
-            model.PaddingMilliseconds.Value = 200;
+            model.Settings.PaddingMilliseconds.Value = 200;
             Assert.That(model.CanApply.Value, Is.False, "changing parameters cannot reapply an old preview");
             if (applied) history.Undo();
             Assert.That(scene.Children, Is.EqualTo(new[] { element }));
             Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(editDuringPause ? 12 : 10)));
             view.FindControl<Button>("RefreshButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var refreshed = tab.Analysis.Value!;
+            var refreshed = tab.Silence();
             Assert.That(refreshed, Is.Not.SameAs(model));
             await HeadlessTestHelpers.WaitUntilAsync(() => !refreshed.IsBusy.Value);
             Assert.That(refreshed.ClipRange, Is.EqualTo(element.Range));
-            Assert.That(refreshed.PaddingMilliseconds.Value, Is.EqualTo(200));
+            Assert.That(refreshed.Settings.PaddingMilliseconds.Value, Is.EqualTo(200));
             Assert.That(refreshed.CanApply.Value, Is.True);
         }
         finally
@@ -600,9 +606,9 @@ public class SilenceSplitTabTests
         scene.Children.AddRange([first, second]);
         using var history = new HistoryManager(new OperationSequenceGenerator());
         var player = new BlockingPreviewPlayer();
-        using var tab = new SilenceSplitTabViewModel(new EditorContext(scene, history, player));
+        using var tab = new AutoSplitTabViewModel(new EditorContext(scene, history, player));
         tab.Show(first);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Analysis.Value!.IsBusy.Value);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Silence().IsBusy.Value);
         Task applying = tab.ApplyAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => player.PauseStarted);
         if (retarget) tab.Show(second); else tab.Dispose();
@@ -632,10 +638,10 @@ public class SilenceSplitTabTests
         scene.Children.Add(linked);
         scene.Groups.Add([element.Id.Value, linked.Id.Value]);
         using var history = new HistoryManager(new OperationSequenceGenerator());
-        using var tab = new SilenceSplitTabViewModel(new EditorContext(scene, history, new BlockingPreviewPlayer()));
+        using var tab = new AutoSplitTabViewModel(new EditorContext(scene, history, new BlockingPreviewPlayer()));
         tab.Show(element);
-        var model = tab.Analysis.Value!;
-        var view = new SilenceSplitTabView { DataContext = tab };
+        var model = tab.Silence();
+        var view = new AutoSplitTabView { DataContext = tab };
         var window = new Window { Content = view, Width = width, Height = 720, RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark };
         window.Show();
         try
@@ -649,22 +655,19 @@ public class SilenceSplitTabTests
             Assert.That(model.Ranges, Has.Count.EqualTo(1));
             var apply = view.FindControl<Button>("ApplyButton")!;
             Assert.That(apply.IsEffectivelyEnabled, Is.True);
-            view.FindControl<NumericUpDown>("Threshold")!.Value = null;
-            HeadlessTestHelpers.Render();
-            Assert.That(apply.IsEffectivelyEnabled, Is.False, "an empty threshold must not apply the previous value");
-            view.FindControl<NumericUpDown>("Threshold")!.Value = -50;
+            view.FindControl<NumberSliderEditor<float>>("ThresholdField")!.Type(-50);
             HeadlessTestHelpers.Render();
             Assert.That(model.Ranges, Is.Empty);
             Assert.That(apply.IsEffectivelyEnabled, Is.False);
-            view.FindControl<NumericUpDown>("Threshold")!.Value = -40;
-            view.FindControl<ComboBox>("Mode")!.SelectedIndex = 2;
-            view.FindControl<CheckBox>("Linked")!.IsChecked = false;
+            view.FindControl<NumberSliderEditor<float>>("ThresholdField")!.Type(-40);
+            view.FindControl<ComboBox>("ModeBox")!.SelectedIndex = 2;
+            view.FindControl<BooleanEditor>("LinkedField")!.Value = false;
             HeadlessTestHelpers.Render();
-            Assert.That(model.ModeIndex.Value, Is.EqualTo(2));
-            Assert.That(model.IncludeLinked.Value, Is.False);
+            Assert.That(model.Settings.ModeIndex.Value, Is.EqualTo(2));
+            Assert.That(model.Settings.IncludeLinked.Value, Is.False);
             Assert.That(model.Ranges, Has.Count.EqualTo(1));
-            Assert.That(model.Ranges[0].Duration.ToSeconds(), Is.EqualTo(2.8).Within(0.001));
-            foreach (var control in view.GetVisualDescendants().OfType<NumericUpDown>())
+            Assert.That(model.Ranges[0].Duration.ToSeconds(), Is.EqualTo(80 / 30d).Within(0.001), "whole frames within 2.7 s");
+            foreach (var control in view.GetVisualDescendants().OfType<PropertyEditor>().Where(editor => editor.IsEffectivelyVisible))
             {
                 var point = control.TranslatePoint(default, window)!.Value;
                 Assert.That(point.X, Is.GreaterThanOrEqualTo(0));
@@ -674,9 +677,9 @@ public class SilenceSplitTabTests
             window.Content = null;
             window.Content = view;
             HeadlessTestHelpers.Render();
-            Assert.That(tab.Analysis.Value, Is.SameAs(model));
+            Assert.That(tab.Silence(), Is.SameAs(model));
             Assert.That(apply.IsEffectivelyEnabled, Is.True);
-            HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"{language}-{width}");
+            HeadlessCapture.SaveIfRequested(view, nameof(AutoSplitTabTests), $"{language}-{width}");
             element.Length.Value = MediaTime.FromSeconds(12);
             Assert.That(model.CanApply.Value, Is.False, "a stale preview cannot edit the changed clip");
         }
@@ -706,10 +709,10 @@ public class SilenceSplitTabTests
         scene.Groups.Add([element.Id.Value, linked.Id.Value]);
         using var history = new HistoryManager(new OperationSequenceGenerator());
         var editor = new EditorContext(scene, history, new BlockingPreviewPlayer());
-        using var tab = new SilenceSplitTabViewModel(editor);
+        using var tab = new AutoSplitTabViewModel(editor);
         tab.Show(element);
-        var model = tab.Analysis.Value!;
-        var view = new SilenceSplitTabView { DataContext = tab };
+        var model = tab.Silence();
+        var view = new AutoSplitTabView { DataContext = tab };
         var window = new Window { Content = view, Width = width, Height = height, RequestedThemeVariant = language == "en" ? ThemeVariant.Dark : ThemeVariant.Light };
         window.Show();
         try
@@ -722,27 +725,27 @@ public class SilenceSplitTabTests
             }).ToArray());
             var ranges = model.Ranges;
             Assert.That(ranges, Has.Count.EqualTo(360));
-            var zoomIn = view.FindControl<Button>("ZoomInButton")!;
+            var zoomIn = view.FindInPreview<Button>("ZoomInButton");
             for (int i = 0; i < 6; i++) zoomIn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            view.FindControl<ScrollBar>("PreviewScroll")!.Value = 1200;
+            view.FindInPreview<ScrollBar>("PreviewScroll").Value = 1200;
             HeadlessTestHelpers.Render();
             Assert.That(model.PreviewRange.Start, Is.EqualTo(MediaTime.FromSeconds(1200)));
             Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(30));
             Assert.That(model.PreviewChunks.Count, Is.LessThanOrEqualTo(1200));
             Assert.That(model.Ranges, Is.SameAs(ranges));
-            Assert.That(view.FindControl<TextBlock>("PreviewStartTime")!.Text, Is.EqualTo("00:20:00.00"));
+            Assert.That(view.FindInPreview<TextBlock>("PreviewStartTime").Text, Is.EqualTo("00:20:00.00"));
             var range = model.PreviewRange;
             editor.Clock.Seek(element.Start.Value + range.Start + new MediaTime(range.Duration.Flicks / 3));
             AssertWideLayout();
-            Assert.That(view.FindControl<Border>("Playhead")!.IsVisible, Is.True);
+            Assert.That(view.FindInPreview<Border>("Playhead").IsVisible, Is.True);
             // Allow the enabled-button color transition to settle before the design capture.
             await Task.Delay(200);
             HeadlessTestHelpers.Render();
-            HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"{language}-wide-{width}x{height}");
-            var waveformPosition = view.FindControl<WaveformControl>("Waveform")!.TranslatePoint(default, window);
-            view.FindControl<CheckBox>("Linked")!.BringIntoView();
+            HeadlessCapture.SaveIfRequested(view, nameof(AutoSplitTabTests), $"{language}-wide-{width}x{height}");
+            var waveformPosition = view.FindInPreview<WaveformControl>("Waveform").TranslatePoint(default, window);
+            view.FindControl<BooleanEditor>("LinkedField")!.BringIntoView();
             HeadlessTestHelpers.Render();
-            Assert.That(view.FindControl<WaveformControl>("Waveform")!.TranslatePoint(default, window), Is.EqualTo(waveformPosition),
+            Assert.That(view.FindInPreview<WaveformControl>("Waveform").TranslatePoint(default, window), Is.EqualTo(waveformPosition),
                 "scrolling settings keeps the waveform visible");
 
             window.Width = 360;
@@ -758,23 +761,23 @@ public class SilenceSplitTabTests
             HeadlessTestHelpers.Render();
             AssertWideLayout();
             Assert.That(model.PreviewRange, Is.EqualTo(range));
-            view.FindControl<ScrollBar>("PreviewScroll")!.Value = double.MaxValue;
+            view.FindInPreview<ScrollBar>("PreviewScroll").Value = double.MaxValue;
             Assert.That(model.PreviewRange.End, Is.EqualTo(element.Length.Value));
-            view.FindControl<Button>("ResetZoomButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.FindInPreview<Button>("ResetZoomButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(model.PreviewRange, Is.EqualTo(new TimeRange(MediaTime.Zero, element.Length.Value)));
             Assert.That(model.Ranges, Is.SameAs(ranges));
 
             void AssertWideLayout()
             {
-                var waveform = view.FindControl<WaveformControl>("Waveform")!;
+                var waveform = view.FindInPreview<WaveformControl>("Waveform");
                 var controls = view.FindControl<ScrollViewer>("OptionsScroll")!;
                 var apply = view.FindControl<Button>("ApplyButton")!;
                 Assert.That(Grid.GetColumn(controls), Is.EqualTo(1));
                 Assert.That(waveform.Bounds.Width, Is.GreaterThan(controls.Bounds.Width));
-                var mode = view.FindControl<ComboBox>("Mode")!;
+                var mode = view.FindControl<ComboBox>("ModeBox")!;
                 Assert.That(mode.TranslatePoint(default, controls)!.Value.Y + mode.Bounds.Height,
                     Is.LessThanOrEqualTo(controls.Bounds.Height), "the apply mode fits inside the settings viewport");
-                foreach (Control control in new Control[] { waveform, apply, view.FindControl<NumericUpDown>("Threshold")!, view.FindControl<ComboBox>("Mode")! })
+                foreach (Control control in new Control[] { waveform, apply, view.FindControl<NumberSliderEditor<float>>("ThresholdField")!, view.FindControl<ComboBox>("ModeBox")! })
                 {
                     var point = control.TranslatePoint(default, window)!.Value;
                     Assert.That(point.Y, Is.GreaterThanOrEqualTo(0));
@@ -797,7 +800,7 @@ public class SilenceSplitTabTests
     {
         using var session = await PreviewSession.CreateAsync(width);
         var model = session.Model;
-        var waveform = session.View.FindControl<WaveformControl>("Waveform")!;
+        var waveform = session.View.FindInPreview<WaveformControl>("Waveform");
         var ranges = model.Ranges;
         // All samples are silent: neither the top nor the bottom of the waveform draws a bar.
         foreach (double y in new[] { 2d, waveform.Bounds.Height - 2 })
@@ -811,7 +814,7 @@ public class SilenceSplitTabTests
             Assert.That(session.View.FindControl<ScrollViewer>("BodyScroll")!.Offset, Is.EqualTo(default(Vector)));
         }
         // The scrollbar handles wheel events itself; preview zoom must get them first.
-        var scroll = session.View.FindControl<ScrollBar>("PreviewScroll")!;
+        var scroll = session.View.FindInPreview<ScrollBar>("PreviewScroll");
         double previous = model.PreviewRange.Duration.ToSeconds();
         session.Scroll(scroll, new Point(scroll.Bounds.Width * 0.5, scroll.Bounds.Height * 0.5), new Vector(0, 1), modifier);
         Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(previous));
@@ -836,7 +839,7 @@ public class SilenceSplitTabTests
     {
         using var session = await PreviewSession.CreateAsync(1200);
         var model = session.Model;
-        var waveform = session.View.FindControl<WaveformControl>("Waveform")!;
+        var waveform = session.View.FindInPreview<WaveformControl>("Waveform");
         double anchor = model.PreviewRange.Duration.ToSeconds() * 0.25;
         Assert.That(session.Pinch(waveform, new Point(waveform.Bounds.Width * 0.25, 2), 0.2), Is.True);
         var range = model.PreviewRange;
@@ -848,7 +851,7 @@ public class SilenceSplitTabTests
             Assert.That(model.PreviewRange, Is.EqualTo(range));
         }
         // A pinch over the scrollbar zooms as well, as the Ctrl + wheel does.
-        var scroll = session.View.FindControl<ScrollBar>("PreviewScroll")!;
+        var scroll = session.View.FindInPreview<ScrollBar>("PreviewScroll");
         Assert.That(session.Pinch(scroll, new Point(scroll.Bounds.Width * 0.5, scroll.Bounds.Height * 0.5), 0.5), Is.True);
         Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(range.Duration.ToSeconds()));
         Assert.That(session.View.FindControl<ScrollViewer>("BodyScroll")!.Offset, Is.EqualTo(default(Vector)));
@@ -867,7 +870,7 @@ public class SilenceSplitTabTests
             TestShell.Configuration.EditorConfig.SwapTimelineScrollDirection.Value = swap;
             using var session = await PreviewSession.CreateAsync(1200, _ => gesture);
             var model = session.Model;
-            var waveform = session.View.FindControl<WaveformControl>("Waveform")!;
+            var waveform = session.View.FindInPreview<WaveformControl>("Waveform");
             model.ZoomPreview(true);
             foreach (var modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
             {
@@ -900,8 +903,8 @@ public class SilenceSplitTabTests
         using var session = await PreviewSession.CreateAsync(1200);
         var model = session.Model;
         var clock = session.Editor.Clock;
-        var waveform = session.View.FindControl<WaveformControl>("Waveform")!;
-        var playhead = session.View.FindControl<Border>("Playhead")!;
+        var waveform = session.View.FindInPreview<WaveformControl>("Waveform");
+        var playhead = session.View.FindInPreview<Border>("Playhead");
         clock.Seek(MediaTime.FromSeconds(25)); // Clip starts at 10 s.
         AssertPosition(0.25);
         var preview = model.PreviewChunks;
@@ -945,41 +948,69 @@ public class SilenceSplitTabTests
         scene.Children.Add(element);
         using var history = new HistoryManager(new OperationSequenceGenerator());
         var editor = new EditorContext(scene, history, new BlockingPreviewPlayer());
-        using var tab = new SilenceSplitTabViewModel(editor);
+        using var tab = new AutoSplitTabViewModel(editor);
         tab.Show(element);
-        tab.Analysis.Value!.ThresholdDb.Value = -35;
-        tab.Analysis.Value.ModeIndex.Value = 2;
+        tab.Silence().Settings.ThresholdDb.Value = -35;
+        tab.Silence().Settings.ModeIndex.Value = 2;
         var json = new JsonObject();
         tab.WriteToJson(json);
-        using var restored = new SilenceSplitTabViewModel(editor);
+        using var restored = new AutoSplitTabViewModel(editor);
         restored.ReadFromJson(json);
-        var view = new SilenceSplitTabView { DataContext = restored };
+        var view = new AutoSplitTabView { DataContext = restored };
         var window = new Window { Content = view, Width = width, Height = 500 };
         try
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            var model = restored.Analysis.Value!;
+            var model = restored.Silence();
             Assert.That(restored.Target, Is.SameAs(element));
-            Assert.That(model.ThresholdDb.Value, Is.EqualTo(-35));
-            Assert.That(model.ModeIndex.Value, Is.EqualTo(2));
+            Assert.That(model.Settings.ThresholdDb.Value, Is.EqualTo(-35));
+            Assert.That(model.Settings.ModeIndex.Value, Is.EqualTo(2));
             Assert.That(model.IsBusy.Value, Is.False);
             Assert.That(model.PreviewChunks, Is.Empty);
             Assert.That(model.Status.Value, Is.EqualTo(Strings.SilenceSplit_RefreshToAnalyze));
             Assert.That(view.FindControl<Button>("ApplyButton")!.IsEnabled, Is.False);
-            HeadlessCapture.SaveIfRequested(view, nameof(SilenceSplitTabTests), $"restore-{language}-{width}");
+            HeadlessCapture.SaveIfRequested(view, nameof(AutoSplitTabTests), $"restore-{language}-{width}");
 
             view.FindControl<Button>("RefreshButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await HeadlessTestHelpers.WaitUntilAsync(() => !restored.Analysis.Value!.IsBusy.Value);
-            Assert.That(restored.Analysis.Value!.PreviewChunks, Is.Not.Empty);
-            Assert.That(restored.Analysis.Value.ThresholdDb.Value, Is.EqualTo(-35));
-            Assert.That(restored.Analysis.Value.ModeIndex.Value, Is.EqualTo(2));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !restored.Silence().IsBusy.Value);
+            Assert.That(restored.Silence().PreviewChunks, Is.Not.Empty);
+            Assert.That(restored.Silence().Settings.ThresholdDb.Value, Is.EqualTo(-35));
+            Assert.That(restored.Silence().Settings.ModeIndex.Value, Is.EqualTo(2));
         }
         finally
         {
             window.Close();
             CultureInfo.CurrentUICulture = previousCulture;
         }
+    }
+
+    // Silences and cuts had a tab each, which saved its settings without a kind.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TabState_OfTheFormerTabsIsRead(bool silence)
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("auto-split-former");
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
+        element.Objects.Add(CreateSound());
+        var source = new VideoSource();
+        source.ReadFrom(new Uri(Path.Combine(TestShell.ProjectRoot(editor), "gone.mp4")));
+        element.Objects.Add(new Beutl.Graphics.SourceVideo { Source = { Value = source } });
+        scene.Children.Add(element);
+        var json = new JsonObject { ["elementId"] = element.Id.Value, ["threshold"] = silence ? -35m : 0.5m, ["minimum"] = 700m, ["mode"] = 1, ["linked"] = false };
+        if (silence) json["padding"] = 100m;
+        using var tab = new AutoSplitTabViewModel(editor);
+
+        tab.ReadFromJson(json);
+
+        Assert.That(tab.Kind.Value, Is.EqualTo(silence ? AutoSplitKind.Silence : AutoSplitKind.Cuts));
+        Assert.That(tab.Target, Is.SameAs(element));
+        Assert.That(silence ? tab.Silence.ThresholdDb.Value : tab.Cuts.Threshold.Value, Is.EqualTo(silence ? -35 : 0.5f));
+        Assert.That(silence ? tab.Silence.MinimumMilliseconds.Value : tab.Cuts.MinimumMilliseconds.Value, Is.EqualTo(700));
+        Assert.That(silence ? tab.Silence.ModeIndex.Value : tab.Cuts.ModeIndex.Value, Is.EqualTo(1));
+        Assert.That(silence ? tab.Silence.IncludeLinked.Value : tab.Cuts.IncludeLinked.Value, Is.False);
+        Assert.That(silence ? tab.Cuts.Threshold.Value : tab.Silence.ThresholdDb.Value, Is.EqualTo(silence ? 0.3f : -40));
     }
 
     private static SceneSound CreateSound() => new()
@@ -1013,9 +1044,9 @@ public class SilenceSplitTabTests
     {
         private readonly HistoryManager _history = new(new OperationSequenceGenerator());
         public EditorContext Editor { get; }
-        public SilenceSplitTabViewModel Tab { get; }
-        public SilenceSplitViewModel Model => Tab.Analysis.Value!;
-        public SilenceSplitTabView View { get; }
+        public AutoSplitTabViewModel Tab { get; }
+        public SilenceSplitViewModel Model => Tab.Silence();
+        public AutoSplitTabView View { get; }
         public Window Window { get; }
 
         private PreviewSession(int width, Func<PointerWheelEventArgs, bool>? detector)
@@ -1025,9 +1056,9 @@ public class SilenceSplitTabTests
             element.Objects.Add(new SourceSound { Source = { Value = new SoundSource() } });
             scene.Children.Add(element);
             Editor = new EditorContext(scene, _history, new BlockingPreviewPlayer());
-            Tab = new SilenceSplitTabViewModel(Editor);
+            Tab = new AutoSplitTabViewModel(Editor);
             Tab.Show(element);
-            View = detector == null ? new SilenceSplitTabView() : new SilenceSplitTabView(detector);
+            View = detector == null ? new AutoSplitTabView() : new AutoSplitTabView(detector);
             View.DataContext = Tab;
             Window = new Window { Content = View, Width = width, Height = width >= 800 ? 360 : 720 };
             Window.Show();
@@ -1038,7 +1069,7 @@ public class SilenceSplitTabTests
             var session = new PreviewSession(width, detector);
             await HeadlessTestHelpers.WaitUntilAsync(() => !session.Model.IsBusy.Value);
             session.Model.SetWaveform(Enumerable.Range(0, 3000).Select(i => new WaveformChunk(i, 0, 0)).ToArray());
-            session.Model.MinimumMilliseconds.Value = 120000; // Leave the waveform background unpainted by highlights.
+            session.Model.Settings.MinimumMilliseconds.Value = 120000; // Leave the waveform background unpainted by highlights.
             HeadlessTestHelpers.Render();
             return session;
         }

@@ -49,11 +49,13 @@ internal sealed partial class SilenceSplitService(HistoryManager history, Editor
     {
         var applied = new List<SilenceSplitRequest>(requests.Count);
         List<(int[] Layers, TimeRange[] Ranges)>? deferred = mode == SilenceSplitMode.RippleDelete && requests.Count > 1 ? [] : null;
-        foreach (SilenceSplitRequest request in requests)
+        for (int i = 0; i < requests.Count; i++)
         {
+            SilenceSplitRequest request = requests[i];
             cancellationToken.ThrowIfCancellationRequested();
-            if (ApplyCore(scene, request.Element, request.Ranges, mode, includeLinked,
-                    cancellationToken: cancellationToken, progress: progress, deferredRipple: deferred))
+            if (ApplyCore(scene, request.Element, request.Ranges, mode, includeLinked, cancellationToken: cancellationToken,
+                    progress: progress == null || requests.Count == 1 ? progress : new ProgressPart(progress, i, requests.Count),
+                    deferredRipple: deferred))
             {
                 applied.Add(request);
             }
@@ -63,6 +65,36 @@ internal sealed partial class SilenceSplitService(HistoryManager history, Editor
         cancellationToken.ThrowIfCancellationRequested();
         return [.. applied];
     }
+
+    // What one of several requests adds to the progress of them all.
+    private sealed class ProgressPart(IProgress<int> whole, int index, int count) : IProgress<int>
+    {
+        private int _reported = index * 100 / count;
+
+        public void Report(int value)
+        {
+            int percent = ((index * 100) + value) / count;
+            if (percent <= _reported) return;
+            _reported = percent;
+            whole.Report(percent);
+        }
+    }
+
+    // Linked elements are cut together, so what was found in them makes one request. Otherwise the cuts of the first would
+    // leave the second linked with less than it needs for its own.
+    private static SilenceSplitRequest[] MergeLinked(Scene scene, IReadOnlyList<SilenceSplitRequest> requests)
+        => [.. requests.GroupBy(request => scene.FindGroup(request.Element.Id.Value) ?? (object)request.Element).Select(static linked =>
+        {
+            SilenceSplitRequest first = linked.First();
+            var ranges = new List<TimeRange>();
+            foreach (TimeRange range in linked.SelectMany(static request => request.Ranges).OrderBy(static range => range.Start))
+            {
+                if (ranges.Count > 0 && range.Start <= ranges[^1].End) ranges[^1] = ranges[^1].Union(range);
+                else ranges.Add(range);
+            }
+
+            return first with { Ranges = ranges };
+        })];
 
     private bool ApplyCore(Scene scene, Element element, IReadOnlyList<TimeRange> ranges, SilenceSplitMode mode,
         bool includeLinked, HistoryManager? recorder = null, CancellationToken cancellationToken = default,

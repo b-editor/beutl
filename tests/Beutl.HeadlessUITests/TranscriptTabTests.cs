@@ -291,16 +291,72 @@ public class TranscriptTabTests
         Assert.That(selected.Clip.Element, Is.SameAs(host.Sounds[0]), "the same word of the other element is not selected");
     }
 
+    // As much as the tab that splits at silences.
     [AvaloniaTest]
-    public async Task DeletingASilence_LeavesABreath()
+    [TestCase(150)]
+    [TestCase(400)]
+    public async Task DeletingASilence_LeavesABreath(int milliseconds)
     {
-        await using Host host = await Host.OpenAsync();
+        IProperty<int> padding = TestShell.Configuration.EditorConfig.SilencePaddingMilliseconds;
+        try
+        {
+            await using Host host = await Host.OpenAsync();
+            padding.Value = milliseconds;
+            HeadlessTestHelpers.Render(3);
+            Assert.That(ToolTip.GetTip(host.Find<Control>("SilencesButton")), Is.EqualTo(string.Format(Strings.Transcript_Silences_Tip, (milliseconds / 500d).ToString("0.#"))));
 
-        host.Click(host.Find<Control>("SilencesButton"));
-        host.Click(host.Find<Button>("MainButton"));
+            host.Click(host.Find<Control>("SilencesButton"));
+            host.Click(host.Find<Button>("MainButton"));
 
-        // The two seconds between the sentences and the two at the end.
-        Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(10 - 2 * 1.7).Within(0.1));
+            // The two seconds between the sentences and the two at the end.
+            Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(10 - 2 * (2 - milliseconds / 500d)).Within(0.1));
+        }
+        finally
+        {
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task AWordBesideASilence_IsCutWhole_WhenMoreThanTheSilenceIsToBeLeft()
+    {
+        IProperty<int> padding = TestShell.Configuration.EditorConfig.SilencePaddingMilliseconds;
+        try
+        {
+            await using Host host = await Host.OpenAsync();
+            padding.Value = 3000;
+            TranscriptItem silence = host.Model.Timeline.Items.First(static item => item.IsSilence);
+            TranscriptItem word = host.Model.Timeline.FindNext(silence)!;
+            host.Model.Select([silence, word]);
+
+            Assert.That(host.Model.SelectedSeconds, Is.GreaterThanOrEqualTo(word.MediaEnd - word.MediaStart).Within(0.001));
+        }
+        finally
+        {
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+        }
+    }
+
+    // Each of the two silences lost less than what makes a silence of the usual breath.
+    [AvaloniaTest]
+    public async Task ADeletedSilence_StaysInTheText_WhenLessIsToBeLeft()
+    {
+        IProperty<int> padding = TestShell.Configuration.EditorConfig.SilencePaddingMilliseconds;
+        try
+        {
+            await using Host host = await Host.OpenAsync();
+            padding.Value = 850;
+            host.Model.ToggleGroup(TranscriptGroup.Silences);
+            host.Model.CutSelection();
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(host.Model.Timeline.Items.Count(static item => item is { IsSilence: true, IsCut: true }), Is.EqualTo(2));
+        }
+        finally
+        {
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+        }
     }
 
     [AvaloniaTest]

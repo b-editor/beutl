@@ -1,5 +1,6 @@
 ﻿using Beutl.Animation;
 using Beutl.Audio;
+using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Media;
@@ -75,9 +76,10 @@ internal sealed record TranscriptParagraph(int Index, IReadOnlyList<TranscriptIt
 internal sealed record SpeechTimeline(
     IReadOnlyList<SpeechClip> Clips, IReadOnlyList<TranscriptParagraph> Paragraphs, IReadOnlyList<TranscriptionRequest> Missing)
 {
-    // Silences from here on are shown. A cut one leaves a breath of half of the rest on each side.
+    // Silences from here on are shown. A cut one leaves a breath on each side, as long as the padding of the tab that splits at
+    // silences.
     public const double ShownSilence = 0.75;
-    public const double Breath = 0.15;
+    public const double DefaultBreath = EditorConfig.DefaultSilencePaddingMilliseconds / 1000d;
     private const double ParagraphSilence = 1.2;
     // As many letters as an alphabet needs for what kanji and kana say in one.
     public const double LettersPerWide = 2.6;
@@ -236,8 +238,11 @@ internal sealed record SpeechTimeline(
 
         void AddSilence(double end)
         {
-            // What was cut out of a silence is shorter than it was, and cuts are on frames.
-            double shown = cut != null && !hasWords ? Math.Max(0.1, ShownSilence - 2 * Breath * clip.Speed - 0.05) : ShownSilence;
+            // What was cut out of a silence is shorter than it was, and cuts are on frames. One that was cut by this text is there
+            // however much of it stayed.
+            double shown = cut == null || hasWords ? ShownSilence
+                : transcript.Cuts.Any(known => known.Start < at + CutPlace.Tolerance && known.End > end - CutPlace.Tolerance) ? CutPlace.Tolerance
+                : Math.Max(0.1, ShownSilence - 2 * DefaultBreath * clip.Speed - 0.05);
             if (isKnown && end - at >= shown)
                 items.Add(new TranscriptItem(clip, at, end) { Cut = cut });
         }

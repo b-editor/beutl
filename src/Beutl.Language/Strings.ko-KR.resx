@@ -4657,23 +4657,56 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>프리셋</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>무음 기준 자동 분할</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>자동 분할</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>무음 기준 자동 분할…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>자동 분할…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>컷</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>동영상 또는 오디오 요소를 마우스 오른쪽 버튼으로 클릭하고 자동 분할을 선택하세요.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>대기 중</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>분석 중 {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>분석 중… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0}개 구간 · {1:F2}초</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>무음 없음</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>컷 없음</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>읽을 수 없음</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0}개는 분석할 수 없음</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>요소 {0}개 · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>현재 설정에서는 무음이 없습니다.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>임계값 (dB)</value>
+    <value>임계값</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>최소 무음 길이 (ms)</value>
+    <value>최소 길이</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>앞뒤 여백 (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>적용 모드</value>
+    <value>앞뒤 여백</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>분할만</value>
@@ -4685,10 +4718,10 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>무음 삭제 후 당기기</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>연결된 요소에도 적용</value>
+    <value>연결된 요소도</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>전체 클립에 적용</value>
+    <value>적용</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>파형 분석 중…</value>
@@ -4705,12 +4738,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>연결된 요소가 잠겨 있습니다. 잠금을 해제하거나 연결된 요소에 적용하지 마세요.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>−120~0dB의 임계값, 양수인 최소 길이, 0 이상인 보호 시간을 입력하세요.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>오디오 요소를 마우스 오른쪽 버튼으로 클릭하고 ‘무음 기준 자동 분할’을 선택하세요.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>감지된 위치에서 분할하면 연결된 요소에 한 프레임보다 짧은 구간이 생깁니다. 무음 설정을 조정하거나 연결된 요소에 적용하지 마세요.</value>
   </data>
@@ -4726,17 +4753,11 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>새로 고쳐 분석</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>컷 감지</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>컷 감지…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>차이 임계값</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>최소 간격 (ms)</value>
+    <value>최소 간격</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>연결된 요소에도 적용</value>
@@ -4765,12 +4786,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>연결된 요소가 잠겨 있습니다. 잠금을 해제하거나 연결된 요소에 적용하지 마세요.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>임계값은 0.01~1, 최소 간격은 양수로 입력하세요.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>비디오 요소를 마우스 오른쪽 버튼으로 클릭하고 ‘컷 감지’를 선택하세요.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>감지된 위치에서 분할하면 연결된 요소에 한 프레임보다 짧은 구간이 생깁니다. 설정을 조정하거나 연결된 요소에 적용하지 마세요.</value>
   </data>
@@ -4788,9 +4803,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>마커 {0}개 추가됨</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>전체 클립에 적용</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>적용할 작업</value>
@@ -5423,7 +5435,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>무음</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>긴 무음을 모두 선택합니다. 삭제해도 0.3초가 남습니다.</value>
+    <value>긴 무음을 모두 선택합니다. 삭제해도 {0}초가 남습니다.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>삭제한 말 표시</value>

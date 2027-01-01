@@ -1,7 +1,9 @@
 ﻿namespace Beutl.Speech.Editing;
 
 // Words and silences of a text that are to be cut, brought back or corrected. The shown items are those that one can see between them.
-internal sealed class TranscriptSelection(SpeechTimeline timeline, IEnumerable<TranscriptItem> shown, IReadOnlySet<TranscriptItem> selected)
+// A silence that is cut keeps breath seconds on each side.
+internal sealed class TranscriptSelection(
+    SpeechTimeline timeline, IEnumerable<TranscriptItem> shown, IReadOnlySet<TranscriptItem> selected, double breath = SpeechTimeline.DefaultBreath)
 {
     // Those that follow each other, in one element and all of them there or all of them cut.
     public IReadOnlyList<TranscriptItem[]> Runs { get; } = FindRuns(shown, selected);
@@ -21,9 +23,9 @@ internal sealed class TranscriptSelection(SpeechTimeline timeline, IEnumerable<T
         (TranscriptItem first, TranscriptItem last) = (run[0], run[^1]);
         (double least, double most) = first.Cut is { } cut ? (cut.Start, cut.End) : (first.Clip.MediaStart, first.Clip.MediaEnd);
         // As long in the scene at every speed.
-        double breath = SpeechTimeline.Breath * first.Clip.Speed;
-        double start = first.MediaStart + (first is { IsSilence: true, IsCut: false } ? breath : 0);
-        double end = last.MediaEnd - (last is { IsSilence: true, IsCut: false } ? breath : 0);
+        double kept = breath * first.Clip.Speed;
+        double start = first.MediaStart + Keep(first);
+        double end = last.MediaEnd - Keep(last);
         // Nor does a moment stay in front of the first word.
         if (!first.IsSilence && start - least < 0.25 && !timeline.IsPreceded(first))
             start = least;
@@ -35,6 +37,9 @@ internal sealed class TranscriptSelection(SpeechTimeline timeline, IEnumerable<T
         }
 
         return new SpeechRange(start, end);
+
+        // No more than all of it, as the word beside it is to be cut.
+        double Keep(TranscriptItem item) => item is { IsSilence: true, IsCut: false } ? Math.Min(kept, item.MediaEnd - item.MediaStart) : 0;
     }
 
     private static List<TranscriptItem[]> FindRuns(IEnumerable<TranscriptItem> shown, IReadOnlySet<TranscriptItem> selected)

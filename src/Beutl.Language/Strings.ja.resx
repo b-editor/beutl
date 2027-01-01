@@ -4655,23 +4655,56 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>プリセット</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>無音区間で自動分割</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>自動分割</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>無音区間で自動分割…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>自動分割…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>カット</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>動画または音声の要素を右クリックして「自動分割」を選択してください。</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>順番待ち</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>解析中 {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>解析しています… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} 区間・{1:F2} 秒</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>無音なし</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>カットなし</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>ファイルを読み込めません</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} 要素は解析できません</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} 要素・{1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>現在の設定では無音が見つかりません。</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>しきい値（dB）</value>
+    <value>しきい値</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>最小無音時間（ms）</value>
+    <value>最小無音時間</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>前後の余白（ms）</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>適用モード</value>
+    <value>前後の余白</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>分割のみ</value>
@@ -4683,7 +4716,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>無音を削除して前詰め</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>リンクした要素にも適用</value>
+    <value>リンクした要素も</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
     <value>全体に適用</value>
@@ -4703,12 +4736,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>リンクした要素の中に、ロックされた要素があります。ロックを解除するか、リンクした要素への適用をオフにしてください。</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>しきい値は −120～0 dB、最小無音時間は正の値、保護時間は 0 以上で入力してください。</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>音声要素を右クリックして「無音区間で自動分割」を選択してください。</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>検出した位置で分割すると、リンクした要素に1フレーム未満の区間ができます。無音の設定を調整するか、リンクした要素への適用をオフにしてください。</value>
   </data>
@@ -4724,17 +4751,11 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>更新して解析</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>カットを検出</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>カットを検出…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>差分しきい値</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>最小間隔（ms）</value>
+    <value>最小間隔</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>リンクした要素にも適用</value>
@@ -4763,12 +4784,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>リンクした要素の中に、ロックされた要素があります。ロックを解除するか、リンクした要素への適用をオフにしてください。</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>しきい値は 0.01～1、最小間隔は正の値で入力してください。</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>動画要素を右クリックして「カットを検出」を選択してください。</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>検出した位置で分割すると、リンクした要素に1フレーム未満の区間ができます。設定を調整するか、リンクした要素への適用をオフにしてください。</value>
   </data>
@@ -4786,9 +4801,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>{0} 件のマーカーを追加しました</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>全体に適用</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>適用する操作</value>
@@ -5418,7 +5430,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>無音</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>長い無音をすべて選択します。削除しても0.3秒残ります。</value>
+    <value>長い無音をすべて選択します。削除しても{0}秒残ります。</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>削除した言葉を表示</value>

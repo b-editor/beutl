@@ -53,6 +53,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     private readonly HistoryManager _history;
     private readonly TranscriptionService _service;
     private readonly TranscriptEditor _editing;
+    private readonly EditorConfig _configuration;
     private readonly CompositeDisposable _disposables = [];
     private readonly HashSet<TranscriptItem> _selection = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TranscriptItem> _found = new(ReferenceEqualityComparer.Instance);
@@ -82,11 +83,13 @@ public sealed class TranscriptTabViewModel : IToolContext
         _scene = editor.GetRequiredService<Scene>();
         _history = editor.GetRequiredService<HistoryManager>();
         _service = service;
+        _configuration = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
         _editing = new TranscriptEditor(
-            _scene, _history, _service, editor.GetRequiredService<ObjectTemplateService>(), editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
+            _scene, _history, _service, editor.GetRequiredService<ObjectTemplateService>(), _configuration,
             ExtensionGuard.RequireService<Beutl.Media.Decoding.DecoderRegistry>(editor));
         Language = Preferences.Default.Get(LanguageKey, "") is var last && SpeechLanguages.All.Contains(last) ? last : SpeechLanguages.Default;
         _history.StateChanged.Subscribe(_ => RefreshLater()).AddTo(_disposables);
+        _configuration.SilencePaddingMilliseconds.GetObservable().Skip(1).Subscribe(_ => RefreshLater()).AddTo(_disposables);
         _service.Changed += OnTranscriptChanged;
         _service.ModelStatusChanged += RefreshLater;
         if (editor.GetService<IEditorClock>() is { } clock)
@@ -165,6 +168,9 @@ public sealed class TranscriptTabViewModel : IToolContext
     internal IEnumerable<TranscriptItem> Fillers => _shown.Where(static item => item is { IsFiller: true, IsCut: false });
 
     internal IEnumerable<TranscriptItem> Silences => _shown.Where(static item => item is { IsSilence: true, IsCut: false });
+
+    // What stays of a silence on each side when it is deleted, in seconds.
+    internal double Breath => _configuration.SilencePaddingMilliseconds.Value / 1000d;
 
     internal bool CanCut => GetSelection().CanCut;
 
@@ -477,7 +483,7 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     internal int SelectedPlaces => GetSelection().Runs.Count;
 
-    private TranscriptSelection GetSelection() => new(Timeline, _shown, _selection);
+    private TranscriptSelection GetSelection() => new(Timeline, _shown, _selection, Breath);
 
     internal void CutSelection()
     {

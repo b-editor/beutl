@@ -1,0 +1,200 @@
+<UserControl x:Class="Beutl.Editor.Components.AutoSplitTab.Views.AutoSplitTabView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.AutoSplitTab.Views"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:vm="using:Beutl.Editor.Components.AutoSplitTab.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:AutoSplitTabViewModel">
+    <UserControl.Styles>
+        <Style Selector=":is(TextBlock).secondary">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <controls:ToolTabBar x:Name="ToolBar">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TabStrip x:Name="Kinds"
+                          Height="28"
+                          Margin="0,0,12,0"
+                          VerticalAlignment="Center"
+                          IsEnabled="{Binding !Current.Value.IsApplying.Value, FallbackValue=False}"
+                          IsVisible="{Binding HasBothKinds.Value}"
+                          SelectionChanged="OnKindChanged"
+                          Theme="{StaticResource SegmentedTabStrip}">
+                    <TabStripItem x:Name="SilenceKind" Content="{x:Static lang:Strings.Transcript_Silences}" />
+                    <TabStripItem x:Name="CutsKind" Content="{x:Static lang:Strings.AutoSplit_Cuts}" />
+                </TabStrip>
+                <controls:TrimmedTextBlock Grid.Column="1"
+                                           Text="{Binding Title.Value}"
+                                           Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
+                <Button x:Name="RefreshButton"
+                        Grid.Column="2"
+                        AutomationProperties.Name="{x:Static lang:Strings.Refresh}"
+                        Click="OnRefreshClick"
+                        IsEnabled="{Binding !Current.Value.IsApplying.Value, FallbackValue=True}"
+                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                        ToolTip.Tip="{x:Static lang:Strings.Refresh}">
+                    <icons:FluentIcon FontSize="16" Icon="ArrowClockwise" />
+                </Button>
+            </Grid>
+        </controls:ToolTabBar>
+
+        <controls:EmptyState Grid.Row="1"
+                             Title="{x:Static lang:Strings.AutoSplit_Select}"
+                             IsVisible="{Binding Current.Value, Converter={x:Static ObjectConverters.IsNull}}">
+            <controls:EmptyState.Icon>
+                <icons:FluentIcon Icon="Cut" />
+            </controls:EmptyState.Icon>
+        </controls:EmptyState>
+
+        <!--  The fields stay in sight and the elements above them scroll. Where there is no room for both, all of it scrolls.  -->
+        <ScrollViewer x:Name="BodyScroll"
+                      Grid.Row="1"
+                      HorizontalScrollBarVisibility="Disabled"
+                      IsEnabled="{Binding !Current.Value.IsApplying.Value, FallbackValue=False}"
+                      IsVisible="{Binding Current.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Grid x:Name="ContentLayout">
+                <Grid x:Name="PreviewPane" Margin="8,8,8,0" Background="Transparent">
+                    <local:AutoSplitPreview x:Name="Alone" IsAlone="True" />
+                    <ScrollViewer x:Name="RowsScroll" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="Rows">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AutoSplitItemViewModel">
+                                    <local:AutoSplitPreview Margin="0,0,0,8" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+
+                <ScrollViewer x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
+                    <Panel Margin="8">
+                        <pev:PropertyFieldsPanel x:Name="SilenceFields" IsVisible="{Binding IsSilence.Value}">
+                            <pe:NumberSliderEditor x:Name="ThresholdField"
+                                                   x:TypeArguments="x:Single"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.SilenceSplit_Threshold}"
+                                                   NumberFormat="0.##"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                   UnitSymbol=" dB" />
+                            <pe:NumberSliderEditor x:Name="MinimumField"
+                                                   x:TypeArguments="x:Int32"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.SilenceSplit_Minimum}"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                   UnitSymbol=" ms" />
+                            <pe:NumberSliderEditor x:Name="PaddingField"
+                                                   x:TypeArguments="x:Int32"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.SilenceSplit_Padding}"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                   UnitSymbol=" ms" />
+                            <pe:BooleanEditor x:Name="LinkedField"
+                                              EditorStyle="Field"
+                                              Header="{x:Static lang:Strings.SilenceSplit_Linked}"
+                                              IsVisible="{Binding Current.Value.HasLinkedElements, FallbackValue=False}"
+                                              Value="{Binding Silence.IncludeLinked.Value}" />
+                            <Border Theme="{StaticResource PropertyFieldBorder}">
+                                <ComboBox x:Name="ModeBox"
+                                          AutomationProperties.Name="{x:Static lang:Strings.CutDetection_Mode}"
+                                          SelectedIndex="{Binding Silence.ModeIndex.Value}"
+                                          Tag="{x:Static lang:Strings.CutDetection_Mode}"
+                                          Theme="{StaticResource PropertyFieldComboBox}">
+                                    <ComboBoxItem Content="{x:Static lang:Strings.SilenceSplit_SplitOnly}" />
+                                    <ComboBoxItem Content="{x:Static lang:Strings.SilenceSplit_Delete}" />
+                                    <ComboBoxItem Content="{x:Static lang:Strings.SilenceSplit_Ripple}" />
+                                </ComboBox>
+                            </Border>
+                        </pev:PropertyFieldsPanel>
+                        <pev:PropertyFieldsPanel x:Name="CutFields" IsVisible="{Binding !IsSilence.Value}">
+                            <pe:NumberSliderEditor x:Name="CutThresholdField"
+                                                   x:TypeArguments="x:Single"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.CutDetection_Threshold}"
+                                                   NumberFormat="0.00"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}" />
+                            <pe:NumberSliderEditor x:Name="CutMinimumField"
+                                                   x:TypeArguments="x:Int32"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.CutDetection_Minimum}"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                   UnitSymbol=" ms" />
+                            <pe:BooleanEditor x:Name="CutLinkedField"
+                                              EditorStyle="Field"
+                                              Header="{x:Static lang:Strings.CutDetection_Linked}"
+                                              IsVisible="{Binding Current.Value.HasLinkedElements, FallbackValue=False}"
+                                              Value="{Binding Cuts.IncludeLinked.Value}" />
+                            <Border Theme="{StaticResource PropertyFieldBorder}">
+                                <ComboBox x:Name="CutModeBox"
+                                          AutomationProperties.Name="{x:Static lang:Strings.CutDetection_Mode}"
+                                          SelectedIndex="{Binding Cuts.ModeIndex.Value}"
+                                          Tag="{x:Static lang:Strings.CutDetection_Mode}"
+                                          Theme="{StaticResource PropertyFieldComboBox}">
+                                    <ComboBoxItem Content="{x:Static lang:Strings.CutDetection_Split}" />
+                                    <ComboBoxItem Content="{x:Static lang:Strings.CutDetection_AddMarkers}" />
+                                </ComboBox>
+                            </Border>
+                        </pev:PropertyFieldsPanel>
+                    </Panel>
+                </ScrollViewer>
+            </Grid>
+        </ScrollViewer>
+
+        <Border Grid.Row="2"
+                Padding="8"
+                BorderBrush="{DynamicResource LineDividerBrush}"
+                BorderThickness="0,1,0,0"
+                IsVisible="{Binding Current.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <!--  As high with two lines of text, so that the panel above keeps its size.  -->
+            <Grid MinHeight="34" ColumnDefinitions="Auto,*,Auto">
+                <!--  The color that marks what was found, in the preview.  -->
+                <Border Width="10"
+                        Height="10"
+                        Margin="3,0,5,0"
+                        VerticalAlignment="Center"
+                        Background="#F5962D"
+                        CornerRadius="2"
+                        IsVisible="{Binding Current.Value.CanApply.Value, FallbackValue=False}" />
+                <StackPanel Grid.Column="1" Margin="3,0,8,0" VerticalAlignment="Center">
+                    <controls:SafeLiveRegionTextBlock x:Name="StatusText"
+                                                      AutomationProperties.LiveSetting="Polite"
+                                                      Classes="secondary"
+                                                      Text="{Binding Current.Value.Status.Value, FallbackValue=''}"
+                                                      TextWrapping="Wrap" />
+                    <TextBlock x:Name="ProblemText"
+                               Classes="secondary"
+                               IsVisible="{Binding Current.Value.Problem.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
+                               Text="{Binding Current.Value.Problem.Value, FallbackValue=''}"
+                               TextWrapping="Wrap" />
+                    <ProgressBar x:Name="OperationProgress"
+                                 Height="4"
+                                 MinHeight="4"
+                                 Margin="0,4,0,0"
+                                 AutomationProperties.Name="{Binding Current.Value.Status.Value, FallbackValue=''}"
+                                 IsIndeterminate="{Binding Current.Value.IsProgressIndeterminate.Value, FallbackValue=False}"
+                                 IsVisible="{Binding Current.Value.ShowsProgress.Value, FallbackValue=False}"
+                                 Maximum="100"
+                                 Value="{Binding Current.Value.Progress.Value, FallbackValue=0, Mode=OneWay}" />
+                </StackPanel>
+                <Button x:Name="ApplyButton"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Classes="accent"
+                        Click="OnApplyClick"
+                        Content="{x:Static lang:Strings.SilenceSplit_Apply}"
+                        IsEnabled="{Binding Current.Value.CanApply.Value, FallbackValue=False}" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

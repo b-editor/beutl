@@ -52,6 +52,7 @@ public partial class PropertyConversionGoldenTests
             {
                 LastMediaDirectory = { Value = "/golden/media" },
                 LastFreezeFrameSeconds = { Value = 5 },
+                SilencePaddingMilliseconds = { Value = 120 },
                 DefaultProjectDirectory = { Value = "/golden/projects" },
                 AutoAdjustSceneDuration = { Value = false },
                 SeekOnTimelineClick = { Value = false },

@@ -1,7 +1,7 @@
 ﻿using Beutl.Editor.Services;
 using Beutl.Media;
 
-namespace Beutl.Editor.Components.TimelineTab.ViewModels;
+namespace Beutl.Editor.Components.AutoSplitTab.ViewModels;
 
 // The bins of a clip-long analysis that its preview shows, zoomed and panned in whole bins, for the cut detection and
 // the silence split. Coordinates are clip-local.

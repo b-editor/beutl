@@ -5,9 +5,9 @@ using Avalonia.Media.Immutable;
 using Beutl.Editor.Services;
 using TimeRange = Beutl.Media.TimeRange;
 
-namespace Beutl.Editor.Components.CutDetectionTab.Views;
+namespace Beutl.Editor.Components.AutoSplitTab.Views;
 
-// The silence tab's waveform, with per-frame difference scores in place of audio peaks.
+// The waveform of a sound, with per-frame difference scores in place of audio peaks.
 public sealed class CutPreviewControl : Control
 {
     private static readonly Color s_cutColor = Color.Parse("#F5962D");
@@ -115,7 +115,7 @@ public sealed class CutPreviewControl : Control
             double relative = (cut.ToSeconds() - start) / duration;
             if (relative is < 0 or > 1) continue;
             double x = relative * width;
-            // The silence tab's region highlight, narrowed to a band around the cut.
+            // The highlight of a silence, narrowed to a band around the cut.
             context.FillRectangle(s_highlightBrush, new Rect(x - 6, 0, 12, height));
             context.DrawLine(new Pen(s_cutBrush, 1.5), new Point(x, 0), new Point(x, height));
             var marker = new StreamGeometry();

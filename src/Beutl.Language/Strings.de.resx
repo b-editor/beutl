@@ -4659,23 +4659,56 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Voreinstellung</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Automatisch bei Stille teilen</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Automatisch teilen</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Automatisch bei Stille teilen…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Automatisch teilen…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Schnitte</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Klicken Sie mit der rechten Maustaste auf ein Video- oder Audioelement und wählen Sie „Automatisch teilen“.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>Wartet</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Analyse {0} %</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Analyse… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} Abschnitte · {1:F2} s</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Keine Stille</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Keine Schnitte</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Nicht lesbar</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} nicht analysierbar</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} Elemente · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>Keine Stille bei den aktuellen Einstellungen.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Schwellenwert (dB)</value>
+    <value>Schwelle</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Minimale Stille (ms)</value>
+    <value>Min. Stille</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Zugabe pro Seite (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Anwendungsmodus</value>
+    <value>Zugabe</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Nur teilen</value>
@@ -4687,10 +4720,10 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Stille löschen und nachrücken</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Verknüpfte Elemente einbeziehen</value>
+    <value>Verknüpfte Elemente</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Auf gesamtes Element anwenden</value>
+    <value>Anwenden</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Wellenform wird analysiert…</value>
@@ -4707,12 +4740,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Ein verknüpftes Element ist gesperrt. Entsperren Sie es oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Geben Sie einen Schwellenwert von −120 bis 0 dB, eine positive Mindestdauer und eine nicht negative Zugabe ein.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Klicken Sie mit der rechten Maustaste auf ein Audioelement und wählen Sie „Automatisch bei Stille teilen“.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Ein erkannter Schnitt würde in einem verknüpften Element ein Segment erzeugen, das kürzer als ein Frame ist. Passen Sie die Stille-Einstellungen an oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
@@ -4728,17 +4755,11 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Zum Analysieren aktualisieren</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Schnitte erkennen</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Schnitte erkennen…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Differenzschwelle</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Minimaler Abstand (ms)</value>
+    <value>Minimaler Abstand</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Verknüpfte Elemente einbeziehen</value>
@@ -4767,12 +4788,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Ein verknüpftes Element ist gesperrt. Entsperren Sie es oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Geben Sie einen Schwellenwert von 0,01 bis 1 und einen positiven Mindestabstand ein.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Klicken Sie mit der rechten Maustaste auf ein Videoelement und wählen Sie „Schnitte erkennen“.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Ein erkannter Schnitt würde in einem verknüpften Element ein Segment erzeugen, das kürzer als ein Frame ist. Passen Sie die Einstellungen an oder beziehen Sie verknüpfte Elemente nicht ein.</value>
   </data>
@@ -4790,9 +4805,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>{0} Marker hinzugefügt</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Auf gesamtes Element anwenden</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Aktion anwenden</value>
@@ -5422,7 +5434,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Stille</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Wählt alle langen Pausen aus. Beim Löschen bleiben 0,3 Sekunden übrig.</value>
+    <value>Wählt alle langen Pausen aus. Beim Löschen bleiben {0} Sekunden übrig.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Gelöschte Wörter anzeigen</value>

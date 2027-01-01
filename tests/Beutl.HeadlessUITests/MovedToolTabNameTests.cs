@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.AutoSplitTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.MissingMediaTab;
@@ -80,6 +81,26 @@ public sealed class MovedToolTabNameTests
         });
 
         static JsonObject Tool(string name) => new() { ["$type"] = "tool", ["extension"] = new JsonObject { ["$type"] = name } };
+    }
+
+    [AvaloniaTest]
+    public async Task Two_tabs_that_became_one_open_once()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("merged-tool-tab");
+        JsonObject layout = editor.DockHost.CaptureLayout();
+        JsonArray tools = FirstToolList(layout)!;
+        foreach (string name in new[] { "SilenceSplitTab:SilenceSplitTabExtension", "CutDetectionTab:CutDetectionTabExtension" })
+        {
+            tools.Add(new JsonObject
+            {
+                ["$type"] = "tool",
+                ["extension"] = new JsonObject { ["$type"] = $"[Beutl.Editor.Components].{name}" }
+            });
+        }
+
+        Assert.That(editor.DockHost.ApplyLayout(layout), Is.True);
+        Assert.That(editor.DockHost.Factory.EnumerateTools().Count(tool => tool.ToolContext.Extension is AutoSplitTabExtension), Is.EqualTo(1));
     }
 
     private static JsonArray? FirstToolList(JsonNode? node) => node switch

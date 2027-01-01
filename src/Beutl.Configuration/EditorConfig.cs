@@ -90,6 +90,8 @@ public static class UIToneMappingOperatorExtensions
 // settings per environment, so each setting here carries its own [SyncScope].
 public sealed partial class EditorConfig : ConfigurationBase
 {
+    public const int DefaultSilencePaddingMilliseconds = 150;
+
     private const double MaxFrameStorageGiB = 8192;
 
     // The memory the GC may use: the physical memory, or a container's or job's limit when one is set. Half of it.
@@ -110,6 +112,12 @@ public sealed partial class EditorConfig : ConfigurationBase
     // How long the last still was that was put into the timeline.
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<int> LastFreezeFrameSeconds { get; } = Property.CreateValue(2);
+
+    // What stays of a silence on each side when it is split off or deleted, in the tab that splits at silences and in the
+    // transcript.
+    [Range(0, 3_600_000)]
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<int> SilencePaddingMilliseconds { get; } = Property.CreateValue(DefaultSilencePaddingMilliseconds);
 
     // The folder that new projects and cloned repositories go to, unless another one is chosen for one of them. Null is
     // the location of the project used last. A folder path means nothing on another computer, so each keeps its own.

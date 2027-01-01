@@ -52,6 +52,7 @@
   "Editor": {
     "LastMediaDirectory": "/golden/media",
     "LastFreezeFrameSeconds": 5,
+    "SilencePaddingMilliseconds": 120,
     "DefaultProjectDirectory": "/golden/projects",
     "AutoAdjustSceneDuration": false,
     "EnablePointerLockInProperty": true,

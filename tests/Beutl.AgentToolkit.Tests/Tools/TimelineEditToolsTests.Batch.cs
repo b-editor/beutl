@@ -190,7 +190,7 @@ public sealed partial class TimelineEditToolsTests
         await using InProcessAgentToolkitServer server = await StartAsync(session);
 
         var result = await CallAsync(server.Client, "split_on_silence",
-            ("elementIds", new[] { Id(first), Id(second) }), ("mode", "ripple_delete"));
+            ("elementIds", new[] { Id(first), Id(second) }), ("mode", "ripple_delete"), ("paddingMilliseconds", 100));
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element tail = scene.Children.MaxBy(element => element.Start.Value)!;

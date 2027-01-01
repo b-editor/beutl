@@ -4657,23 +4657,56 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>预设</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>按静音自动分割</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>自动分割</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>按静音自动分割…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>自动分割…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>剪切点</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>右键点击视频或音频元素，然后选择“自动分割”。</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>等待中</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>正在分析 {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>正在分析… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} 个区间 · {1:F2} 秒</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>无静音</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>无剪切点</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>无法读取</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} 个元素无法分析</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} 个元素 · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>当前设置下没有检测到静音。</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>阈值 (dB)</value>
+    <value>阈值</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>最短静音时长 (ms)</value>
+    <value>最短静音时长</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>每侧留白 (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>应用模式</value>
+    <value>每侧留白</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>仅分割</value>
@@ -4685,10 +4718,10 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>删除静音并前移</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>同时处理已链接的元素</value>
+    <value>含已链接的元素</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>应用到整个片段</value>
+    <value>应用</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>正在分析波形…</value>
@@ -4705,12 +4738,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>已链接的元素被锁定。请解锁，或不处理已链接的元素。</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>请输入 −120 至 0 dB 的阈值、正数的最短时长和非负的保护时间。</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>右键单击音频元素，然后选择“按静音自动分割”。</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>在检测到的位置分割会使已链接的元素产生不足一帧的区间。请调整静音设置，或不处理已链接的元素。</value>
   </data>
@@ -4726,17 +4753,11 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>刷新以分析</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>检测剪切点</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>检测剪切点…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>差异阈值</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>最小间隔 (ms)</value>
+    <value>最小间隔</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>同时处理已链接的元素</value>
@@ -4765,12 +4786,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>已链接的元素被锁定。请解锁，或不处理已链接的元素。</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>请输入 0.01 至 1 的阈值和正数的最小间隔。</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>右键单击视频元素，然后选择“检测剪切点”。</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>在检测到的位置分割会使已链接的元素产生不足一帧的区间。请调整设置，或不处理已链接的元素。</value>
   </data>
@@ -4788,9 +4803,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>已添加 {0} 个标记</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>应用到整个片段</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>应用操作</value>
@@ -5423,7 +5435,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>静音</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>选择所有较长的静音。删除后仍保留 0.3 秒。</value>
+    <value>选择所有较长的静音。删除后仍保留 {0} 秒。</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>显示已删除的词</value>

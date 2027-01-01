@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Audio;
 using Beutl.Configuration;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics3D;
@@ -428,13 +428,57 @@ public class CutDetectionTests
         Assert.That(model.Candidates, Has.Count.EqualTo(2));
         int opens = _decoder.OpenCount;
 
-        model.MinimumMilliseconds.Value = 1500m;
+        model.Settings.MinimumMilliseconds.Value = 1500;
 
         Assert.Multiple(() =>
         {
             Assert.That(model.Candidates, Has.Count.EqualTo(1));
             Assert.That(_decoder.OpenCount, Is.EqualTo(opens));
         });
+    }
+
+    [Test]
+    public async Task Apply_WhenOneOfSeveralIsMovedWhilePlaybackStops_ChangesNothing([Values] bool markers)
+    {
+        using var h = new SceneHistoryHarness("cut-detection-moved");
+        Element first = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        Element second = AddShots(h, Seconds(4), Seconds(3), Seconds(0));
+        var paused = new TaskCompletionSource();
+        var player = new Moq.Mock<IPreviewPlayer>();
+        player.SetupSequence(p => p.Pause()).Returns(Task.CompletedTask).Returns(Task.CompletedTask).Returns(paused.Task);
+        var settings = new CutDetectionSettings { ModeIndex = { Value = markers ? 1 : 0 } };
+        using var firstModel = new CutDetectionViewModel(h.Scene, first, h.History, new EditorConfig(), _decoders, player.Object, settings);
+        using var secondModel = new CutDetectionViewModel(h.Scene, second, h.History, new EditorConfig(), _decoders, player.Object, settings);
+        await firstModel.AnalyzeAsync();
+        await secondModel.AnalyzeAsync();
+
+        Task<bool> applying = firstModel.ApplyAsync([firstModel, secondModel]);
+        second.Start.Value = Seconds(4.5);
+        paused.SetResult();
+
+        Assert.That(await applying, Is.False);
+        Assert.That(firstModel.Status.Value, Is.EqualTo(Strings.CutDetection_Stale));
+        Assert.That(h.Scene.Children, Is.EquivalentTo(new[] { first, second }));
+        Assert.That(h.Scene.Markers, Is.Empty);
+    }
+
+    [Test]
+    public void ApplySplit_OfSeveralElementsIsOneStep()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-several");
+        Element first = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        Element second = AddShots(h, Seconds(4), Seconds(3), Seconds(0));
+        int before = h.History.UndoCount;
+
+        bool applied = new CutDetectionService(h.History, new EditorConfig(), _decoders).ApplySplit(
+            h.Scene, [new(first, [Seconds(1)]), new(second, [Seconds(5), Seconds(6)])], includeLinked: true);
+
+        Assert.That(applied, Is.True);
+        Assert.That(h.Scene.Children.Select(element => element.Start.Value).Order(),
+            Is.EqualTo(new[] { Seconds(0), Seconds(1), Seconds(4), Seconds(5), Seconds(6) }));
+        Assert.That(h.History.UndoCount, Is.EqualTo(before + 1));
+        h.History.Undo();
+        Assert.That(h.Scene.Children, Is.EquivalentTo(new[] { first, second }));
     }
 
     [Test]

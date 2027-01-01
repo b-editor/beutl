@@ -4659,23 +4659,56 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Ustawienie wstępne</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Automatyczny podział według ciszy</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Automatyczny podział</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Automatyczny podział według ciszy…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Automatyczny podział…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Cięcia</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Kliknij prawym przyciskiem myszy element wideo lub dźwiękowy i wybierz Automatyczny podział.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>Oczekuje</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Analiza {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Analizowanie… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>Przedziały: {0} · {1:F2} s</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Brak ciszy</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Brak cięć</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Nie można odczytać</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>Bez analizy: {0}</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>Elementy: {0} · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>Brak ciszy przy bieżących ustawieniach.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Próg (dB)</value>
+    <value>Próg</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Minimalna cisza (ms)</value>
+    <value>Min. cisza</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Margines z każdej strony (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Tryb zastosowania</value>
+    <value>Margines</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Tylko podziel</value>
@@ -4687,10 +4720,10 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Usuń ciszę i zamknij luki</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Uwzględnij połączone elementy</value>
+    <value>Połączone</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Zastosuj do całego elementu</value>
+    <value>Zastosuj</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Analizowanie przebiegu…</value>
@@ -4707,12 +4740,6 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Połączony element jest zablokowany. Odblokuj go lub nie uwzględniaj połączonych elementów.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Wpisz próg od −120 do 0 dB, dodatni minimalny czas trwania i nieujemny margines.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Kliknij prawym przyciskiem myszy element dźwiękowy i wybierz Automatyczny podział według ciszy.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Wykryte cięcie utworzyłoby w połączonym elemencie fragment krótszy niż jedna klatka. Dostosuj ustawienia ciszy lub nie uwzględniaj połączonych elementów.</value>
   </data>
@@ -4728,17 +4755,11 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Odśwież, aby przeanalizować</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Wykryj cięcia</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Wykryj cięcia…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Próg różnicy</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Minimalny odstęp (ms)</value>
+    <value>Minimalny odstęp</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Uwzględnij połączone elementy</value>
@@ -4767,12 +4788,6 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Połączony element jest zablokowany. Odblokuj go lub nie uwzględniaj połączonych elementów.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Wpisz próg od 0,01 do 1 i dodatni minimalny odstęp.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Kliknij prawym przyciskiem myszy element wideo i wybierz Wykryj cięcia.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Wykryte cięcie utworzyłoby w połączonym elemencie fragment krótszy niż jedna klatka. Dostosuj ustawienia lub nie uwzględniaj połączonych elementów.</value>
   </data>
@@ -4790,9 +4805,6 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>Dodane znaczniki: {0}</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Zastosuj do całego elementu</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Akcja do zastosowania</value>
@@ -5422,7 +5434,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Cisza</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Zaznacza wszystkie długie fragmenty ciszy. Po usunięciu zostaje 0,3 sekundy.</value>
+    <value>Zaznacza wszystkie długie fragmenty ciszy. Po usunięciu zostaje {0} s.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Pokaż usunięte słowa</value>
