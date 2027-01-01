@@ -13,5 +13,6 @@
              mc:Ignorable="d">
     <local:OpenInTabEditor Click="OpenCurvesTab_Click"
                            Icon="Edit"
-                           Text="{x:Static lang:Strings.Curves}" />
+                           ShowsTextInField="False"
+                           Text="{x:Static lang:Strings.EditInTab}" />
 </UserControl>

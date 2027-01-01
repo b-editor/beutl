@@ -33,6 +33,13 @@ public partial class OpenInTabEditor : UserControl, IFieldView
         set => TextElement.Text = value;
     }
 
+    // Whether a field of the element panel has the text after its name.
+    public bool ShowsTextInField
+    {
+        get => FieldTextElement.IsVisible;
+        set => FieldTextElement.IsVisible = value;
+    }
+
     // Shows the row as a field of the element panel, whose menu opens with a right click.
     void IFieldView.ShowAsField()
     {
