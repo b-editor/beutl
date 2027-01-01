@@ -199,6 +199,30 @@ public sealed class StoredFramesTests
     }
 
     [AvaloniaTest]
+    public async Task Media_that_do_not_answer_do_not_keep_the_editor_open()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 12);
+        using var answers = new ManualResetEventSlim();
+        int asked = 0;
+        editor.ComputeStamp = _ =>
+        {
+            Interlocked.Increment(ref asked);
+            answers.Wait();
+            return "late";
+        };
+        try
+        {
+            await Close().WaitAsync(s_timeout);
+            Assert.That(Volatile.Read(ref asked), Is.EqualTo(1));
+        }
+        finally
+        {
+            answers.Set();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task What_memory_has_goes_to_another_folder_too()
     {
         (Project project, EditViewModel editor) = await OpenEditor();

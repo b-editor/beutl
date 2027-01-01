@@ -27,6 +27,9 @@ public partial class EditViewModel
     // What an update of Beutl has to change for the pictures to change. The last one changes with every release.
     private static readonly Type[] s_drawingTypes = [typeof(EngineObject), typeof(Beutl.NodeGraph.GraphModel), typeof(Scene), typeof(EditViewModel)];
 
+    // How long the editor stays open for it.
+    private static readonly TimeSpan s_endTimeout = TimeSpan.FromSeconds(3);
+
     private readonly SceneFrames? _frames;
     private readonly DispatcherTimer _storeTimer = new(DispatcherPriority.Background) { Interval = s_storeDelay };
     private readonly ConcurrentDictionary<string, string> _openedMedia = new(StringComparer.Ordinal);
@@ -35,6 +38,10 @@ public partial class EditViewModel
     private (long Revision, FrameVersions Versions, string Skipped, int Generation)? _savedFrameState;
     // Until then, what the last session left would be taken for something that nothing needs.
     private bool _areStoredFramesLoaded;
+    // Nothing is said any more.
+    private bool _hasEndedFrames;
+
+    internal Func<FrameStampSource, string> ComputeStamp { get; set; } = static source => source.Compute();
 
     private SceneFrames? CreateSceneFrames(Scene scene)
     {
@@ -126,7 +133,7 @@ public partial class EditViewModel
 
             // An edit that comes meanwhile gives its frames new versions.
             FrameStampSource source = DescribeSavedScene();
-            string stamp = await Task.Run(source.Compute);
+            string stamp = await Task.Run(() => ComputeStamp(source));
             if (_disposed || !frames.Store.IsEnabled) return;
 
             // The files of a scene that is open can hold something else than the editor shows.
@@ -174,7 +181,8 @@ public partial class EditViewModel
         {
             try
             {
-                string stamp = await Task.Run(source.Compute);
+                string stamp = await Task.Run(() => ComputeStamp(source));
+                if (_hasEndedFrames) return;
                 // An edit that was saved meanwhile can be in the files, or what something else wrote there.
                 if (revision != _sceneChangeRevision || !ReferenceEquals(versions, frames.Versions) || SceneDiskChanges.HasChanged(Scene)) return;
                 frames.Save(stamp, versions, rate, skipped);
@@ -191,8 +199,25 @@ public partial class EditViewModel
     private async ValueTask EndStoredFramesAsync()
     {
         _storeTimer.Stop();
-        await _frameStateTask;
-        await StoreFramesAsync();
+        try
+        {
+            await EndAsync().WaitAsync(s_endTimeout);
+        }
+        catch (TimeoutException)
+        {
+            // Media in a folder on the network that is gone can take minutes. The frames are rendered again the next time.
+            _logger.LogInformation("The stored frames of the scene were left as they are. ({SceneId})", SceneId);
+        }
+        finally
+        {
+            _hasEndedFrames = true;
+        }
+
+        async Task EndAsync()
+        {
+            await _frameStateTask;
+            await StoreFramesAsync();
+        }
     }
 
     // Everything that a picture of the saved scene depends on.
