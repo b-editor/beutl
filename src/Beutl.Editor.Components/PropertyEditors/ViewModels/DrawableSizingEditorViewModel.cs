@@ -23,25 +23,34 @@ internal sealed class DrawableSizingEditorViewModel(IPropertyAdapter<DrawableSiz
     {
         if (!CanEdit.Value) return;
 
+        bool fitted = false;
         if (sizing == DrawableSizing.Custom && this.GetService<Scene>() is { } scene)
         {
             PixelSize frame = scene.FrameSize.Value;
             switch (PropertyAdapter.GetEngineProperty()?.GetOwnerObject())
             {
-                case HtmlClip clip: FitToFrame(clip.Width, clip.Height, frame); break;
-                case CSharpScriptDrawable script: FitToFrame(script.Width, script.Height, frame); break;
+                case HtmlClip clip: fitted = FitToFrame(clip.Width, clip.Height, frame); break;
+                case CSharpScriptDrawable script: fitted = FitToFrame(script.Width, script.Height, frame); break;
             }
         }
 
-        SetValue(GetEditingValue(), sizing);
+        // Under an expression the value can be the chosen one already.
+        if (fitted && GetEditingValue() == sizing) Commit();
+        else SetValue(GetEditingValue(), sizing);
     }
 
-    // Unless they have been set before.
-    private static void FitToFrame(IExpressionProperty<float> width, IExpressionProperty<float> height, PixelSize frame)
+    // Unless they have been set before. Whether one of them was not.
+    private static bool FitToFrame(IExpressionProperty<float> width, IExpressionProperty<float> height, PixelSize frame)
     {
+        bool fitted = false;
         foreach ((IExpressionProperty<float> property, int extent) in new[] { (width, frame.Width), (height, frame.Height) })
         {
-            if (property.Value == 0 && !property.HasExpression && property.GetPropertyAnimation() is null) property.Value = extent;
+            if (property.Value != 0 || property.HasExpression || property.GetPropertyAnimation() is not null) continue;
+
+            property.Value = extent;
+            fitted = true;
         }
+
+        return fitted;
     }
 }
