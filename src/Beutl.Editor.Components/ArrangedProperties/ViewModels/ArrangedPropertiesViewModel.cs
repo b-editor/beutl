@@ -120,7 +120,7 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
 
             // In a node each row has a port for the whole direction.
             IEnumerable<IPropertyAdapter> parts = !isInNode && edited.Name == nameof(SpotLight3D.Direction) && property is IAnimatablePropertyAdapter<Vector3> direction
-                ? [new DirectionAngleAdapter(direction, isVertical: false), new DirectionAngleAdapter(direction, isVertical: true)]
+                ? [new MovingDirectionAngleAdapter(direction, isVertical: false), new MovingDirectionAngleAdapter(direction, isVertical: true)]
                 : [property];
             foreach (IPropertyAdapter part in parts)
             {

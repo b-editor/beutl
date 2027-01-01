@@ -10,8 +10,7 @@ using Beutl.Utilities;
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 // A direction as one of its two angles: around the vertical axis from where z points, or up and down, where y points down.
-internal sealed class DirectionAngleAdapter(IAnimatablePropertyAdapter<Vector3> inner, bool isVertical)
-    : IAnimatablePropertyAdapter<Vector3>, IAdapterForOthers
+internal class DirectionAngleAdapter(IPropertyAdapter<Vector3> inner, bool isVertical) : IPropertyAdapter<Vector3>, IAdapterForOthers
 {
     private static readonly Attribute[] s_attributes =
         [new UnitAttribute(PropertyUnit.Degrees), new DisplayFormatAttribute { DataFormatString = "0.##" }, new NumberStepAttribute(1, 0.1)];
@@ -28,6 +27,30 @@ internal sealed class DirectionAngleAdapter(IAnimatablePropertyAdapter<Vector3> 
 
     public bool IsReadOnly => inner.IsReadOnly;
 
+    public object? GetDefaultValue() => inner.GetDefaultValue();
+
+    public IProperty? GetEngineProperty() => inner.GetEngineProperty();
+
+    public Attribute[] GetAttributes() => s_attributes;
+
+    public Vector3 GetValue() => inner.GetValue();
+
+    public void SetValue(Vector3 value) => inner.SetValue(value);
+
+    public IObservable<Vector3> GetObservable() => inner.GetObservable();
+
+    public IPropertyAdapter CreateFor(CoreObject owner, IPropertyAdapter adapter) => adapter switch
+    {
+        IAnimatablePropertyAdapter<Vector3> own => new MovingDirectionAngleAdapter(own, isVertical),
+        IPropertyAdapter<Vector3> own => new DirectionAngleAdapter(own, isVertical),
+        _ => adapter,
+    };
+}
+
+// The same of a direction that can have keyframes. The value of a keyframe has none itself.
+internal sealed class MovingDirectionAngleAdapter(IAnimatablePropertyAdapter<Vector3> inner, bool isVertical)
+    : DirectionAngleAdapter(inner, isVertical), IAnimatablePropertyAdapter<Vector3>
+{
     public bool HasExpression => inner.HasExpression;
 
     public IExpression<Vector3>? Expression
@@ -45,29 +68,21 @@ internal sealed class DirectionAngleAdapter(IAnimatablePropertyAdapter<Vector3> 
     }
 
     public IObservable<KeyFrameAnimation<Vector3>?> ObserveAnimation => inner.ObserveAnimation;
-
-    public object? GetDefaultValue() => inner.GetDefaultValue();
-
-    public IProperty? GetEngineProperty() => inner.GetEngineProperty();
-
-    public Attribute[] GetAttributes() => s_attributes;
-
-    public Vector3 GetValue() => inner.GetValue();
-
-    public void SetValue(Vector3 value) => inner.SetValue(value);
-
-    public IObservable<Vector3> GetObservable() => inner.GetObservable();
-
-    public IPropertyAdapter CreateFor(CoreObject owner, IPropertyAdapter adapter)
-        => adapter is IAnimatablePropertyAdapter<Vector3> own ? new DirectionAngleAdapter(own, isVertical) : adapter;
 }
 
-internal sealed class DirectionAngleEditorViewModel(DirectionAngleAdapter adapter) : PropertyEditorViewModel<Vector3, float>(adapter)
+internal sealed class DirectionAngleEditorViewModel : PropertyEditorViewModel<Vector3, float>
 {
     // Short of straight up and down by less than is seen, where the vector would lose the angle around the axis.
     private const float SteepestAngle = 89.999f;
 
-    private readonly bool _isVertical = adapter.IsVertical;
+    public DirectionAngleEditorViewModel(DirectionAngleAdapter adapter) : base(adapter)
+    {
+        // A reset, too, leaves the other angle and the length.
+        DefaultValueOverride = _ => adapter.GetDefaultValue() is Vector3 value ? Turn(GetEditingValue(), ToEdit(value)) : null;
+    }
+
+    // The constructor of the base asks for it already.
+    private bool IsVertical => ((DirectionAngleAdapter)PropertyAdapter).IsVertical;
 
     protected override bool CanEditUnderExpression => true;
 
@@ -93,7 +108,7 @@ internal sealed class DirectionAngleEditorViewModel(DirectionAngleAdapter adapte
     protected override float ToEdit(Vector3 value)
     {
         (float horizontal, float vertical) = ToAngles(value);
-        return _isVertical ? vertical : horizontal;
+        return IsVertical ? vertical : horizontal;
     }
 
     protected override Vector3 FromEdit(float edit) => Turn(ShownValue.Value, edit);
@@ -104,7 +119,7 @@ internal sealed class DirectionAngleEditorViewModel(DirectionAngleAdapter adapte
     private Vector3 Turn(Vector3 direction, float angle)
     {
         (float horizontal, float vertical) = ToAngles(direction);
-        if (_isVertical) vertical = angle;
+        if (IsVertical) vertical = angle;
         else horizontal = angle;
 
         float length = direction.Length();
