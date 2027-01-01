@@ -8,6 +8,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Language;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Reactive.Bindings;
@@ -48,12 +49,13 @@ public sealed class MissingContentTests
         Assert.That((content.Message.Value, content.ActionText.Value), Is.EqualTo((UndisplayableDataStrings.ExtensionNotFound, (string?)null)));
     }
 
+    // A store that does not answer in time cancels the request.
     [Test]
-    public async Task Without_the_store_an_extension_goes_by_its_id()
+    public async Task Without_the_store_an_extension_goes_by_its_id([Values] bool isSlow)
     {
         var finder = new Finder();
         using var content = new MissingContentViewModel(MissingContent.OfType(Sparkle), finder);
-        await finder.FailAsync();
+        await finder.FailAsync(isSlow ? new TaskCanceledException() : new HttpRequestException("offline"));
         Assert.That((content.Message.Value, content.ActionText.Value),
             Is.EqualTo((string.Format(UndisplayableDataStrings.NeedsExtension, "Sparkle.Extension"), UndisplayableDataStrings.ShowExtension)));
     }
@@ -76,6 +78,13 @@ public sealed class MissingContentTests
             Is.EqualTo((UndisplayableDataStrings.NeedsNewerBeutl, UndisplayableDataStrings.CheckForUpdates)));
         content.Act();
         Assert.That(finder.ChecksForUpdates, Is.True);
+    }
+
+    [Test]
+    public void Nodes_of_Beutl_1_ask_for_no_update()
+    {
+        var nodes = new FallbackEngineObject { Reason = FallbackReason.TypeNotFound, Json = new JsonObject { ["$type"] = ElementMigration.LegacyNodeTreeTypeName } };
+        Assert.That(MissingContent.Of(nodes).Cause, Is.EqualTo(MissingContentCause.Beutl1));
     }
 
     [TestCase(@"[\\server\share\x]Sparkle:Title")]
@@ -139,9 +148,9 @@ public sealed class MissingContentTests
             await Task.Yield();
         }
 
-        public async Task FailAsync()
+        public async Task FailAsync(Exception exception)
         {
-            _name.SetException(new HttpRequestException("offline"));
+            _name.SetException(exception);
             await Task.Yield();
         }
 

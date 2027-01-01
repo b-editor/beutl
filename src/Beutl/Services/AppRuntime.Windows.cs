@@ -39,8 +39,8 @@ internal sealed partial class AppRuntime : IExtensionFinder
     // Raised with the disposal of a window once its close was accepted while others are open.
     public event Action<MainViewModel, Task>? WindowClosed;
 
-    // What the store answered since the start, null for an extension it does not have.
-    private readonly Dictionary<string, Package?> _storePackages = new(StringComparer.OrdinalIgnoreCase);
+    // What the store was asked for since the start. It answers with null for an extension it does not have.
+    private readonly Dictionary<string, Task<Package?>> _storePackages = new(StringComparer.OrdinalIgnoreCase);
 
     // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
     // restricted mode.
@@ -230,37 +230,56 @@ internal sealed partial class AppRuntime : IExtensionFinder
     string? IExtensionFinder.FindInstalledName(string packageId)
         => ApiApplication.GetResource<PackageManager>().FindLoadedPackage(packageId) is [{ } loaded, ..] ? PackageDisplayNames.Default.GetName(loaded)
             : ApiApplication.GetResource<InstalledPackageRepository>().ExistsPackage(packageId) ? PackageDisplayNames.Default.GetName(packageId)
+            : FindPackageOf(packageId) is { } other ? PackageDisplayNames.Default.GetName(other)
             : null;
+
+    // A project names the assembly of what it misses, which can be called otherwise than the package that brings it.
+    private string? FindPackageOf(string assembly)
+        => ApiApplication.GetResource<InstalledPackageRepository>().GetLocalPackages()
+            .FirstOrDefault(package => Helper.PackagePathResolver.GetInstalledPath(package) is { } folder
+                && Path.Combine(folder, "lib") is var lib && Directory.Exists(lib)
+                && Directory.EnumerateFiles(lib, "*.dll", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
+                    .Any(file => string.Equals(Path.GetFileNameWithoutExtension(file), assembly, StringComparison.OrdinalIgnoreCase)))
+            ?.Id;
 
     async Task<string?> IExtensionFinder.FindNameAsync(string packageId, CancellationToken cancellationToken)
     {
-        if (_storePackages.TryGetValue(packageId, out Package? known)) return NameOf(known);
+        // Several things of one extension ask for it once, and one that closes does not take the answer from the others.
+        if (!_storePackages.TryGetValue(packageId, out Task<Package?>? request))
+            _storePackages[packageId] = request = AskStoreAsync(packageId);
 
         try
         {
-            known = await ApiApplication.GetResource<DiscoverService>().GetPackage(packageId, cancellationToken);
+            Package? package = await request.WaitAsync(cancellationToken);
+            return package?.DisplayName.Value is { Length: > 0 } name ? name : package?.Name;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The next one asks again.
+            if (_storePackages.GetValueOrDefault(packageId) == request) _storePackages.Remove(packageId);
+            // It was on this computer once.
+            if (PackageDisplayNames.Default.Find(packageId) is not null) return PackageDisplayNames.Default.GetName(packageId);
+            throw;
+        }
+    }
+
+    private async Task<Package?> AskStoreAsync(string packageId)
+    {
+        try
+        {
+            return await ApiApplication.GetResource<DiscoverService>().GetPackage(packageId, CancellationToken.None);
         }
         catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
+            return null;
         }
-        catch (Exception) when (PackageDisplayNames.Default.Find(packageId) is not null)
-        {
-            // It was on this computer once.
-            return PackageDisplayNames.Default.GetName(packageId);
-        }
-
-        _storePackages[packageId] = known;
-        return NameOf(known);
-
-        static string? NameOf(Package? package) => package is null ? null
-            : package.DisplayName.Value is { Length: > 0 } name ? name : package.Name;
     }
 
     void IExtensionFinder.Show(string packageId)
     {
         if (((IExtensionFinder)this).FindInstalledName(packageId) is not null)
             OpenExtensionsLibrary(checkUpdates: false);
-        else if (_storePackages.GetValueOrDefault(packageId) is { } package)
+        else if (_storePackages.GetValueOrDefault(packageId) is { IsCompletedSuccessfully: true, Result: { } package })
             OpenExtensions(page => page.OpenPackage(package, version: null));
         else
             OpenExtensions(page => page.OpenSearch(packageId));

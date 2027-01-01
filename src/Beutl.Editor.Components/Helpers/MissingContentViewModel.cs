@@ -72,7 +72,8 @@ internal sealed class MissingContentViewModel : IDisposable
         {
             name = await finder.FindNameAsync(id, _lookup.Token);
         }
-        catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
+        // A store that does not answer in time cancels the request by itself.
+        catch (Exception ex) when (ExceptionHelpers.Find<OperationCanceledException>(ex) is not null || !ExceptionHelpers.ContainsFatalFailure(ex))
         {
             // Without the store the extension goes by its ID, and its page asks again.
             s_logger.LogInformation(ex, "Could not ask the store for an extension.");

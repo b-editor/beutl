@@ -1,5 +1,7 @@
 ﻿using System.Runtime.Loader;
+using Beutl.Engine;
 using Beutl.Language;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
 namespace Beutl.Editor.Services;
@@ -21,7 +23,8 @@ internal readonly record struct MissingContent(MissingContentCause Cause, string
         [.. Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll").Select(file => Path.GetFileNameWithoutExtension(file))]);
 
     public static MissingContent Of(IFallback fallback)
-        => fallback.Reason == FallbackReason.DeserializationFailed ? new(MissingContentCause.Broken)
+        => fallback is FallbackEngineObject old && ElementMigration.IsUnmigratedContent(old) ? new(MissingContentCause.Beutl1)
+            : fallback.Reason == FallbackReason.DeserializationFailed ? new(MissingContentCause.Broken)
             : OfType(fallback.TryGetTypeName(out string? typeName) ? typeName : null);
 
     // Of a type that was not found, by its name as it is saved.
