@@ -38,6 +38,8 @@
         <Border x:Name="border"
                 CornerRadius="{DynamicResource ControlCornerRadius}"
                 Cursor="SizeNorthSouth"
+                Focusable="True"
+                KeyboardNavigation.IsTabStop="False"
                 PointerCaptureLost="Border_PointerCaptureLost"
                 PointerMoved="Border_PointerMoved"
                 PointerPressed="Border_PointerPressed"

@@ -40,6 +40,7 @@ public sealed partial class UnlitMaterial : Material3D
 
     [Display(Name = nameof(GraphicsStrings.UnlitMaterial_AlphaCutoff), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 1f), NumberStep(0.1, 0.01)]
+    [UsedWhen(nameof(AlphaMode), Materials.AlphaMode.Mask)]
     public IExpressionProperty<float> AlphaCutoff { get; } = Property.CreateAnimatable(0.5f);
 
     public partial class Resource

@@ -839,6 +839,9 @@
   <data name="RenameMenu" xml:space="preserve">
     <value>이름 바꾸기…</value>
   </data>
+  <data name="EditMenu" xml:space="preserve">
+    <value>편집…</value>
+  </data>
   <data name="FinishEditing" xml:space="preserve">
     <value>편집 완료</value>
   </data>

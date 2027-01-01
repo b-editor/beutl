@@ -59,6 +59,7 @@ internal static class ElementEffectEdits
             {
                 case (Drawable drawable, FilterEffect effect):
                     AddTo<FilterEffect, FilterEffectGroup>(drawable.FilterEffect, group => group.Children, effect);
+                    TextSplitting.TurnOnFor(effect);
                     break;
                 case (Drawable drawable, Transform transform):
                     CanonicalTransformLayout.Insert(drawable.Transform, transform);

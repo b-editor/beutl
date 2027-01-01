@@ -7,6 +7,7 @@ using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Scripting;
+using Beutl.Serialization;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.Scripting;
 using Microsoft.Extensions.Logging;
@@ -41,17 +42,28 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
     [DataType(CustomDataTypes.Code)]
     public IExpressionProperty<string> Script { get; } = Property.CreateExpression(DefaultScript);
 
+    [Display(Name = nameof(Strings.Size), ResourceType = typeof(Strings))]
+    public IExpressionProperty<DrawableSizing> Sizing { get; } = Property.CreateExpression(DrawableSizing.Scene);
+
     [Display(Name = nameof(GraphicsStrings.Width), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [UsedWhen(nameof(Sizing), DrawableSizing.Custom)]
     [CombinedEditor(nameof(Height), Name = nameof(Strings.Size), ResourceType = typeof(Strings))]
     public IExpressionProperty<float> Width { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.Height), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [UsedWhen(nameof(Sizing), DrawableSizing.Custom)]
     public IExpressionProperty<float> Height { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.ScriptParameters), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<ScriptParameter> Parameters { get; } = Property.CreateList<ScriptParameter>();
+
+    public override void Deserialize(ICoreSerializationContext context)
+    {
+        base.Deserialize(context);
+        context.ReadSizing(Sizing, Width, Height);
+    }
 
     public ScriptCompilationResult ValidateScript(string script) => CompileScript(script, out _);
 
@@ -107,13 +119,7 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
         }
 
         protected override Size MeasureCore(Size availableSize) => new(
-            ResolveDimension(Width, availableSize.Width), ResolveDimension(Height, availableSize.Height));
-
-        private static float ResolveDimension(float value, float available)
-        {
-            float extent = value == 0 ? available : value;
-            return float.IsFinite(extent) ? Math.Max(extent, 0) : 0;
-        }
+            Sizing.Resolve(Width, availableSize.Width), Sizing.Resolve(Height, availableSize.Height));
 
         protected override void OnDraw(GraphicsContext2D context)
         {

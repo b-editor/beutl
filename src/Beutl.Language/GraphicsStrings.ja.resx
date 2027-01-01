@@ -427,8 +427,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>斜めクリッピング</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0は片側を切り落とします。正の値は帯の外側、負の値は帯の内側を切り落とします。絶対値が帯の幅になります。</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>残す範囲</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>帯の幅</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>片側</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>帯の内側</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>帯の外側</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>シーンと同じ</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>指定</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>カラーグレーディング</value>
@@ -1741,6 +1759,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>上方向</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>傾き</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>円錐型グラデーション</value>
   </data>
@@ -1909,14 +1930,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBRマテリアル</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>つや消し</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>プラスチック</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>金属</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>鏡面</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>発光</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>見本</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>画像ファイル…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>環境遮蔽マップ</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>アルベド</value>
+    <value>色</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>アルベドマップ</value>
+    <value>カラーマップ</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>切り抜きのしきい値</value>
@@ -2493,6 +2535,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>方向</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>左右の角度</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>上下の角度</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>描画オブジェクト</value>
@@ -3939,8 +3987,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>同じ名前の変数が既に存在します。</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 の場合はシーンサイズを使用します。</value>
   </data>
 </root>

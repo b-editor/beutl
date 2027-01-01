@@ -8,12 +8,6 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-// An editor among the fields of the element panel that has nothing to show at times.
-internal interface IOptionalEditor
-{
-    IReadOnlyReactiveProperty<bool> HasContent { get; }
-}
-
 // The axes of a variable font but its weight, a number each. All that the font has are there, at the places it starts from; one
 // that is not set yet joins the text's with the first edit, so that showing a text does not change it.
 internal sealed class FontAxesEditorViewModel : PropertyEditorViewModel<ICoreList<FontVariation>>, INestedFieldsEditorViewModel, IOptionalEditor

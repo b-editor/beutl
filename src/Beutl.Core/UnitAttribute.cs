@@ -8,6 +8,7 @@ public enum PropertyUnit
     Pixels,
     Megabytes,
     Gibibytes,
+    FramesPerSecond,
     Seconds,
     Milliseconds
 }

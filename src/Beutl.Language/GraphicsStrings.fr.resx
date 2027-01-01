@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Rognage diagonal</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 rogne un côté. Les valeurs positives rognent l'extérieur de la bande ; les valeurs négatives rognent l'intérieur. La valeur absolue définit la largeur de la bande.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Conserver</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Largeur de la bande</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Un côté</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Dans une bande</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Hors d'une bande</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Comme la scène</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Personnalisé</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Étalonnage</value>
@@ -1745,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Haut</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Roulis</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Dégradé conique</value>
   </data>
@@ -1913,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>Matériau PBR</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Mat</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Plastique</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Métal</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Miroir</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Lumineux</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Exemples</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Fichier image…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>Carte AO</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Albédo</value>
+    <value>Couleur</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Carte d'albédo</value>
+    <value>Carte de couleur</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Seuil alpha</value>
@@ -2497,6 +2539,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Direction</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Angle horizontal</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Angle vertical</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Drawable</value>
@@ -3943,8 +3991,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Une variable portant ce nom existe déjà.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 utilise la taille de la scène.</value>
   </data>
 </root>

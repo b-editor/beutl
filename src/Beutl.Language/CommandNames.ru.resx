@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Добавить узел</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Вставить узел</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Дублировать узел</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Удалить узел</value>
   </data>

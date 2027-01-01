@@ -31,7 +31,10 @@ public partial class PerspectiveCamera : Camera3D
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     public IExpressionProperty<bool> DepthOfField { get; } = Property.CreateAnimatable(false);
 
-    /// <summary>Selects whether focus follows <see cref="Camera3D.Target"/> or uses <see cref="FocusDistance"/>.</summary>
+    /// <summary>
+    /// Selects whether focus follows <see cref="Camera3D.Target"/> or uses <see cref="FocusDistance"/>. A <see cref="Bokeh"/> that
+    /// follows the camera takes it from here too, also while <see cref="DepthOfField"/> is off.
+    /// </summary>
     [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusMode), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     public IExpressionProperty<CameraFocusMode> FocusMode { get; } = Property.CreateExpression(CameraFocusMode.Target);
@@ -40,42 +43,52 @@ public partial class PerspectiveCamera : Camera3D
     [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusDistance), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Range(0.001f, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(FocusMode), CameraFocusMode.Distance)]
     public IExpressionProperty<float> FocusDistance { get; } = Property.CreateAnimatable(DefaultDistance);
 
     /// <summary>Width of the in-focus band around the focus distance, in 3D scene units.</summary>
     [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusRange), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Range(0f, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(DepthOfField), true)]
     public IExpressionProperty<float> FocusRange { get; } = Property.CreateAnimatable(0f);
 
     /// <summary>Maximum circle-of-confusion blur radius at infinity, in composition pixels.</summary>
     [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_BlurRadius), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Range(0f, float.MaxValue), NumberStep(1, 0.1)]
+    [UsedWhen(nameof(DepthOfField), true)]
     public IExpressionProperty<float> BlurRadius { get; } = Property.CreateAnimatable(12f);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Shape), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
+    [UsedWhen(nameof(DepthOfField), true)]
     public IExpressionProperty<BokehShape> BokehShape { get; } = Property.CreateExpression(Graphics.Effects.BokehShape.Circle);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Sides), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Range(3, 12)]
+    [UsedWhen(nameof(DepthOfField), true)]
+    [UsedWhen(nameof(BokehShape), Graphics.Effects.BokehShape.Polygon)]
     public IExpressionProperty<int> BokehSides { get; } = Property.CreateAnimatable(6);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Rotation), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Unit(PropertyUnit.Degrees)]
+    [UsedWhen(nameof(DepthOfField), true)]
+    [UsedWhen(nameof(BokehShape), Graphics.Effects.BokehShape.Polygon)]
     public IExpressionProperty<float> BokehRotation { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Highlight), Description = nameof(GraphicsStrings.Bokeh_Highlight_Description),
         ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Range(0f, float.MaxValue)]
     [Unit(PropertyUnit.Percent)]
+    [UsedWhen(nameof(DepthOfField), true)]
     public IExpressionProperty<float> BokehHighlight { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Quality), Description = nameof(GraphicsStrings.Bokeh_Quality_Description),
         ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
+    [UsedWhen(nameof(DepthOfField), true)]
     public IExpressionProperty<BokehQuality> BokehQuality { get; } = Property.CreateExpression(Graphics.Effects.BokehQuality.Medium);
 
     /// <inheritdoc />

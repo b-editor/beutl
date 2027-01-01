@@ -213,6 +213,7 @@ public sealed class HtmlClipReadingTests
                 {
                     clip.Width.Value = FrameWidth / 2;
                     clip.Height.Value = FrameHeight / 2;
+                    clip.Sizing.Value = DrawableSizing.Custom;
                 }
 
                 using Bitmap frame = RenderFrame(renderer, 1);

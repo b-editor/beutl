@@ -59,7 +59,7 @@ internal sealed partial class HtmlCompositionSync
         // What a clip is made with, and what the element gives the objects it holds (its time and layer): not additions.
         HashSet<string> own =
         [
-            "Source", "ClipId", "Width", "Height", "Variables", "IsEnabled", "OffsetPosition", "Speed", "Gain", "Id", "Name",
+            "Source", "ClipId", "Sizing", "Width", "Height", "Variables", "IsEnabled", "OffsetPosition", "Speed", "Gain", "Id", "Name",
             "Start", "Duration", "ZIndex",
         ];
         var found = new List<string>();

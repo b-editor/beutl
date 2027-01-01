@@ -497,6 +497,7 @@
                                 <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem" Opening="RecentItemMenu_Opening">
                                     <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" />
                                     <ui:FAMenuFlyoutItem Click="RenameRecentProject_Click"
+                                                         InputGesture="F2"
                                                          IsVisible="{CompiledBinding !IsRemoteOnly}"
                                                          Text="{x:Static lang:Strings.RenameMenu}" />
                                     <ui:FAMenuFlyoutItem Click="ShowRecentItemInFileManager_Click"

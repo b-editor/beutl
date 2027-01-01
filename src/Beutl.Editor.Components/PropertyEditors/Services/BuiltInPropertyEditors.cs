@@ -66,6 +66,18 @@ internal static class BuiltInPropertyEditors
             Owner = registry.Owner,
         });
 
+        // It comes before the editor of any vector.
+        registry.Add(new PropertyEditorRegistration
+        {
+            Tier = PropertyEditorTier.Match,
+            Match = properties => [.. properties.Where(property => property is DirectionAngleAdapter).Take(1)],
+            CreateContext = properties => new DirectionAngleEditorViewModel((DirectionAngleAdapter)properties[0]),
+            CreateControl = (_, _) => CreateNumberField<float>(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+
         // They come before the editors of any number, which take what these leave.
         TextBoxNumber<float>(registry, text => [text.BoxWidth, text.BoxHeight]);
         TextBoxNumber<int>(registry, text => [text.MaxLines]);
@@ -156,6 +168,10 @@ internal static class BuiltInPropertyEditors
             IsStandard = true,
             Owner = registry.Owner,
         });
+        Add<DiagonalClippingKeep>(
+            registry, p => new EnumEditorViewModel<DiagonalClippingKeep>(p), () => new ChoiceSwitchEditor(), surface => !surface.IsInNode());
+        Add<DrawableSizing>(
+            registry, p => new DrawableSizingEditorViewModel(p), () => new ChoiceSwitchEditor(), surface => !surface.IsInNode());
         Add<TextWrapping>(registry, p => new TextWrappingEditorViewModel(p), () => new TextWrappingEditor());
         Add<ICoreList<FontVariation>>(registry, p => new FontAxesEditorViewModel(p), () => new FontAxesEditor());
         Add<FontFeatures>(registry, p => new FontFeaturesEditorViewModel(p), () => new FontFeaturesEditor());
@@ -201,7 +217,9 @@ internal static class BuiltInPropertyEditors
         Add<ImageSource?>(registry, p => new ImageSourceEditorViewModel(p), () => new ImageSourceEditor());
         Add<VideoSource?>(registry, p => new VideoSourceEditorViewModel(p), () => new VideoSourceEditor());
         Add<SoundSource?>(registry, p => new SoundSourceEditorViewModel(p), () => new SoundSourceEditor());
-        Add<TextureSource?>(registry, p => new TextureSourceEditorViewModel(p), () => new TextureSourceEditor());
+        AddWithField<TextureSource?>(
+            registry, p => new TextureSourceEditorViewModel(p), () => new TextureSourceEditor(), () => new TextureField(),
+            sharesRow: false, createHeading: () => new TextureSourceEditor());
         Add<ModelSource?>(registry, p => new ModelSourceEditorViewModel(p), () => new ModelSourceEditor());
         Add<CubeSource?>(registry, p => new CubeSourceEditorViewModel(p), () => new CubeSourceEditor());
         Add<HtmlSource?>(registry, p => new HtmlSourceEditorViewModel(p), () => new HtmlSourceEditor());
@@ -351,13 +369,21 @@ internal static class BuiltInPropertyEditors
             CreateContext = properties => properties[0] is IPropertyAdapter<T> property
                 ? new NumberEditorViewModel<T>(property)
                 : null,
-            CreateControl = (_, surface) => surface == PropertyEditorSurface.Panel || surface.ShowsFields()
-                ? CreateNumberField<T>()
+            CreateControl = (context, surface) => surface == PropertyEditorSurface.Panel || surface.ShowsFields()
+                ? CreateNumberField(context as NumberEditorViewModel<T>)
                 : new NumberEditor<T>(),
             Connect = Connect,
             IsStandard = true,
             Owner = registry.Owner,
         });
+    }
+
+    private static NumberSliderEditor<T> CreateNumberField<T>(NumberEditorViewModel<T>? viewModel)
+        where T : struct, INumber<T>
+    {
+        NumberSliderEditor<T> field = CreateNumberField<T>();
+        if (viewModel is { Choices: not null }) field.ValueListContent = new ValueListButton<T>(viewModel, viewModel.ListChoices);
+        return field;
     }
 
     private static void TextBoxNumber<T>(PropertyEditorRegistry registry, Func<TextBlock, IProperty<T>[]> getNumbers)

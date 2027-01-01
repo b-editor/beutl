@@ -12,6 +12,15 @@ public class NumberEditorViewModel<T>(IPropertyAdapter<T> property) : ValueEdito
 
     protected override T OffsetValue(T value, T from, T to) => Beutl.Animation.NumericOffset.Add(value, from, to);
 
+    // The values that a list offers beside the box, or null for a number without a list.
+    public NumberChoicesAttribute? Choices { get; } = property.GetAttributes().OfType<NumberChoicesAttribute>().FirstOrDefault();
+
+    // The values with their names, the word for 0 first.
+    public IEnumerable<(string Text, T Value)> ListChoices()
+        => Choices is not { } choices ? []
+            : (choices.GetZeroName() is { } zero ? new[] { (zero, T.Zero) } : [])
+                .Concat(choices.Choices.Select(value => (value.ToString(CultureInfo.CurrentCulture) + UnitSymbol, T.CreateChecked(value))));
+
     // The most small steps a slider spans. Past that, a step is far less than a pixel of its thumb's travel, so that the
     // thumb shows nothing of a drag.
     private const double MaxSliderSteps = 2000;
@@ -31,6 +40,7 @@ public class NumberEditorViewModel<T>(IPropertyAdapter<T> property) : ValueEdito
                 },
                 format => editor.NumberFormat = format);
 
+            editor.ZeroName = Choices?.GetZeroName();
             if (editor is NumberSliderEditor<T> slider)
                 ApplyRange(slider);
         }

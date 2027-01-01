@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>对角裁剪</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 裁掉一侧。正值裁掉带外侧，负值裁掉带内侧。绝对值为带宽。</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>保留范围</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>条带宽度</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>单侧</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>条带内侧</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>条带外侧</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>与场景相同</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>自定义</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>颜色分级</value>
@@ -1745,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>向上</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>倾斜</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>锥形渐变</value>
   </data>
@@ -1913,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR 材质</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>哑光</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>塑料</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>金属</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>镜面</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>发光</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>样本</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>图像文件…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>AO 贴图</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>反照率</value>
+    <value>颜色</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>反照率贴图</value>
+    <value>颜色贴图</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>透明度阈值</value>
@@ -2497,6 +2539,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>方向</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>水平角度</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>垂直角度</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>可绘制对象</value>
@@ -3943,8 +3991,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>已存在同名的变量。</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 表示使用场景尺寸。</value>
   </data>
 </root>

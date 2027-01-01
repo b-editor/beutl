@@ -157,6 +157,28 @@ public sealed class FrameStoreTests
         }
     }
 
+    [Test]
+    public async Task A_compressed_frame_is_read_as_it_was_and_not_once_its_file_is_changed()
+    {
+        using FrameStore store = Open();
+        var name = new StoredFrameName(1, 0, 320, 180, CacheFormat.Bgra8888);
+        CachePayload payload = CachePayloadTests.Create(CachePayloadTests.Gradient(name.Width * 4, name.Height), name.Width, name.Height, name.Format);
+        Assert.That(payload.StripLengths, Is.Not.Null);
+        store.Write(Folder, name, payload, default);
+        await store.FlushAsync();
+
+        Assert.That(store.TryRead(Folder, name, out CachePayload? read, out _), Is.True);
+        Assert.That(read!.Data.SequenceEqual(payload.Data), Is.True);
+        Assert.That(read.StripLengths, Is.EqualTo(payload.StripLengths));
+        read.Release();
+        payload.Release();
+
+        byte[] file = File.ReadAllBytes(Files().Single());
+        file[^10] ^= 1;
+        File.WriteAllBytes(Files().Single(), file);
+        Assert.That(store.TryRead(Folder, name, out _, out _), Is.False);
+    }
+
     private FrameStore Open(IObservable<long>? limit = null, Func<long>? free = null)
         => new(new BehaviorSubject<string>(_root), limit ?? new BehaviorSubject<long>(long.MaxValue), _ => free?.Invoke() ?? long.MaxValue) { MinFreeBytes = 50 };
 
@@ -166,8 +188,8 @@ public sealed class FrameStoreTests
 
     private static CachePayload Fill(StoredFrameName name)
     {
-        CachePayload payload = CachePayload.Rent(CachePayload.GetDataLength(name.Width, name.Height, name.Format), name.Width, name.Height, name.Format);
-        new Random(HashCode.Combine(name.Version, name.Frame)).NextBytes(payload.Data.AsSpan(0, payload.DataLength));
+        CachePayload payload = new(CachePayload.GetPixelLength(name.Width, name.Height, name.Format), name.Width, name.Height, name.Format);
+        new Random(HashCode.Combine(name.Version, name.Frame)).NextBytes(payload.Data);
         return payload;
     }
 
@@ -183,7 +205,7 @@ public sealed class FrameStoreTests
     {
         CachePayload expected = Fill(name);
         Assert.That(store.TryRead(Folder, name, out CachePayload? read, out PreviewRenderDiagnostics _), Is.True);
-        Assert.That(read!.Data.AsSpan(0, read.DataLength).SequenceEqual(expected.Data.AsSpan(0, expected.DataLength)), Is.True);
+        Assert.That(read!.Data.SequenceEqual(expected.Data), Is.True);
         Assert.That((read.Width, read.Height, read.Format), Is.EqualTo((name.Width, name.Height, name.Format)));
         read.Release();
         expected.Release();

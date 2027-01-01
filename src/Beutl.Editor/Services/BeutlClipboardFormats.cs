@@ -23,6 +23,9 @@ public static class BeutlClipboardFormats
 
     public const string KeyFrameSelection = "Beutl.KeyFrameSelection";
 
+    /// <summary>Nodes of a graph with the connections between them, as a graph that holds nothing else.</summary>
+    public const string GraphNodes = "Beutl.GraphNodes";
+
     public const string Files = "Files";
 
     public const string Bitmap = "Bitmap";

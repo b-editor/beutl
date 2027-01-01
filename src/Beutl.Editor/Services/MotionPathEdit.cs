@@ -220,7 +220,10 @@ internal sealed class MotionPathEdit
             foreach (MotionPathKey key in resting.Union(missing))
             {
                 bool isBeyond = key.Time < first || key.Time > last;
-                if (_frames.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
+                // Fitting the previous point can already have placed a key on this frame.
+                if ((_frames.Add(animation, key.Time, logger, scene)
+                     ?? AnimationOperations.FindKeyFrame(animation, key.Time, logger, fallbackScene: scene)) is not KeyFrame<float> keyFrame)
+                    continue;
 
                 if (isBeyond) CopyEasing(key, keyFrame);
                 if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));

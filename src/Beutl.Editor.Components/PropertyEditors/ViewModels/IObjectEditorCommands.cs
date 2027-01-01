@@ -35,6 +35,11 @@ internal interface IObjectEditorCommands
     bool TryPasteJson(string json);
 
     bool ApplyTemplate(ObjectTemplateItem template) => false;
+
+    // For what a new object needs around it. Called before the step of the history that adds it ends.
+    void OnObjectAdded(object added)
+    {
+    }
 }
 
 internal static class ObjectEditorCommands
@@ -98,6 +103,7 @@ internal static class ObjectEditorCommands
         {
             int insertIndex = Math.Clamp(accessor.Index, 0, accessor.List.Count);
             accessor.List.Insert(insertIndex, instance);
+            editor.OnObjectAdded(instance);
             viewModel.Commit(CommandNames.ApplyTemplate);
             return true;
         }

@@ -105,6 +105,39 @@ public sealed class LayerHeaderLayoutTests
         Assert.That((model.Name.Value, name.Text), Is.EqualTo(("Titles", "Titles")));
     }
 
+    [AvaloniaTest]
+    [TestCase(275)]
+    [TestCase(14)]
+    public async Task The_rename_key_renames_the_layer_whose_handle_was_clicked(double width)
+    {
+        await TestReset.ResetShellAsync();
+        using var host = await TimelineTestHost.CreateAsync("layer-header-rename", MediaTime.FromSeconds(10), []);
+        host.View.FindControl<Grid>("grid")!.ColumnDefinitions[0].Width = new GridLength(width);
+        HeadlessTestHelpers.Render(3);
+        LayerHeader header = host.View.GetVisualDescendants().OfType<LayerHeader>()
+            .First(h => h.DataContext is LayerHeaderViewModel { Number: 1 });
+        var model = (LayerHeaderViewModel)header.DataContext!;
+        model.Rename("Titles");
+        HeadlessTestHelpers.Render(2);
+
+        HeadlessTestHelpers.Click(header.FindControl<Border>("border")!, move: true);
+        host.Window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+
+        // The name on the header takes the keys where there is room for it, and a flyout with the name otherwise.
+        var box = host.Window.FocusManager?.GetFocusedElement() as TextBox;
+        Assert.That(box, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReferenceEquals(box, header.FindControl<TextBox>("NameTextBox")), Is.EqualTo(width > 200));
+            Assert.That(box!.SelectedText, Is.EqualTo("Titles"));
+        });
+        box!.Text = "Captions";
+        host.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(model.Name.Value, Is.EqualTo("Captions"));
+    }
+
     // The narrow header's menu opens the color button's picker, so the color changes in one step and is remembered.
     [AvaloniaTest]
     public async Task A_color_from_the_handle_menu_takes_one_undo_step_and_joins_the_recent_colors()

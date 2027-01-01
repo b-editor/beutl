@@ -198,7 +198,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     protected void ChangeValue(T instance, string? commandName = null)
     {
         IsExpanded.Value = true;
-        SetValue(Value.Value, instance, commandName);
+        GroupedEditorHelper.SetAddedValue(this, Value.Value, instance, commandName);
     }
 
     public void ChangeType(Type type)
@@ -335,6 +335,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         IListProperty<T> children = ChildrenOf(group);
         int index = GetInsertionIndex(children, instance);
         children.Insert(index, instance);
+        OnItemAdded(instance);
         Commit(commandName);
 
         if (Group.Value?.Items.ElementAtOrDefault(index)?.Context is GroupableEditorViewModel<T, TGroup, TFallback> vm)
@@ -344,6 +345,16 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     }
 
     public virtual void AddTarget(CoreObject target)
+    {
+    }
+
+    void IObjectEditorCommands.OnObjectAdded(object added)
+    {
+        if (added is T item) OnItemAdded(item);
+    }
+
+    // Before the step of the history that adds the item ends.
+    protected virtual void OnItemAdded(T item)
     {
     }
 

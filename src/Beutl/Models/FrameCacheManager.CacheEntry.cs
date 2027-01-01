@@ -110,49 +110,26 @@ public partial class FrameCacheManager
                     ownsCurrentBitmap = true;
                 }
 
-                if (!options.PreserveLinearLight && options.ColorType == FrameCacheColorType.YUV)
+                int w = current.Width;
+                int h = current.Height;
+                if (options.PreserveLinearLight || options.ColorType != FrameCacheColorType.YUV)
                 {
-                    int w = current.Width;
-                    int h = current.Height;
-                    int yuvSize = YuvConversion.GetI420BufferSize(w, h);
-                    byte[] yuvData = ArrayPool<byte>.Shared.Rent(yuvSize);
-                    try
-                    {
-                        fixed (byte* yuvPtr = yuvData)
-                        {
-                            YuvConversion.BgraToI420((byte*)current.Data, current.RowBytes, yuvPtr, w, h);
-                        }
+                    return CachePayload.Create((byte*)current.Data, current.RowBytes, w, h,
+                        options.PreserveLinearLight ? CacheFormat.LinearRgbaF16 : CacheFormat.Bgra8888);
+                }
 
-                        return new CachePayload(yuvData, yuvSize, w, h, CacheFormat.I420);
-                    }
-                    catch
+                byte[] yuvData = ArrayPool<byte>.Shared.Rent(YuvConversion.GetI420BufferSize(w, h));
+                try
+                {
+                    fixed (byte* yuvPtr = yuvData)
                     {
-                        ArrayPool<byte>.Shared.Return(yuvData);
-                        throw;
+                        YuvConversion.BgraToI420((byte*)current.Data, current.RowBytes, yuvPtr, w, h);
+                        return CachePayload.Create(yuvPtr, w, w, h, CacheFormat.I420);
                     }
                 }
-                else
+                finally
                 {
-                    int w = current.Width;
-                    int h = current.Height;
-                    int dstStride = w * current.BytesPerPixel;
-                    int byteCount = dstStride * h;
-                    byte[] data = ArrayPool<byte>.Shared.Rent(byteCount);
-                    try
-                    {
-                        fixed (byte* dstBase = data)
-                        {
-                            CachePayload.CopyRows((byte*)current.Data, current.RowBytes, dstBase, dstStride, dstStride, h);
-                        }
-
-                        return new CachePayload(data, byteCount, w, h,
-                            options.PreserveLinearLight ? CacheFormat.LinearRgbaF16 : CacheFormat.Bgra8888);
-                    }
-                    catch
-                    {
-                        ArrayPool<byte>.Shared.Return(data);
-                        throw;
-                    }
+                    ArrayPool<byte>.Shared.Return(yuvData);
                 }
             }
             finally

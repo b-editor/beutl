@@ -294,10 +294,10 @@ public sealed class NodeFieldTests
     [AvaloniaTest]
     public async Task The_width_and_the_height_of_a_page_inside_a_node_have_a_row_and_a_port_each()
     {
-        var page = new HtmlClip();
+        var page = new HtmlClip { Sizing = { Value = DrawableSizing.Custom } };
         await ShowDrawableAsync(page, graph =>
         {
-            Assert.That(graph.NestedRows.Select(PropertyOf).Take(3), Is.EqualTo(new IProperty[] { page.Source, page.Width, page.Height }));
+            Assert.That(graph.NestedRows.Select(PropertyOf).Take(4), Is.EqualTo(new IProperty[] { page.Source, page.Sizing, page.Width, page.Height }));
             return Task.CompletedTask;
         });
     }

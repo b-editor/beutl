@@ -149,7 +149,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | A value that is on or off | `BooleanEditor` with `EditorStyle="Field"`: the name, and a check box at the end of the field. A click anywhere on the field turns it on or off. A row of the settings has a switch instead |
-| One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
+| One of two or three words, all of which are in sight | A switch over the box of the field: `ChoiceSwitchEditor` for the values of an enum, or a `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
 | A popup that waits to be confirmed, stays open, or can be dragged | `DraggablePickerFlyoutPresenter`, with a `Title` |
 | A popup with many things to pick one from | `SearchablePickerFlyout`, or `LibraryItemPickerHelper` for what is in the library |
@@ -195,7 +195,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What is typed, dragged, or chosen in a field applies at once and is one step of the history. There is no button to apply it. A value that is not possible goes back to the one before.
 - The settings of an item in a list open in place below its heading, not in a window. A field whose value has settings of its own, such as a stroke, opens them in a popup at the field. A popup shows what is set often, and has the rest on a page behind the row **Details**.
 - The fields of something that an object can lack, such as the transform of a brush, are there from the start and show its defaults. The first edit adds it, and looking at it changes nothing.
-- A field that only some choices of another field use is there while one of them is chosen (`IOptionalEditor`), right below that field.
+- A field that only some choices of another field use is there while one of them is chosen, right below that field. `[UsedWhen]` on the property says which choices those are.
 - What changes over time, or between the values of an effect, is a chart above the fields, which a drag on it edits too.
 - A dialog that makes something starts with the settings of what is open where it was asked for.
 

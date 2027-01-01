@@ -152,6 +152,7 @@
                                                              Tag="close"
                                                              Text="{x:Static lang:Strings.ProjectList_CloseProject}" />
                                         <ui:FAMenuFlyoutItem Click="RenameItem_Click"
+                                                             InputGesture="F2"
                                                              IsVisible="{CompiledBinding !IsRemoteOnly}"
                                                              Text="{x:Static lang:Strings.RenameMenu}" />
                                         <ui:FAMenuFlyoutItem Click="ShowInFileManager_Click"

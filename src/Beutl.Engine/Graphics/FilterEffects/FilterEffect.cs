@@ -18,6 +18,12 @@ public abstract partial class FilterEffect : EngineObject
     // Whether the drawable can evaluate its input for the effects nested in this one.
     internal virtual bool NestedEffectsCanEvaluateInput => true;
 
+    // Whether it moves or changes each part of the picture by itself, such as each character of a text.
+    internal virtual bool ActsOnParts => false;
+
+    // Whether it takes the picture apart.
+    internal virtual bool MakesParts => false;
+
     public abstract partial class Resource
     {
         /// <summary>Records this effect's operations from its evaluated values.</summary>

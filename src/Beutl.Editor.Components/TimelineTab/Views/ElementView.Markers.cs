@@ -28,6 +28,7 @@ public sealed partial class ElementView
         markerStrip.AddHandler(PointerMovedEvent, OnMarkerMoved);
         markerStrip.AddHandler(PointerReleasedEvent, OnMarkerReleased);
         markerStrip.AddHandler(PointerCaptureLostEvent, OnMarkerCaptureLost);
+        markerStrip.AddHandler(ContextRequestedEvent, OnMarkerContextRequested);
     }
 
     private void AddMarker_Click(object? sender, RoutedEventArgs e)
@@ -38,6 +39,27 @@ public sealed partial class ElementView
         ElementMarker marker = MarkerEditing.AddElementMarker(viewModel.Model, _pointerPosition, null, history);
         // The pin is laid out once the strip has drawn the new marker.
         Dispatcher.UIThread.Post(() => ShowMarkerEditor(viewModel, marker), DispatcherPriority.Loaded);
+    }
+
+    // In place of the element's menu, which a pin of a locked element still opens.
+    private void OnMarkerContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
+            || !e.TryGetPosition(markerStrip, out Point position)
+            || markerStrip.HitTestMarker(position) is not { } marker)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        KeepRealizedWhileOpen(MarkerEditing.ShowMenu(
+            markerStrip, () => ShowMarkerEditor(viewModel, marker), () => RemoveMarker(viewModel, marker)));
+    }
+
+    private static void RemoveMarker(ElementViewModel viewModel, ElementMarker marker)
+    {
+        if (viewModel.Model.Markers.Remove(marker))
+            viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>().Commit(CommandNames.RemoveMarker);
     }
 
     private void OnMarkerPressed(object? sender, PointerPressedEventArgs e)
@@ -125,10 +147,6 @@ public sealed partial class ElementView
 
         HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
         Rect pin = markerStrip.GetPinBounds(marker) ?? new Rect(0, 0, ElementMarkerStrip.PinWidth, ElementMarkerStrip.PinHeight);
-        KeepRealizedWhileOpen(MarkerEditing.ShowEditFlyout(marker, markerStrip, pin, history, () =>
-        {
-            element.Markers.Remove(marker);
-            history.Commit(CommandNames.RemoveMarker);
-        }, AgentReviewSession.SenderOf(viewModel.Timeline.EditorContext, marker), MarkerEditing.DescribeTarget(marker, element)));
+        KeepRealizedWhileOpen(MarkerEditing.ShowEditFlyout(marker, markerStrip, pin, history, () => RemoveMarker(viewModel, marker), AgentReviewSession.SenderOf(viewModel.Timeline.EditorContext, marker), MarkerEditing.DescribeTarget(marker, element)));
     }
 }

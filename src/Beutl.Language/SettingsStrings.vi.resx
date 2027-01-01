@@ -525,7 +525,7 @@
     <value>Độ chói đỉnh của màn hình (nit)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Đỉnh mà "Vừa với màn hình" dồn các vùng sáng vào trên màn hình HDR của Windows. 0 dùng giá trị mà Windows báo cáo.</value>
+    <value>Đỉnh mà "Vừa với màn hình" dồn các vùng sáng vào trên màn hình HDR của Windows. "Tự động" dùng giá trị mà Windows báo cáo.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Màn hình này báo đỉnh {0:F0} nit và mức trắng SDR {1:F0} nit.</value>

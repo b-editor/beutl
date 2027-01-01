@@ -204,7 +204,7 @@ public sealed class SchemaGenerationTests
     }
 
     [Test]
-    public void DiagonalClipping_ExposesSignedWidthAndAnimatedParametersWithoutMode()
+    public void DiagonalClipping_ExposesWhatItKeepsAndAnimatedParameters()
     {
         var generator = new SchemaGenerator(_library);
         CapabilitySchema schema = generator.Generate(typeFilter: nameof(DiagonalClipping));
@@ -214,9 +214,9 @@ public sealed class SchemaGenerationTests
         Assert.Multiple(() =>
         {
             Assert.That(generator.ListEffects().Select(effect => effect.Name), Does.Contain(nameof(DiagonalClipping)));
-            Assert.That(descriptor.Properties.Select(property => property.Name), Does.Not.Contain("Mode"));
-            Assert.That(width.Default, Is.EqualTo(0f));
-            Assert.That(width.Range is null || width.Range.Minimum < 0, Is.True, "negative widths must be supported");
+            Assert.That(descriptor.Properties.Single(property => property.Name == nameof(DiagonalClipping.Keep)).EnumValues,
+                Is.EqualTo(Enum.GetNames<DiagonalClippingKeep>()));
+            Assert.That(width.Range!.Minimum, Is.Zero);
             foreach (string property in new[] { nameof(DiagonalClipping.Angle), nameof(DiagonalClipping.Position), nameof(DiagonalClipping.Width) })
             {
                 Assert.That(descriptor.Properties.Single(value => value.Name == property).Animatable, Is.True, property);

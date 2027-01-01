@@ -88,9 +88,41 @@
                 ToolTip.Tip="{Binding NodeName.Value}">
             <Border.ContextFlyout>
                 <ui:FAMenuFlyout Opening="NodeMenuOpening">
+                    <ui:FAMenuFlyoutItem x:Name="CutItem"
+                                         usage:UsageTracking.Feature="NodeGraph.Cut"
+                                         Click="CutClick"
+                                         Text="{x:Static lang:Strings.Cut}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="Cut" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
+                    <ui:FAMenuFlyoutItem x:Name="CopyItem"
+                                         usage:UsageTracking.Feature="NodeGraph.Copy"
+                                         Click="CopyClick"
+                                         Text="{x:Static lang:Strings.Copy}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="Copy" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
+                    <ui:FAMenuFlyoutItem x:Name="PasteItem"
+                                         usage:UsageTracking.Feature="NodeGraph.Paste"
+                                         Click="PasteClick"
+                                         Text="{x:Static lang:Strings.Paste}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="ClipboardPaste" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
+                    <ui:FAMenuFlyoutItem x:Name="DuplicateItem"
+                                         usage:UsageTracking.Feature="NodeGraph.Duplicate"
+                                         Click="DuplicateClick"
+                                         Text="{x:Static lang:Strings.Duplicate}">
+                        <ui:FAMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="DocumentCopy" />
+                        </ui:FAMenuFlyoutItem.IconSource>
+                    </ui:FAMenuFlyoutItem>
                     <ui:FAMenuFlyoutItem x:Name="DeleteItem"
                                          usage:UsageTracking.Feature="NodeGraph.Delete"
-                                         Command="{Binding Delete}"
+                                         Click="DeleteClick"
                                          Text="{x:Static lang:Strings.Delete}">
                         <ui:FAMenuFlyoutItem.IconSource>
                             <icons:FluentIconSource Icon="Delete" />
@@ -104,7 +136,8 @@
                             <icons:FluentIconSource Icon="Save" />
                         </ui:FAMenuFlyoutItem.IconSource>
                     </ui:FAMenuFlyoutItem>
-                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="NodeGraph.Rename"
+                    <ui:FAMenuFlyoutItem x:Name="RenameItem"
+                                         usage:UsageTracking.Feature="NodeGraph.Rename"
                                          Click="RenameClick"
                                          IsEnabled="{Binding CanEdit.Value}"
                                          Text="{x:Static lang:Strings.RenameMenu}">

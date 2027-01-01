@@ -44,6 +44,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
     public IExpressionProperty<DelayAnimationOrder> Order { get; } = Property.CreateAnimatable(DelayAnimationOrder.Forward);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_RandomSeed), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(Order), DelayAnimationOrder.Random)]
     public IExpressionProperty<int> RandomSeed { get; } = Property.CreateAnimatable(0);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Effect), ResourceType = typeof(GraphicsStrings))]
@@ -60,6 +61,8 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
 
     // Its effect is recorded per part while it draws, after the drawable has evaluated its input.
     internal override bool NestedEffectsCanEvaluateInput => false;
+
+    internal override bool ActsOnParts => true;
 
     /// <summary>
     /// Applies the child effect to each target at its delayed time, keeping one child resource per target.

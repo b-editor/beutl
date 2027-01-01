@@ -98,6 +98,8 @@ public partial class PlayerView
                 && LibraryItemFactory.CreateInstance(library, libraryItemId, feType) is FilterEffect newFe)
             {
                 AddToGroupHelper.Add(drawable.FilterEffect, newFe);
+                TextSplitting.TurnOnFor(newFe);
+                editViewModel.HistoryManager.Commit(CommandNames.AddEffect);
             }
             else if (containsTra
                      && e.DataTransfer.TryGetValue(BeutlDataFormats.Transform) is { } traTypeName
@@ -105,6 +107,7 @@ public partial class PlayerView
                      && LibraryItemFactory.CreateInstance(library, libraryItemId, traType) is Transform newTra)
             {
                 CanonicalTransformLayout.Insert(drawable.Transform, newTra);
+                editViewModel.HistoryManager.Commit(CommandNames.AddTransform);
             }
 
             e.Handled = true;

@@ -80,11 +80,13 @@ internal sealed partial class HtmlCompositionSync
             if (plan.Composition.Width is { } width && IsPlain(page.Width) && page.Width.Value == 0)
             {
                 page.Width.Value = width;
+                page.Sizing.Value = DrawableSizing.Custom;
             }
 
             if (plan.Composition.Height is { } height && IsPlain(page.Height) && page.Height.Value == 0)
             {
                 page.Height.Value = height;
+                page.Sizing.Value = DrawableSizing.Custom;
             }
         }
 

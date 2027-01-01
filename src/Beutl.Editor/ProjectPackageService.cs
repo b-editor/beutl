@@ -318,6 +318,13 @@ public sealed class ProjectPackageService
             if (!string.Equals(projectFile, renamed, StringComparison.Ordinal))
             {
                 File.Move(projectFile, renamed);
+                string palettes = ProjectColorPaletteFile.GetPath(projectFile);
+                string target = ProjectColorPaletteFile.GetPath(renamed);
+                // Other files travel in the package too. Keep one that would otherwise become
+                // the new project's palette, even when the template itself has no palette.
+                if (File.Exists(target) && !FilePathComparison.AreSameCanonicalPath(palettes, target))
+                    File.Move(target, ResourceRelocationService.GetUniqueFilePath(projectDir, Path.GetFileName(target)));
+                if (File.Exists(palettes)) File.Move(palettes, target);
                 // The files kept for the project under .beutl are named after its file, so they follow it.
                 MoveSidecar(projectFile, renamed, EditorConstants.ThumbnailFolder, ".png");
                 MoveSidecar(projectFile, renamed, EditorConstants.ViewStateFolder, ".config");

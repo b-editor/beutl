@@ -353,9 +353,16 @@ public partial class ProjectListView : UserControl
     }
 
     // The arrow keys move the focus only, as selecting an entry switches projects: passing over one must not load it.
-    // Enter or Space selects the focused entry, which switches to it as a click does.
-    private void OnProjectListKeyDown(object? sender, KeyEventArgs e)
+    // Enter or Space selects the focused entry, which switches to it as a click does, and F2 renames it.
+    private async void OnProjectListKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e is { Key: Key.F2, KeyModifiers: KeyModifiers.None, Source: ListBoxItem { DataContext: RecentProjectItem { IsRemoteOnly: false } project } })
+        {
+            e.Handled = true;
+            await RunAsync(viewModel => viewModel.RenameAsync(project));
+            return;
+        }
+
         if (e.Key.ToNavigationDirection() is not { } direction
             || !direction.IsDirectional()
             || projectList.ItemsPanelRoot is not INavigableContainer panel)

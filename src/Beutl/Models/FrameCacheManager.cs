@@ -9,7 +9,8 @@ namespace Beutl.Models;
 
 public sealed partial class FrameCacheManager : IDisposable
 {
-    private const int MaxPendingBackgroundAdds = 4;
+    // So many wait to be encoded however large they are.
+    private const int MinPendingAdds = 4;
     // How many of the latest invalidations a frame is checked against. A frame evaluated before more of them is dropped.
     internal const int RecentInvalidationCount = 64;
 
@@ -17,7 +18,8 @@ public sealed partial class FrameCacheManager : IDisposable
     private readonly SortedSet<(bool IsKept, long Sequence, int Frame)> _evictionOrder = [];
     private readonly object _lock = new();
     private readonly Lock _pendingAddsLock = new();
-    private readonly Queue<PendingCacheAdd> _pendingAdds = new(MaxPendingBackgroundAdds);
+    private readonly Queue<PendingCacheAdd> _pendingAdds = new();
+    private long _pendingAddBytes;
     private bool _backgroundWorkerRunning;
     private readonly ReadOnlyReactivePropertySlim<long> _maxSize;
     private readonly FrameCacheBudget? _budget;
@@ -197,6 +199,9 @@ public sealed partial class FrameCacheManager : IDisposable
         }
     }
 
+    // Playback draws its first frames faster than they are encoded. While its queue holds them too, they take no memory of their own here.
+    internal long MaxPendingAddBytes { get; init; } = 256L * 1024 * 1024;
+
     /// <summary>
     /// Enqueues cache compression onto a bounded background worker so the caller (e.g. RenderThread during playback)
     /// does not block on CPU format conversion or YUV encoding. Takes ownership of <paramref name="bitmap"/>.
@@ -209,20 +214,22 @@ public sealed partial class FrameCacheManager : IDisposable
             return;
         }
 
-        PendingCacheAdd? dropped = null;
+        var dropped = new List<PendingCacheAdd>();
         bool startWorker = false;
         lock (_pendingAddsLock)
         {
             if (_isDisposed)
             {
-                dropped = new PendingCacheAdd(frame, bitmap, diagnostics, invalidations);
+                dropped.Add(new PendingCacheAdd(frame, bitmap, diagnostics, invalidations));
             }
             else
             {
-                if (_pendingAdds.Count >= MaxPendingBackgroundAdds)
-                    dropped = _pendingAdds.Dequeue();
+                int bytes = bitmap.Value.ByteCount;
+                while (_pendingAdds.Count >= MinPendingAdds && _pendingAddBytes + bytes > MaxPendingAddBytes)
+                    dropped.Add(DequeuePendingAdd());
 
                 _pendingAdds.Enqueue(new PendingCacheAdd(frame, bitmap, diagnostics, invalidations));
+                _pendingAddBytes += bytes;
                 if (!_backgroundWorkerRunning)
                 {
                     _backgroundWorkerRunning = true;
@@ -231,11 +238,20 @@ public sealed partial class FrameCacheManager : IDisposable
             }
         }
 
-        dropped?.Bitmap.Dispose();
+        foreach (PendingCacheAdd item in dropped)
+            item.Bitmap.Dispose();
         if (startWorker)
         {
             _ = Task.Run(DrainPendingAdds);
         }
+    }
+
+    // Under _pendingAddsLock.
+    private PendingCacheAdd DequeuePendingAdd()
+    {
+        PendingCacheAdd item = _pendingAdds.Dequeue();
+        _pendingAddBytes -= item.Bitmap.Value.ByteCount;
+        return item;
     }
 
     private void DrainPendingAdds()
@@ -252,12 +268,12 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (_isDisposed || _pendingAdds.Count == 0)
                 {
                     while (_pendingAdds.Count > 0)
-                        _pendingAdds.Dequeue().Bitmap.Dispose();
+                        DequeuePendingAdd().Bitmap.Dispose();
                     _backgroundWorkerRunning = false;
                 }
                 else
                 {
-                    item = _pendingAdds.Dequeue();
+                    item = DequeuePendingAdd();
                     hasItem = true;
                 }
             }
@@ -628,7 +644,7 @@ public sealed partial class FrameCacheManager : IDisposable
         lock (_pendingAddsLock)
         {
             while (_pendingAdds.Count > 0)
-                _pendingAdds.Dequeue().Bitmap.Dispose();
+                DequeuePendingAdd().Bitmap.Dispose();
         }
 
         _budget?.Unregister(this);
@@ -796,34 +812,18 @@ public sealed partial class FrameCacheManager : IDisposable
             int countBefore = _entries.Count;
             try
             {
-                int loop = 5;
                 FrameCacheDeletionStrategy strategy = Options.DeletionStrategy;
-
-                while (_size > _maxSize.Value && loop >= 0)
+                if (_size > _maxSize.Value && strategy == FrameCacheDeletionStrategy.BackwardBlock)
                 {
-                    if (strategy == FrameCacheDeletionStrategy.BackwardBlock)
-                    {
-                        DeleteBackwardBlocks(currentFrame);
-                        strategy = FrameCacheDeletionStrategy.Far;
-                        if (_size <= _maxSize.Value)
-                        {
-                            break;
-                        }
-                    }
+                    DeleteBackwardBlocks(currentFrame);
+                    strategy = FrameCacheDeletionStrategy.Far;
+                }
 
-                    long excess = _size - _maxSize.Value;
-                    int sizePerCache = Math.Max(1, CalculateBitmapByteSize(
-                        Options.GetSize(FrameSize), Options.ColorType == FrameCacheColorType.YUV));
-                    // At least one, so an excess smaller than a single entry still makes progress
-                    // instead of spinning the loop out with an empty deletion set.
-                    long targetCount = Math.Max(1, excess / sizePerCache);
-
-                    KeyValuePair<int, CacheEntry>[] items = strategy == FrameCacheDeletionStrategy.Old
-                        ? GetLeastRecentlyUsed(targetCount)
-                        : GetFarthestBehind(currentFrame, targetCount);
-                    DeleteUntilWithinBudget(items);
-
-                    loop--;
+                if (_size > _maxSize.Value)
+                {
+                    DeleteUntilWithinBudget(strategy == FrameCacheDeletionStrategy.Old
+                        ? GetLeastRecentlyUsed()
+                        : GetFarthestBehind(currentFrame));
                 }
             }
             finally
@@ -843,21 +843,19 @@ public sealed partial class FrameCacheManager : IDisposable
     }
 
     // The eviction steps below run under the caller's _lock.
-    private KeyValuePair<int, CacheEntry>[] GetLeastRecentlyUsed(long targetCount)
+    private KeyValuePair<int, CacheEntry>[] GetLeastRecentlyUsed()
     {
         return _entries
             .OrderBy(v => v.Value.IsKept)
             .ThenBy(v => v.Value.LastAccessTime)
-            .Take((int)targetCount)
             .ToArray();
     }
 
-    private KeyValuePair<int, CacheEntry>[] GetFarthestBehind(int currentFrame, long targetCount)
+    private KeyValuePair<int, CacheEntry>[] GetFarthestBehind(int currentFrame)
     {
         return _entries
             .Where(v => v.Key < currentFrame)
             .OrderBy(v => v.Key - currentFrame)
-            .Take((int)targetCount)
             .ToArray();
     }
 
@@ -889,12 +887,6 @@ public sealed partial class FrameCacheManager : IDisposable
             if (_size <= _maxSize.Value)
                 return;
         }
-    }
-
-    private static int CalculateBitmapByteSize(PixelSize size, bool i420)
-    {
-        return i420 ? size.Width * (int)(size.Height * 1.5)
-            : size.Width * size.Height * 4;
     }
 
     private static IEnumerable<KeyValuePair<int, CacheEntry>> GetRange(IEnumerable<KeyValuePair<int, CacheEntry>> source, int start, int end)

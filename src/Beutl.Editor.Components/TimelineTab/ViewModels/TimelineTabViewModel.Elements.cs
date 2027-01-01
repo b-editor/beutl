@@ -170,6 +170,12 @@ public sealed partial class TimelineTabViewModel
         if (!_elementsByModel.Remove(element, out ElementViewModel? viewModel)) return;
 
         SelectedElements.Remove(viewModel);
+        // Before the view model lets go of its layer's header, which holds their rows.
+        foreach (InlineAnimationLayerViewModel inline in Inlines.Where(x => x.Element == viewModel).ToArray())
+        {
+            DetachInline(inline);
+        }
+
         ElementReleased?.Invoke(viewModel);
         viewModel.Dispose();
     }

@@ -13,7 +13,7 @@
 # FileFormat.Floor, the oldest Beutl that reads what this build writes. A pull request that raises it shows
 # here beside the names it changes.
 
-2.0.0-preview.25
+2.0.0-preview.26
 
 ## Assemblies
 # The assemblies built from src/ that this manifest reads. FormatManifest.SkippedProjects says why the
@@ -513,7 +513,7 @@ Beutl.Utilities
   keys: Animations, Expressions, FarDistance, Feather, Id, Invert, IsEnabled, Name, NearDistance, OutputMode
 [Beutl.Engine]Beutl.Graphics.Effects:DiagonalClipping
   sealed
-  keys: Angle, Animations, Expressions, Id, IsEnabled, Name, Position, Width
+  keys: Angle, Animations, Expressions, Id, IsEnabled, Keep, Name, Position, Width
 [Beutl.Engine]Beutl.Graphics.Effects:Dilate
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, RadiusX, RadiusY
@@ -786,10 +786,10 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics3D.Camera:OrthographicCamera
   unsealed
-  keys: Animations, Expressions, FarPlane, Id, IsEnabled, Name, NearPlane, Position, Target, Up, Width
+  keys: Animations, Expressions, FarPlane, Id, IsEnabled, Name, NearPlane, Position, Roll, Target, Up, Width
 [Beutl.Engine]Beutl.Graphics3D.Camera:PerspectiveCamera
   unsealed
-  keys: Animations, BlurRadius, BokehHighlight, BokehQuality, BokehRotation, BokehShape, BokehSides, DepthOfField, Expressions, FarPlane, FieldOfView, FocusDistance, FocusMode, FocusRange, Id, IsEnabled, Name, NearPlane, Position, Target, Up
+  keys: Animations, BlurRadius, BokehHighlight, BokehQuality, BokehRotation, BokehShape, BokehSides, DepthOfField, Expressions, FarPlane, FieldOfView, FocusDistance, FocusMode, FocusRange, Id, IsEnabled, Name, NearPlane, Position, Roll, Target, Up
 [Beutl.Engine]Beutl.Graphics3D.Lighting:DirectionalLight3D
   unsealed
   keys: Animations, CastsShadow, Color, Direction, Expressions, Id, Intensity, IsEnabled, Name, ShadowBias, ShadowDistance, ShadowMapSize, ShadowNormalBias, ShadowSoftness, ShadowStrength
@@ -909,7 +909,7 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Graphics:CSharpScriptDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Parameters, Script, Transform, TransformOrigin, Width
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Parameters, Script, Sizing, Transform, TransformOrigin, Width
 [Beutl.Engine]Beutl.Graphics:ColorScriptParameter
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -935,7 +935,7 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Graphics:HtmlClip
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, ClipId, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin, Variables, Width
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, ClipId, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Sizing, Source, Transform, TransformOrigin, Variables, Width
 [Beutl.Engine]Beutl.Graphics:HtmlColorVariable
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -2114,6 +2114,11 @@ Beutl.Utilities
   numbers
   Mask = 0
   DepthMap = 1
+[Beutl.Engine]Beutl.Graphics.Effects:DiagonalClippingKeep
+  numbers
+  OneSide = 0
+  InsideBand = 1
+  OutsideBand = 2
 [Beutl.Engine]Beutl.Graphics.Effects:DisplacementMapChannel
   numbers
   Alpha = 0
@@ -2306,6 +2311,10 @@ Beutl.Utilities
   Saturation = 26
   Color = 27
   Luminosity = 28
+[Beutl.Engine]Beutl.Graphics:DrawableSizing
+  numbers
+  Scene = 0
+  Custom = 1
 [Beutl.Engine]Beutl.Graphics:MatteMode
   numbers
   None = 0
@@ -2882,9 +2891,14 @@ main.showSettings
 main.showTutorials
 main.toggleFullScreen
 main.undo
+nodeGraph.copy
+nodeGraph.cut
 nodeGraph.delete
+nodeGraph.duplicate
 nodeGraph.fitAll
 nodeGraph.fitSelection
+nodeGraph.paste
+nodeGraph.rename
 pathEditor.bend
 pathEditor.cancel
 pathEditor.delete

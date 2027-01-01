@@ -42,6 +42,7 @@ public abstract partial class Light3D : EngineObject
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Light3D_ShadowBias), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 0.01f), NumberStep(0.001, 0.0001)]
+    [UsedWhen(nameof(CastsShadow), true)]
     public IExpressionProperty<float> ShadowBias { get; } = Property.CreateAnimatable(0.0001f);
 
     /// <summary>
@@ -49,6 +50,7 @@ public abstract partial class Light3D : EngineObject
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Light3D_ShadowNormalBias), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 10f), NumberStep(1, 0.1)]
+    [UsedWhen(nameof(CastsShadow), true)]
     public IExpressionProperty<float> ShadowNormalBias { get; } = Property.CreateAnimatable(2f);
 
     /// <summary>
@@ -56,6 +58,7 @@ public abstract partial class Light3D : EngineObject
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Light3D_ShadowStrength), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 1f), NumberStep(0.1, 0.01)]
+    [UsedWhen(nameof(CastsShadow), true)]
     public IExpressionProperty<float> ShadowStrength { get; } = Property.CreateAnimatable(1f);
 
     /// <summary>
@@ -64,5 +67,6 @@ public abstract partial class Light3D : EngineObject
     [Display(Name = nameof(GraphicsStrings.Light3D_ShadowSoftness),
         Description = nameof(GraphicsStrings.Light3D_ShadowSoftness_Description), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 20f), NumberStep(1, 0.1)]
+    [UsedWhen(nameof(CastsShadow), true)]
     public IExpressionProperty<float> ShadowSoftness { get; } = Property.CreateAnimatable(1f);
 }

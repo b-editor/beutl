@@ -106,6 +106,10 @@ public sealed class FrameCacheInvalidatorTests
             editor.HistoryManager.Commit();
 
             Assert.That(Contains(cache, frame), Is.False);
+            Add(cache, frame);
+            ((IAnimatablePropertyAdapter)node.Source.Property!).Animation = null;
+            editor.HistoryManager.Commit();
+            Assert.That(Contains(cache, frame), Is.False);
         }
         finally
         {

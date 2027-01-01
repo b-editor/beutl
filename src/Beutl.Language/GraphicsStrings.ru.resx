@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Диагональная обрезка</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 обрезает одну сторону. Положительные значения обрезают снаружи полосы, отрицательные — внутри неё. Абсолютное значение задаёт ширину полосы.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Оставить</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Ширина полосы</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Одна сторона</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Внутри полосы</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Вне полосы</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Как в сцене</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Своё значение</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Цветокоррекция</value>
@@ -1745,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Вверх</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Крен</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Конический градиент</value>
   </data>
@@ -1913,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR-материал</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Матовый</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Пластик</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Металл</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Зеркало</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Свечение</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Образцы</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Файл изображения…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>Карта AO</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Альбедо</value>
+    <value>Цвет</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Карта альбедо</value>
+    <value>Карта цвета</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Порог альфы</value>
@@ -2497,6 +2539,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Направление</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Угол по горизонтали</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Угол по вертикали</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Объект отрисовки</value>
@@ -3943,8 +3991,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Переменная с таким именем уже существует.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 использует размер сцены.</value>
   </data>
 </root>

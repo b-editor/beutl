@@ -5,12 +5,15 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using Beutl.Api.Services;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
+using Beutl.Services.PrimitiveImpls;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
@@ -106,6 +109,7 @@ public sealed partial class LayerHeader : UserControl
         bool toggles = !TogglePanel.IsVisible;
         bool color = !ColorButton.IsVisible;
         RenameMenuItem.IsVisible = rename;
+        RenameMenuItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), TimelineTabExtension.RenameCommandId);
         RenameSeparator.IsVisible = rename && (toggles || color);
         LockMenuItem.IsVisible = toggles;
         VideoMenuItem.IsVisible = toggles;
@@ -121,11 +125,42 @@ public sealed partial class LayerHeader : UserControl
         SoloMenuItem.IsChecked = vm.IsSolo.Value;
     }
 
-    private void RenameMenuItem_Click(object? sender, RoutedEventArgs e)
+    // The key that renames an element renames the layer while its header has the focus, as after a click on the handle.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Source is not Visual source || e.Source is TextBox
+            || source.FindAncestorOfType<InlineAnimationLayerHeader>(includeSelf: true) is not null
+            || AppHelper.GetContextCommandManager?.Invoke()?.GetDefinitions<TimelineTabExtension>()
+                .FirstOrDefault(entry => entry.Definition.Id == TimelineTabExtension.RenameCommandId) is not { } rename
+            || !ContextCommandManager.Matches(rename, e))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        StartRename();
+    }
+
+    private void StartRename()
+    {
+        if (!NameTextBox.IsVisible)
+        {
+            ShowRenameFlyout();
+            return;
+        }
+
+        NameTextBox.Focus();
+        NameTextBox.SelectAll();
+    }
+
+    private void RenameMenuItem_Click(object? sender, RoutedEventArgs e) => ShowRenameFlyout();
+
+    private void ShowRenameFlyout()
     {
         if (DataContext is not LayerHeaderViewModel vm) return;
 
-        var flyout = new RenameFlyout { Text = vm.Name.Value };
+        var flyout = new RenameFlyout(selectsName: true) { Text = vm.Name.Value };
         flyout.Confirmed += (_, text) =>
         {
             if (DataContext == vm)

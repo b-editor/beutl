@@ -1,9 +1,13 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Beutl.Controls;
 using Beutl.Editor.Components.Views;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
+using FluentAvalonia.UI.Controls;
+using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.Helpers;
 
@@ -48,6 +52,19 @@ internal static class MarkerEditing
         return property.GetOwnerObject() is { } owner
             ? $"{name} · {TypeDisplayHelpers.GetLocalizedName(owner.GetType())}"
             : name;
+    }
+
+    // Opens the menu of a marker at the pointer: its editor, which a click on the marker opens as well, and Delete.
+    internal static FAMenuFlyout ShowMenu(Control anchor, Action edit, Action remove)
+    {
+        var editItem = new FAMenuFlyoutItem { Text = Strings.EditMenu, IconSource = new FluentIconSource { Icon = Icon.Edit } };
+        // The menu closes on the click, and the editor opens once it has.
+        editItem.Click += (_, _) => Dispatcher.UIThread.Post(edit, DispatcherPriority.Loaded);
+        var deleteItem = new FAMenuFlyoutItem { Text = Strings.Delete, IconSource = new FluentIconSource { Icon = Icon.Delete } };
+        deleteItem.Click += (_, _) => remove();
+        var menu = new FAMenuFlyout { Items = { editItem, deleteItem } };
+        menu.ShowAt(anchor, true);
+        return menu;
     }
 
     // Opens the editor of the marker's name, color and note at placement in anchor. The values apply as they are typed

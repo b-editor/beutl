@@ -51,7 +51,11 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         if (_element is not null) _element.Objects.CollectionChanged += OnOwnInputEdited;
         UpdateSections();
         foreach (IOptionalEditor editor in _contexts.OfType<IOptionalEditor>())
-            _optionalEditors.Add(editor.HasContent.Skip(1).Subscribe(_ => UpdateSections()));
+        {
+            if (editor.HasContent is { } hasContent)
+                _optionalEditors.Add(hasContent.Skip(1).Subscribe(_ => UpdateSections()));
+        }
+
         if (_clipping is not null)
             _optionalEditors.Add(_clipping.HasContent.Skip(1).Subscribe(_ => UpdateSections()));
     }

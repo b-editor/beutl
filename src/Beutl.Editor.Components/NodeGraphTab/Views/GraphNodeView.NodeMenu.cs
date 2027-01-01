@@ -1,4 +1,5 @@
-﻿using Avalonia.Interactivity;
+﻿using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
@@ -22,7 +23,44 @@ public partial class GraphNodeView
     }
 
     private void NodeMenuOpening(object? sender, EventArgs e)
-        => DeleteItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.DeleteCommandId);
+    {
+        CutItem.InputGesture = GetGesture(NodeGraphTabExtension.CutCommandId);
+        CopyItem.InputGesture = GetGesture(NodeGraphTabExtension.CopyCommandId);
+        DuplicateItem.InputGesture = GetGesture(NodeGraphTabExtension.DuplicateCommandId);
+        DeleteItem.InputGesture = GetGesture(NodeGraphTabExtension.DeleteCommandId);
+        RenameItem.InputGesture = GetGesture(NodeGraphTabExtension.RenameCommandId);
+        CutItem.IsEnabled = DeleteItem.IsEnabled = MenuNodes.Any(node => node.Delete.CanExecute());
+        DuplicateItem.IsEnabled = Graph?.CanEditNodes == true;
+        Graph?.PreparePasteItem(PasteItem);
+
+        static KeyGesture? GetGesture(string id) => GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), id);
+    }
+
+    private NodeGraphView? Graph => this.FindAncestorOfType<NodeGraphView>();
+
+    // What the menu acts on: all selected nodes when this is one of them.
+    private GraphNodeViewModel[] MenuNodes => DataContext is GraphNodeViewModel viewModel
+        ? viewModel.IsSelected.Value ? viewModel.NodeGraphViewModel.SelectedNodes : [viewModel]
+        : [];
+
+    private async void CutClick(object? sender, RoutedEventArgs e)
+    {
+        if (Graph is { } graph) await graph.CutNodesAsync(MenuNodes);
+    }
+
+    private async void CopyClick(object? sender, RoutedEventArgs e)
+    {
+        if (Graph is { } graph) await graph.CopyNodesAsync(MenuNodes);
+    }
+
+    private async void PasteClick(object? sender, RoutedEventArgs e)
+    {
+        if (Graph is { } graph) await graph.PasteNodesAsync(atPointer: true);
+    }
+
+    private void DuplicateClick(object? sender, RoutedEventArgs e) => Graph?.DuplicateNodes(MenuNodes);
+
+    private void DeleteClick(object? sender, RoutedEventArgs e) => (DataContext as GraphNodeViewModel)?.NodeGraphViewModel.DeleteNodes(MenuNodes);
 
     private void SaveTemplateClick(object? sender, RoutedEventArgs e)
     {
@@ -38,11 +76,13 @@ public partial class GraphNodeView
         flyout.ShowAt(handle);
     }
 
-    private void RenameClick(object? sender, RoutedEventArgs e)
+    private void RenameClick(object? sender, RoutedEventArgs e) => StartRename();
+
+    internal void StartRename()
     {
         if (DataContext is GraphNodeViewModel viewModel)
         {
-            var flyout = new RenameFlyout()
+            var flyout = new RenameFlyout(selectsName: true)
             {
                 Text = viewModel.GraphNode.Name.Value
             };

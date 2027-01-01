@@ -13,14 +13,15 @@ using Beutl.Editor.Services;
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // Sits behind the name of a field whose value moves and draws how it moves around the playhead, gray while it rests before
-// the first keyframe or after the last, or that a loop repeats it. A click opens the window that changes it.
+// the first keyframe or after the last, or that a loop repeats it. A click opens the window that changes it, and
+// another one closes it.
 internal sealed class MovementButton : Button
 {
     private readonly PropertyEditorViewModel _viewModel;
     private readonly EasingGraph _graph = new() { Width = 13, Height = 13, StrokeThickness = 1.5 };
     private readonly LoopKindIcon _loop = new() { Width = 20, Height = 14 };
     private IDisposable? _subscription;
-    private Flyout? _window;
+    private MovementFlyout? _window;
     private LoopFlyout? _loopWindow;
 
     public MovementButton(PropertyEditorViewModel viewModel)
@@ -89,21 +90,19 @@ internal sealed class MovementButton : Button
     // Raises no click of its own, which a field that is a button itself, as that of a color, would take for one on it.
     protected override void OnClick()
     {
-        if (_viewModel.IsDisposed || _window is not null) return;
+        if (_window is not null)
+        {
+            _window.Hide();
+            return;
+        }
+
+        if (_viewModel.IsDisposed) return;
 
         // The two have the same place.
         _loopWindow?.Hide();
-        var viewModel = new MovementViewModel(_viewModel);
-        var view = new MovementView { DataContext = viewModel };
-        _window = new Flyout { Content = view };
-        view.Left += (_, _) => _window?.Hide();
-        view.LoopRequested += (_, _) => OpenLoop();
-        viewModel.Ended += (_, _) => _window?.Hide();
-        _window.Closed += (_, _) =>
-        {
-            _window = null;
-            viewModel.Dispose();
-        };
+        _window = new MovementFlyout(new MovementViewModel(_viewModel));
+        _window.LoopRequested += (_, _) => OpenLoop();
+        _window.Closed += (_, _) => _window = null;
         SideWindow.Show(_window, Field);
     }
 

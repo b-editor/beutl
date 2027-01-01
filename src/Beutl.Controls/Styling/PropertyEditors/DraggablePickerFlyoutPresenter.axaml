@@ -41,6 +41,11 @@
                                     IsVisible="{TemplateBinding ShowHideButtons,
                                                                 Converter={x:Static BoolConverters.Not}}"
                                     Theme="{StaticResource PopupCloseButton}" />
+                            <ContentPresenter Name="HeadContentPresenter"
+                                              Margin="0,6"
+                                              VerticalAlignment="Top"
+                                              Content="{TemplateBinding HeadContent}"
+                                              DockPanel.Dock="Right" />
                             <TextBlock Name="TitleText"
                                        Margin="8"
                                        VerticalAlignment="Center"

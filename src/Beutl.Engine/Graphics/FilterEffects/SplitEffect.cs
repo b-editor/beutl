@@ -13,6 +13,8 @@ public partial class SplitEffect : FilterEffect
         ScanProperties<SplitEffect>();
     }
 
+    internal override bool MakesParts => true;
+
     [Range(1, int.MaxValue)]
     [Display(Name = nameof(GraphicsStrings.SplitEffect_HorizontalDivisions), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<int> HorizontalDivisions { get; } = Property.CreateAnimatable(2);

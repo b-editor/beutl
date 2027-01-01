@@ -121,7 +121,7 @@ public sealed class HandleDragKeyFrameTests
         TestContext.Out.WriteLine($"Off by {worst:P4} of the pair's move at most, the panel's split by {worstPanel:P4}.");
     }
 
-    // A new keyframe has a spline unless the value holds there, and an easing that no spline follows stays for the part after it.
+    // Replaying a whole spring after the inserted key would restart its oscillation.
     [Test]
     public void AnEasingThatIsNoSpline_GivesTheNewKeyframeOne()
     {
@@ -129,11 +129,13 @@ public sealed class HandleDragKeyFrameTests
         {
             foreach ((Target target, bool separate) in Handles())
             {
-                foreach (Easing easing in new Easing[] { new CubicEaseInOut(), new SpringEasing(1, 100, 12) })
+                foreach (Easing easing in new Easing[] { new CubicEaseInOut(), new SpringEasing(1, 100, 12), new BounceEaseOut() })
                 {
                     string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(easing)}";
                     var rig = new Rig(target, separate, easing.Copy(), s_rate);
-                    Easing[] own = [.. rig.Tracks.Select(track => track.KeyFrames[2].Easing.Value)];
+                    using var harness = new HistoryHarness(rig.Effect);
+                    var original = rig.KeyFrames();
+                    float[][] before = rig.Sample();
                     int frame = First + 15;
                     Point home = rig.Handle(frame);
                     Action<Point> drag = rig.BeginDrag(frame);
@@ -141,16 +143,20 @@ public sealed class HandleDragKeyFrameTests
                     drag(home + new Point(12, -9));
                     drag(home);
 
-                    for (int i = 0; i < rig.Tracks.Count; i++)
+                    foreach (IKeyFrameAnimation track in rig.Tracks)
                     {
-                        Assert.That(rig.Tracks[i].KeyFrames[2].KeyTime.Value, Is.EqualTo(rig.At(frame)), combination);
-                        Assert.That(rig.Tracks[i].KeyFrames[2].Easing.Value, Is.InstanceOf<SplineEasing>(), combination);
-                        Assert.That(rig.Tracks[i].KeyFrames[3].Easing.Value,
-                            easing is CubicEaseInOut ? Is.InstanceOf<SplineEasing>() : Is.SameAs(own[i]), combination);
+                        IKeyFrame inserted = track.KeyFrames.Single(key => key.KeyTime.Value == rig.At(frame));
+                        Assert.That(inserted.Easing.Value, Is.InstanceOf<SplineEasing>(), combination);
                     }
 
+                    Assert.That(Deviation(before, rig.Sample()), Is.LessThanOrEqualTo(rig.Move * 0.01), combination);
                     var panel = new Rig(target, separate, easing.Copy(), s_rate);
                     panel.InsertAsThePanel(frame);
+                    Assert.That(Deviation(panel.Sample(), rig.Sample()), Is.LessThanOrEqualTo(rig.Tolerance), combination);
+                    harness.History.Commit("Drag");
+                    Assert.That(harness.History.Undo(), Is.True, combination);
+                    Assert.That(rig.KeyFrames(), Is.EqualTo(original), combination);
+                    Assert.That(harness.History.Redo(), Is.True, combination);
                     Assert.That(Deviation(panel.Sample(), rig.Sample()), Is.LessThanOrEqualTo(rig.Tolerance), combination);
                 }
             }

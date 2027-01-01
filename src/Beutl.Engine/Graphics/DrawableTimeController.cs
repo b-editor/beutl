@@ -41,6 +41,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
 
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_FrameRate), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.FramesPerSecond)]
+    [NumberChoices(12, 15, 24, 30, 60, ZeroName = nameof(Strings.Off), ResourceType = typeof(Strings))]
     public IExpressionProperty<float> FrameRate { get; } = Property.CreateExpression<float>();
 
     // What the clip this one was split from played before the cut: a split writes it for a frame-counting controller,

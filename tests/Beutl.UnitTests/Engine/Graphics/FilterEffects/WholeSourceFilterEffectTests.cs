@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Graphics;
@@ -23,7 +24,7 @@ public sealed class WholeSourceFilterEffectTests
     [TestCase(0f, 10000f, 0f, 0f, 0f, 0f)]
     [TestCase(0f, -10000f, 0f, 1f, 1f, 1f)]
     [TestCase(float.NaN, float.PositiveInfinity, float.NaN, 0f, 1f, 1f)]
-    public void DiagonalClipping_SignedWidthControlsPixelsAndHits(
+    public void DiagonalClipping_KeptPartControlsPixelsAndHits(
         float width, float position, float angle, float top, float middle, float bottom)
     {
         var effect = MakeDiagonalClipping(angle, position, width);
@@ -90,7 +91,7 @@ public sealed class WholeSourceFilterEffectTests
     }
 
     [Test]
-    public void DiagonalClipping_OppositeSignsReconstructThePremultipliedSource()
+    public void DiagonalClipping_InsideAndOutsideReconstructThePremultipliedSource()
     {
         var color = new SKColor(230, 40, 20, 160);
         (float[] before, float[] inside) = FilterEffectTestHarness.RunOnSolidTarget(
@@ -101,42 +102,58 @@ public sealed class WholeSourceFilterEffectTests
             Assert.That(inside[index] + outside[index], Is.EqualTo(before[index]).Within(0.001f), $"premultiplied channel {index}");
     }
 
-    [TestCase(0, 16f)]
-    [TestCase(1, 0f)]
-    [TestCase(2, -16f)]
-    public void DiagonalClipping_SerializationPreservesWidthAnimationAcrossZero(int seconds, float expectedWidth)
+    [TestCase(DiagonalClippingKeep.InsideBand, 0f)]
+    [TestCase(DiagonalClippingKeep.OutsideBand, 1f)]
+    public void DiagonalClipping_BandWithoutAWidthIsNothing(DiagonalClippingKeep keep, float coverage)
     {
-        var effect = MakeDiagonalClipping(30, 4, -20);
-        effect.Width.SetKeyFrameAnimation(new KeyFrameAnimation<float>
-        {
-            KeyFrames =
-            {
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 16 } },
-                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = -16 } },
-            },
-        });
-        var json = CoreSerializer.SerializeToJsonObject(effect);
-        var restored = (DiagonalClipping)CoreSerializer.DeserializeFromJsonObject(json, typeof(DiagonalClipping));
-        using DiagonalClipping.Resource resource = restored.ToResource(new CompositionContext(MediaTime.FromSeconds(seconds)));
-        using var context = new FilterEffectContext(s_bounds);
-        context.ApplyTransactional(resource);
-        ShaderDescription description = ((FEItem_Shader)context.GetOrderedItems().Single()).Description;
-        Assert.Multiple(() =>
-        {
-            Assert.That(json.ContainsKey("Mode"), Is.False);
-            Assert.That(restored.Angle.Value, Is.EqualTo(30));
-            Assert.That(restored.Position.Value, Is.EqualTo(4));
-            Assert.That(restored.Width.Value, Is.EqualTo(-20));
-            Assert.That(resource.Width, Is.EqualTo(expectedWidth));
-            Assert.That(FilterEffectTestHarness.BindUniform(description, "width", s_bounds).Floats![0], Is.EqualTo(expectedWidth));
-        });
+        float[] pixels = RenderDiagonalClipping(new DiagonalClipping { Keep = { Value = keep }, Width = { Value = 0 } });
+        Assert.That(pixels, Is.All.EqualTo(coverage));
     }
 
+    // Before there was a choice, the sign of the width was it.
+    [TestCase(0f, null, DiagonalClippingKeep.OneSide, 200f, null)]
+    [TestCase(80f, null, DiagonalClippingKeep.InsideBand, 80f, null)]
+    [TestCase(-80f, null, DiagonalClippingKeep.OutsideBand, 80f, null)]
+    [TestCase(0f, new[] { 0f, 100f }, DiagonalClippingKeep.InsideBand, 0f, new[] { 0f, 100f })]
+    [TestCase(20f, new[] { -16f, 0f, -4f }, DiagonalClippingKeep.OutsideBand, -20f, new[] { 16f, 0f, 4f })]
+    public void DiagonalClipping_ReadsTheSignThatTheWidthHad(
+        float width, float[]? animation, DiagonalClippingKeep keep, float readWidth, float[]? readAnimation)
+    {
+        var effect = new DiagonalClipping();
+        if (animation is not null)
+        {
+            var frames = new KeyFrameAnimation<float>();
+            for (int index = 0; index < animation.Length; index++)
+                frames.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(index) } });
+            effect.Width.SetKeyFrameAnimation(frames);
+        }
+
+        JsonObject json = CoreSerializer.SerializeToJsonObject(effect);
+        Assert.That(json.Remove(nameof(DiagonalClipping.Keep)), Is.True);
+        json[nameof(DiagonalClipping.Width)] = width;
+        for (int index = 0; index < animation?.Length; index++)
+            json["Animations"]![nameof(DiagonalClipping.Width)]!["KeyFrames"]![index]!["Value"] = animation[index];
+
+        var read = (DiagonalClipping)CoreSerializer.DeserializeFromJsonObject(json, typeof(DiagonalClipping));
+        Assert.Multiple(() =>
+        {
+            Assert.That(read.Keep.Value, Is.EqualTo(keep));
+            Assert.That(read.Width.Value, Is.EqualTo(Math.Max(readWidth, 0)));
+            Assert.That(read.Width.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>().Select(keyFrame => keyFrame.Value.Value),
+                Is.EqualTo(readAnimation));
+        });
+
+        var again = (DiagonalClipping)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(read), typeof(DiagonalClipping));
+        Assert.That((again.Keep.Value, again.Width.Value), Is.EqualTo((read.Keep.Value, read.Width.Value)));
+    }
+
+    // width with the sign that says what is kept: more than 0 for the band, less for what is around it.
     private static DiagonalClipping MakeDiagonalClipping(float angle = 45, float position = 0, float width = 0) => new()
     {
         Angle = { Value = angle },
         Position = { Value = position },
-        Width = { Value = width },
+        Keep = { Value = width > 0 ? DiagonalClippingKeep.InsideBand : width < 0 ? DiagonalClippingKeep.OutsideBand : DiagonalClippingKeep.OneSide },
+        Width = { Value = Math.Abs(width) },
     };
 
     private static float[] RenderDiagonalClipping(DiagonalClipping effect)

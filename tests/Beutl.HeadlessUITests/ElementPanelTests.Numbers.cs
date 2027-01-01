@@ -48,12 +48,12 @@ public sealed partial class ElementPanelTests
         OpenHeadings(panel.View);
         await panel.RestAsync();
         Vector3Editor<float>[] rows = [.. panel.View.GetVisualDescendants().OfType<Vector3Editor<float>>().Where(row => row.IsEffectivelyVisible)];
-        Assert.That(rows, Has.Length.EqualTo(3));
+        Assert.That(rows, Has.Length.EqualTo(2), "Where the camera is, and what it looks at.");
         Assert.Multiple(() =>
         {
             Assert.That(rows.Select(row => Ends(panel, row)), Is.All.EqualTo(Ends(panel, rows[0])));
             Assert.That(rows.Select(row => row.GetVisualDescendants().OfType<VectorLetters>().Single().Bounds.Height),
-                Is.EqualTo(new[] { VectorLetters.LineHeight, 0, 0 }));
+                Is.EqualTo(new[] { VectorLetters.LineHeight, 0 }));
             Assert.That(rows.Skip(1).Zip(rows, (row, above) => Box(row).Top - Box(above).Bottom), Is.All.EqualTo(VectorFieldPanel.RowGap));
         });
 

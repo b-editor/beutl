@@ -14,6 +14,7 @@ public static class BeutlDataFormats
     public static readonly DataFormat<string> KeyFrame = DataFormat.CreateStringApplicationFormat(BeutlClipboardFormats.KeyFrame);
     public static readonly DataFormat<string> KeyFrameAnimation = DataFormat.CreateStringApplicationFormat(BeutlClipboardFormats.KeyFrameAnimation);
     public static readonly DataFormat<string> KeyFrameSelection = DataFormat.CreateStringApplicationFormat(BeutlClipboardFormats.KeyFrameSelection);
+    public static readonly DataFormat<string> GraphNodes = DataFormat.CreateStringApplicationFormat(BeutlClipboardFormats.GraphNodes);
     public static readonly DataFormat<string> EngineObject = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.EngineObject);
     public static readonly DataFormat<string> GraphNode = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.GraphNode);
     public static readonly DataFormat<string> Transform = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.Transform);

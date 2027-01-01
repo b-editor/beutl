@@ -525,7 +525,7 @@
     <value>Luminância de pico da tela (nits)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>O pico em que "Ajustar à tela" distribui os realces em uma tela HDR do Windows. 0 usa o valor informado pelo Windows.</value>
+    <value>O pico em que "Ajustar à tela" distribui os realces em uma tela HDR do Windows. "Automático" usa o valor informado pelo Windows.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Esta tela informa um pico de {0:F0} nits e um nível de branco SDR de {1:F0} nits.</value>

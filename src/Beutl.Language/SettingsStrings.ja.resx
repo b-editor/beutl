@@ -608,7 +608,7 @@
     <comment/>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>WindowsのHDRディスプレイで、「ディスプレイに合わせる」がハイライトを丸める先の明るさです。0ならWindowsが報告する値を使います。</value>
+    <value>WindowsのHDRディスプレイで、「ディスプレイに合わせる」がハイライトを丸める先の明るさです。「自動」ではWindowsが報告する値を使います。</value>
     <comment/>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">

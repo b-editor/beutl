@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Çapraz kırpma</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 bir tarafı kırpar. Pozitif değerler bandın dışını, negatif değerler içini kırpar. Mutlak değer bandın genişliğini belirler.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Korunacak alan</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Bant genişliği</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Tek taraf</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Bandın içi</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Bandın dışı</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Sahneyle aynı</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Özel</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Renk derecelendirme</value>
@@ -1745,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Yukarı</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Yatış</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Konik gradyan</value>
   </data>
@@ -1913,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR materyali</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Mat</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Plastik</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Metal</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Ayna</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Işıyan</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Örnekler</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Görüntü dosyası…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>AO haritası</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Albedo</value>
+    <value>Renk</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Albedo haritası</value>
+    <value>Renk haritası</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Alfa kesme eşiği</value>
@@ -2497,6 +2539,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Yön</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Yatay açı</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Dikey açı</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Çizilebilir nesne</value>
@@ -3943,8 +3991,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Bu adda bir değişken zaten var.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 sahne boyutunu kullanır.</value>
   </data>
 </root>

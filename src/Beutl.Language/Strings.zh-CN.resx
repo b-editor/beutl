@@ -839,6 +839,9 @@
   <data name="RenameMenu" xml:space="preserve">
     <value>重命名…</value>
   </data>
+  <data name="EditMenu" xml:space="preserve">
+    <value>编辑…</value>
+  </data>
   <data name="FinishEditing" xml:space="preserve">
     <value>完成编辑</value>
   </data>

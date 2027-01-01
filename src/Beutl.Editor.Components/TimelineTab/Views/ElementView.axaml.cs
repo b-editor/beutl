@@ -157,6 +157,7 @@ public sealed partial class ElementView : UserControl
                                    && model.Range.Contains(timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
         freezeFrameMenu.IsVisible = timeline.CanFreezeFrame(model);
         cut.IsVisible = editable;
+        paste.IsVisible = !viewModel.Scene.IsLayerLocked(model.ZIndex.Value);
         duplicate.IsVisible = actsOnSelection && timeline.CanDuplicateSelectedElements();
         // Recovery protection makes an element read-only but still lets it be removed.
         delete.IsVisible = !viewModel.IsLockedByUser.Value;

@@ -974,12 +974,26 @@ public class ProjectPackageServiceTests
         {
             Assert.That(file, Is.EqualTo(Path.Combine(folder, "Copy.bep")));
             Assert.That(File.Exists(Path.Combine(folder, "test_with_items.bep")), Is.False);
+            Assert.That(File.Exists(Path.Combine(folder, "test_with_items.palettes.json")), Is.False);
+            Assert.That(ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(file), out _).Single().Name, Is.EqualTo("Brand"));
             // The picture is named after the project file, so it follows the rename.
             Assert.That(File.Exists(Path.Combine(folder, ".beutl", "thumbnails", "Copy.bep.png")), Is.True);
             Assert.That(copy.Items.OfType<Scene>().Single().FrameSize.Value, Is.EqualTo(new PixelSize(1920, 1080)));
             // Nothing is left of the staging folder.
             Assert.That(Directory.GetFileSystemEntries(_importDir), Is.EqualTo(new[] { folder }));
         });
+    }
+
+    [Test]
+    public async Task CreateFromTemplateAsync_KeepsOtherPackagedPalettesWhenTheNameIsTaken()
+    {
+        File.WriteAllText(Path.Combine(_projectDir, "Copy.palettes.json"), "other palette");
+        string package = await ExportTemplateAsync();
+
+        string file = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Copy");
+
+        Assert.That(ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(file), out _).Single().Name, Is.EqualTo("Brand"));
+        Assert.That(Directory.GetFiles(Path.GetDirectoryName(file)!, "*.json").Select(File.ReadAllText), Does.Contain("other palette"));
     }
 
     [Test]
@@ -1030,6 +1044,7 @@ public class ProjectPackageServiceTests
     private async Task<string> ExportTemplateAsync()
     {
         Project project = CreateAndSaveTestProjectWithItems();
+        ProjectColorPaletteFile.Write(ProjectColorPaletteFile.GetPath(project.Uri!.LocalPath), [new ColorPalette("Brand", [new PaletteColor(0xFF3366FF)])]);
         string thumbnails = Path.Combine(_projectDir, EditorConstants.BeutlFolder, EditorConstants.ThumbnailFolder);
         Directory.CreateDirectory(thumbnails);
         File.WriteAllBytes(Path.Combine(thumbnails, "test_with_items.bep.png"), [0x89, 0x50, 0x4E, 0x47]);

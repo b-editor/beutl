@@ -1689,6 +1689,44 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
+    public async Task F2_renames_the_focused_entry_and_not_the_open_one()
+    {
+        string first = await CreateClosedProjectAsync("f2-first");
+        string second = await CreateClosedProjectAsync("f2-second");
+        ViewConfig.IsProjectListExpanded.Value = true;
+        await SelectAsync(first);
+        await SelectAsync(second);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        var asked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ProjectDiskRename rename = TestShell.MainViewModel.ProjectDiskRename;
+        rename.PromptNewNameAsync = target =>
+        {
+            asked.TrySetResult(target.ProjectFile);
+            return Task.FromResult<string?>(null);
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBoxItem row = view.FindControl<ListBox>("projectList")!.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => (item.DataContext as RecentProjectItem)?.FullName == first);
+            Assert.That(row.Focus(), Is.True);
+
+            window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+
+            Assert.That(await asked.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(first));
+        }
+        finally
+        {
+            rename.PromptNewNameAsync = null;
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_header_buttons_create_and_open_a_project()
     {
         ViewConfig.IsProjectListExpanded.Value = true;

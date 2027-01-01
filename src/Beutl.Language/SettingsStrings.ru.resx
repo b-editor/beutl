@@ -525,7 +525,7 @@
     <value>Пиковая яркость дисплея (нит)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Пик, к которому «По дисплею» подтягивает света на HDR-дисплее Windows. Значение 0 использует то, что сообщает Windows.</value>
+    <value>Пик, к которому «По дисплею» подтягивает света на HDR-дисплее Windows. «Автоматически» использует то, что сообщает Windows.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Этот дисплей сообщает пик {0:F0} нит и уровень белого SDR {1:F0} нит.</value>

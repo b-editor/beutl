@@ -86,17 +86,16 @@ public partial class NodeGraphView : UserControl
 
     internal bool DeleteSelectedNodes(object? source)
     {
-        if (DataContext is not NodeGraphViewModel model) return false;
+        return DataContext is NodeGraphViewModel model && model.DeleteNodes(FindNodes(source));
+    }
 
-        GraphNodeViewModel[] nodes = [.. model.Nodes.Where(node => node.IsSelected.Value)];
-        if (nodes.Length == 0 && source is Visual visual
-            && visual.FindAncestorOfType<GraphNodeView>(includeSelf: true) is
-            { IsHeaderFocused: true, DataContext: GraphNodeViewModel focusedNode })
-        {
-            nodes = [focusedNode];
-        }
-
-        return model.DeleteNodes(nodes);
+    // The node whose header has the focus, or the one that is selected. With several selected, none is meant.
+    internal GraphNodeView? FindNodeToRename(object? source)
+    {
+        GraphNodeView? node = (source as Visual)?.FindAncestorOfType<GraphNodeView>(includeSelf: true) is { IsHeaderFocused: true } focused
+            ? focused
+            : GetNodes(selection: true).Take(2).ToArray() is [var selected] ? selected : null;
+        return node is { DataContext: GraphNodeViewModel { CanEdit.Value: true } } ? node : null;
     }
 
     private void OnGraphPointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -281,6 +280,7 @@ public partial class NodeGraphView : UserControl
     private void CanvasMenuOpening(object? sender, EventArgs e)
     {
         RebuildAddNodeMenu();
+        PreparePasteItem(pasteItem);
         fitAllItem.IsEnabled = CanFit(selection: false);
         fitSelectionItem.IsEnabled = CanFit(selection: true);
         fitAllItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.FitAllCommandId);
@@ -433,13 +433,13 @@ public partial class NodeGraphView : UserControl
 
     private void FitSelectionClick(object? sender, RoutedEventArgs e) => Fit(selection: true);
 
-    internal bool CanFit(bool selection) => NodesToFit(selection).Any();
+    internal bool CanFit(bool selection) => GetNodes(selection).Any();
 
     // Brings all nodes, or the selected ones, into view. A few nodes are not shown larger than they are.
     internal void Fit(bool selection)
     {
         const double Margin = 32;
-        Rect[] nodes = [.. NodesToFit(selection).Select(node => new Rect(node.GetPoint(), node.Bounds.Size))];
+        Rect[] nodes = [.. GetNodes(selection).Select(node => new Rect(node.GetPoint(), node.Bounds.Size))];
         Size viewport = zoomBorder.Bounds.Size;
         if (nodes.Length == 0 || viewport.Width <= 0 || viewport.Height <= 0) return;
 
@@ -453,7 +453,7 @@ public partial class NodeGraphView : UserControl
             true);
     }
 
-    private IEnumerable<GraphNodeView> NodesToFit(bool selection)
+    private IEnumerable<GraphNodeView> GetNodes(bool selection)
         => canvas.Children.OfType<GraphNodeView>()
             .Where(node => !selection || node.DataContext is GraphNodeViewModel { IsSelected.Value: true });
 

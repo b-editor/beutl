@@ -838,7 +838,7 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Click(panel.Field(color).GetVisualDescendants().OfType<MovementButton>().Single());
         HeadlessTestHelpers.Render(4);
         MovementView window = panel.Window.GetVisualDescendants().OfType<MovementView>().Single();
-        Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
+        Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>().Single().Content, Is.SameAs(window));
 
         PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().First();
         Assert.That(values.IsEffectivelyEnabled, Is.True);
@@ -1017,7 +1017,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task A_name_too_long_for_half_a_row_gets_a_whole_one_and_a_pair_stays_together()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new ParticleEmitter());
+        using Panel_ panel = await Panel_.OpenAsync(() => new ParticleEmitter { EmitterShape = { Value = EmitterShape.Box } });
         var emitter = (ParticleEmitter)panel.Object;
         IProperty[] order = [.. emitter.GetDisplayProperties()];
         Assert.Multiple(() =>

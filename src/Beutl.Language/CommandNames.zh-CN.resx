@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>添加节点</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>粘贴节点</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>复制节点</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>移除节点</value>
   </data>

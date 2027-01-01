@@ -47,6 +47,9 @@ public sealed class PropertyEditorContextToViewConverter(bool hideMenu) : IValue
                 && services.GetService(typeof(IPropertyEditorControlHost)) is IPropertyEditorControlHost host)
                 return host.WrapEditor(viewModel, control);
 
+            if (viewModel is IOptionalEditor { HasContent: { } hasContent })
+                control[!Visual.IsVisibleProperty] = hasContent.ToBinding();
+
             return control;
         }
         else

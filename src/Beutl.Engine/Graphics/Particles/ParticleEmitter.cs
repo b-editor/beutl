@@ -28,11 +28,13 @@ public partial class ParticleEmitter : Drawable
         GroupName = nameof(GraphicsStrings.ParticleEmitter_EmitterGroup))]
     [Range(0, float.MaxValue)]
     [CombinedEditor(nameof(EmitterHeight), Name = nameof(GraphicsStrings.ParticleEmitter_EmitterSize), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(EmitterShape), Particles.EmitterShape.Line, Particles.EmitterShape.Circle, Particles.EmitterShape.Box)]
     public IExpressionProperty<float> EmitterWidth { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_EmitterHeight), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_EmitterGroup))]
     [Range(0, float.MaxValue)]
+    [UsedWhen(nameof(EmitterShape), Particles.EmitterShape.Box)]
     public IExpressionProperty<float> EmitterHeight { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_MaxParticles), ResourceType = typeof(GraphicsStrings),
@@ -166,13 +168,14 @@ public partial class ParticleEmitter : Drawable
     [Range(0, float.MaxValue)]
     public IExpressionProperty<float> EndOpacityMultiplier { get; } = Property.CreateAnimatable(0f);
 
-    [Display(Name = nameof(GraphicsStrings.ParticleEmitter_EndColor), ResourceType = typeof(GraphicsStrings),
-        GroupName = nameof(GraphicsStrings.ParticleEmitter_OverLifeGroup))]
-    public IExpressionProperty<Color> EndColor { get; } = Property.CreateAnimatable(Colors.White);
-
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_UseEndColor), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_OverLifeGroup))]
     public IExpressionProperty<bool> UseEndColor { get; } = Property.CreateExpression(false);
+
+    [Display(Name = nameof(GraphicsStrings.ParticleEmitter_EndColor), ResourceType = typeof(GraphicsStrings),
+        GroupName = nameof(GraphicsStrings.ParticleEmitter_OverLifeGroup))]
+    [UsedWhen(nameof(UseEndColor), true)]
+    public IExpressionProperty<Color> EndColor { get; } = Property.CreateAnimatable(Colors.White);
 
     public override Resource ToResource(CompositionContext context)
     {

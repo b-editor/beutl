@@ -33,6 +33,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     // Test hook for simulating transient file read failures (e.g. exclusive file locks).
     internal static Func<string, string> ReadFileText { get; set; } = File.ReadAllText;
 
+    // The name that the state of the panel has it under.
+    private const string SizeEditorKey = "SizeEditor";
+
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly Dictionary<HtmlVariable, HtmlVariableItemViewModel> _itemsByVariable = new(ReferenceEqualityComparer.Instance);
@@ -94,7 +97,12 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public ReactivePropertySlim<IPropertyEditorContext?> ClipIdEditor { get; } = new();
 
-    public ReactivePropertySlim<IPropertyEditorContext?> SizeEditor { get; } = new();
+    public ReactivePropertySlim<IPropertyEditorContext?> SizingEditor { get; } = new();
+
+    // Of the width and the height, which are one row where there are no fields. They show while the page has a size of its own.
+    public ObservableCollection<IPropertyEditorContext> SizeEditors { get; } = [];
+
+    public ReactivePropertySlim<bool> ShowsSize { get; } = new();
 
     public ReactivePropertySlim<string?> LocalFilePath { get; } = new();
 
@@ -154,7 +162,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             var childVisitor = new ChildVisitor(this);
             SourceEditor.Value?.Accept(childVisitor);
             ClipIdEditor.Value?.Accept(childVisitor);
-            SizeEditor.Value?.Accept(childVisitor);
+            SizingEditor.Value?.Accept(childVisitor);
+            foreach (IPropertyEditorContext size in SizeEditors) size.Accept(childVisitor);
             foreach (HtmlVariableItemViewModel item in _itemsByVariable.Values)
             {
                 item.AcceptVisitor();
@@ -356,9 +365,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             SourceEditor.Value?.ReadFromJson(sourceObj);
         }
 
-        if (json.TryGetPropertyValue(nameof(SizeEditor), out JsonNode? sizeNode) && sizeNode is JsonObject sizeObj)
+        if (json.TryGetPropertyValue(SizeEditorKey, out JsonNode? sizeNode) && sizeNode is JsonObject sizeObj)
         {
-            SizeEditor.Value?.ReadFromJson(sizeObj);
+            SizeEditors.FirstOrDefault()?.ReadFromJson(sizeObj);
         }
     }
 
@@ -377,13 +386,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             }
         }
 
-        if (SizeEditor.Value is { } sizeEditor)
+        if (SizeEditors.FirstOrDefault() is { } sizeEditor)
         {
             var sizeObj = new JsonObject();
             sizeEditor.WriteToJson(sizeObj);
             if (sizeObj.Count > 0)
             {
-                json[nameof(SizeEditor)] = sizeObj;
+                json[SizeEditorKey] = sizeObj;
             }
         }
     }
@@ -408,38 +417,32 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             ClipIdEditor.Value?.Accept(childVisitor);
         }
 
+        IPropertyAdapter? sizingAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.Sizing));
+        if (sizingAdapter is not null && factory is not null)
+        {
+            SizingEditor.Value = factory.CreateEditor(sizingAdapter);
+            SizingEditor.Value?.Accept(childVisitor);
+        }
+
         IPropertyAdapter? widthAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.Width));
         IPropertyAdapter? heightAdapter = _props.FirstOrDefault(p => ReferenceEquals(p.GetEngineProperty(), Clip.Height));
         if (widthAdapter is not null && heightAdapter is not null)
         {
             var sizeAdapters = new List<IPropertyAdapter> { widthAdapter, heightAdapter };
-            var created = new List<IPropertyEditorContext>(1);
             if (extensionProvider is not null)
             {
-                CoreObjectPropertyEditorBuilder.CreateContexts(sizeAdapters, extensionProvider, created.Add);
+                CoreObjectPropertyEditorBuilder.CreateContexts(
+                    sizeAdapters, extensionProvider, SizeEditors.Add, PropertiesEditorViewModel.SurfaceOf(this));
             }
             else
             {
-                PropertyEditorResolver.CreateContexts(sizeAdapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, created.Add);
+                PropertyEditorResolver.CreateContexts(sizeAdapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, SizeEditors.Add);
             }
 
-            if (created is [var sizeCtx])
-            {
-                if (sizeCtx is PropertyEditorViewModel vm && string.IsNullOrWhiteSpace(vm.Description.Value))
-                {
-                    vm.Description.Value = GraphicsStrings.HtmlClip_SizeHint;
-                }
-
-                SizeEditor.Value = sizeCtx;
-                SizeEditor.Value.Accept(childVisitor);
-            }
-            else
-            {
-                foreach (IPropertyEditorContext ctx in created)
-                {
-                    ctx.Dispose();
-                }
-            }
+            foreach (IPropertyEditorContext size in SizeEditors) size.Accept(childVisitor);
+            ((SizeEditors.FirstOrDefault() as IOptionalEditor)?.HasContent ?? Observable.ReturnThenNever(true))
+                .Subscribe(shows => ShowsSize.Value = shows)
+                .AddTo(_subscriptions);
         }
     }
 
@@ -1002,8 +1005,11 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         SourceEditor.Dispose();
         ClipIdEditor.Value?.Dispose();
         ClipIdEditor.Dispose();
-        SizeEditor.Value?.Dispose();
-        SizeEditor.Dispose();
+        SizingEditor.Value?.Dispose();
+        SizingEditor.Dispose();
+        foreach (IPropertyEditorContext size in SizeEditors) size.Dispose();
+        SizeEditors.Clear();
+        ShowsSize.Dispose();
         CanEdit.Dispose();
         LocalFilePath.Dispose();
         IsCompositionClip.Dispose();

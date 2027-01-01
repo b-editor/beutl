@@ -1,14 +1,9 @@
 ﻿using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml.MarkupExtensions;
-using Avalonia.Styling;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using FluentIcons.Avalonia.Fluent;
-using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -19,7 +14,6 @@ internal sealed class FontWeightField : Decorator
     private readonly FontWeightEditorViewModel _viewModel;
     private bool _editsNumber;
     private IDisposable? _subscription;
-    private Flyout? _names;
 
     public FontWeightField(FontWeightEditorViewModel viewModel)
     {
@@ -39,7 +33,6 @@ internal sealed class FontWeightField : Decorator
     {
         _subscription?.Dispose();
         _subscription = null;
-        _names?.Hide();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -48,7 +41,6 @@ internal sealed class FontWeightField : Decorator
         if (_editsNumber == editsNumber) return;
 
         _editsNumber = editsNumber;
-        _names?.Hide();
         Child = CreateEditor();
         PropertyEditorControls.RefitField(_viewModel, this);
     }
@@ -59,72 +51,10 @@ internal sealed class FontWeightField : Decorator
             ? new NumberSliderEditor<int>
             {
                 [!ThemeProperty] = new DynamicResourceExtension("NumberSliderFieldEditorTheme"),
-                ValueListContent = CreateNamesButton(),
+                ValueListContent = new ValueListButton<int>(_viewModel, () => _viewModel.NamesOnAxis.Select(name => (name.Item.DisplayName, name.Weight)), showsNumbers: true),
             }
             : new EnumEditor();
         PropertyEditorControls.Attach(_viewModel, editor);
         return editor;
-    }
-
-    private Button CreateNamesButton()
-    {
-        var button = new Button
-        {
-            // The arrow stands where another field has the first of two buttons.
-            Margin = new Thickness(-7, 0, 11, 0),
-            Padding = default,
-            Classes = { "size-24x24" },
-            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            // Tab goes from value to value.
-            IsTabStop = false,
-            Content = new FluentIcon
-            {
-                Icon = Icon.ChevronDown,
-                FontSize = 12,
-                [!ForegroundProperty()] = new DynamicResourceExtension("TextSecondaryBrush"),
-            },
-            [!ThemeProperty] = new DynamicResourceExtension("TransparentButton"),
-            [!IsEnabledProperty] = _viewModel.CanEdit.ToBinding(),
-        };
-        AutomationProperties.SetName(button, _viewModel.HeaderWithoutUnit);
-        button.Click += (_, _) => OpenNames();
-        return button;
-
-        static AvaloniaProperty ForegroundProperty() => TemplatedControl.ForegroundProperty;
-    }
-
-    private void OpenNames()
-    {
-        if (_viewModel.IsDisposed) return;
-
-        var list = new StackPanel();
-        int shown = (int)_viewModel.PropertyAdapter.GetValue();
-        _viewModel.EditValue.Take(1).Subscribe(weight => shown = weight);
-        foreach ((EnumItem item, int weight) in _viewModel.NamesOnAxis)
-        {
-            var row = new ToggleButton
-            {
-                Content = item.DisplayName,
-                Tag = weight,
-                IsChecked = weight == shown,
-                [!ThemeProperty] = new DynamicResourceExtension("PropertyListToggleButton"),
-            };
-            row.Click += (_, _) =>
-            {
-                _names?.Hide();
-                if (!_viewModel.IsDisposed) _viewModel.ConfirmEdit(shown, weight);
-            };
-            list.Children.Add(row);
-        }
-
-        _names = new Flyout
-        {
-            Content = list,
-            Placement = PlacementMode.BottomEdgeAlignedRight,
-            FlyoutPresenterTheme = this.FindResource("CompactFlyoutPresenterTheme") as ControlTheme,
-        };
-        _names.Closed += (_, _) => _names = null;
-        _names.ShowAt(this);
     }
 }
