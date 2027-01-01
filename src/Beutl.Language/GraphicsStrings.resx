@@ -592,7 +592,7 @@
     <value>Delay Animation</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Delay (ms)</value>
+    <value>Delay</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Filter Effect</value>
@@ -2683,7 +2683,7 @@
     <value>Bar Count</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Window (seconds)</value>
+    <value>Window</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>FFT Size</value>

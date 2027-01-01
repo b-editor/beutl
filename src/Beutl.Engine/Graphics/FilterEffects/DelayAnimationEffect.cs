@@ -29,6 +29,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
             && base.SavesProperty(property);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Delay), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Delay { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_DelayMode), Description = nameof(GraphicsStrings.DelayAnimationEffect_DelayMode_Description),

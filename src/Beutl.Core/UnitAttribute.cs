@@ -8,7 +8,9 @@ public enum PropertyUnit
     Pixels,
     Megabytes,
     Gibibytes,
-    FramesPerSecond
+    FramesPerSecond,
+    Seconds,
+    Milliseconds
 }
 
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]

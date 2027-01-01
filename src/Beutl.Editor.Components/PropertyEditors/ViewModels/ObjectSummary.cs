@@ -52,6 +52,7 @@ internal static class ObjectSummary
         return value switch
         {
             float or double or decimal or int or long or short or byte or uint => Format((IFormattable)value, unit),
+            MediaTime time when unit is not null => Format(time.ToSeconds(), unit),
             Point point => Pair(point.X, point.Y),
             Graphics.Vector vector => Pair(vector.X, vector.Y),
             Size size => Pair(size.Width, size.Height),

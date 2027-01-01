@@ -20,7 +20,7 @@
     <value>ディレイ</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>ディレイ時間 (ms)</value>
+    <value>ディレイ時間</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
     <value>ドライミックス</value>
@@ -35,7 +35,7 @@
     <value>リバーブ</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>残響時間 (秒)</value>
+    <value>残響時間</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>部屋の広さ</value>
@@ -44,7 +44,7 @@
     <value>減衰</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>プリディレイ (ms)</value>
+    <value>プリディレイ</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>ミックス</value>
@@ -134,10 +134,10 @@
     <value>レシオ</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>アタック (ms)</value>
+    <value>アタック</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>リリース (ms)</value>
+    <value>リリース</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>ニー (dB)</value>
@@ -173,10 +173,10 @@
     <value>しきい値 (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>リリース (ms)</value>
+    <value>リリース</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>ルックアヘッド (ms)</value>
+    <value>ルックアヘッド</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>メイクアップゲイン (dB)</value>
@@ -200,13 +200,13 @@
     <value>しきい値 (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>アタック (ms)</value>
+    <value>アタック</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>ホールド (ms)</value>
+    <value>ホールド</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>リリース (ms)</value>
+    <value>リリース</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>レンジ (dB)</value>
@@ -275,7 +275,7 @@
     <value>スムージング</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>適応時間 (秒)</value>
+    <value>適応時間</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>検出したノイズを減衰させる量。0 dB では音声を変更せず、大きくするほどノイズを強く除去しますが、処理による違和感も目立ちやすくなります。</value>
@@ -368,7 +368,7 @@
     <value>速さ (Hz)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>深さ (ms)</value>
+    <value>深さ</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>リングモジュレーター</value>
@@ -461,13 +461,13 @@
     <value>ダッキング中にこの音声の音量をどれだけ下げるかを指定します。</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>アタック (ms)</value>
+    <value>アタック</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>ソースの音量がしきい値を超えてから、指定の減衰量に達するまでの時間です。</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>リリース (ms)</value>
+    <value>リリース</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>ソースの音が小さくなってから、元の音量に戻るまでの時間です。</value>

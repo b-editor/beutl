@@ -591,7 +591,7 @@
     <value>지연 애니메이션</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>지연 (ms)</value>
+    <value>지연</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>필터 효과</value>
@@ -2682,7 +2682,7 @@
     <value>막대 수</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>창 (초)</value>
+    <value>창</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>FFT 크기</value>

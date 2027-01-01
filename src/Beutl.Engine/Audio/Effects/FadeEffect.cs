@@ -28,12 +28,14 @@ public sealed partial class FadeEffect : AudioEffect
     [Range(typeof(TimeSpan), "00:00:00", "10675199.02:48:05.4775807", ParseLimitsInInvariantCulture = true)]
     [Display(Name = nameof(AudioStrings.FadeEffect_FadeIn), Description = nameof(AudioStrings.FadeEffect_FadeIn_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Seconds)]
     public IExpressionProperty<MediaTime> FadeIn { get; } = Property.CreateExpression(MediaTime.Zero);
 
     /// <summary>Length of the fade-out at the end of the clip. Zero disables the fade-out.</summary>
     [Range(typeof(TimeSpan), "00:00:00", "10675199.02:48:05.4775807", ParseLimitsInInvariantCulture = true)]
     [Display(Name = nameof(AudioStrings.FadeEffect_FadeOut), Description = nameof(AudioStrings.FadeEffect_FadeOut_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Seconds)]
     public IExpressionProperty<MediaTime> FadeOut { get; } = Property.CreateExpression(MediaTime.Zero);
 
     /// <summary>Shape of the gain envelope both fades follow.</summary>

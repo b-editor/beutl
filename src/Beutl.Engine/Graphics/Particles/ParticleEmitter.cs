@@ -50,6 +50,7 @@ public partial class ParticleEmitter : Drawable
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_PrewarmDuration), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_EmissionGroup))]
     [Range(typeof(TimeSpan), "00:00:00", "00:01:00", ParseLimitsInInvariantCulture = true)]
+    [Unit(PropertyUnit.Seconds)]
     public IExpressionProperty<MediaTime> PrewarmDuration { get; } = Property.CreateExpression<MediaTime>();
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_EmissionRate), ResourceType = typeof(GraphicsStrings),
@@ -60,11 +61,17 @@ public partial class ParticleEmitter : Drawable
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_Lifetime), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_EmissionGroup))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Seconds)]
+    [NumberStep(0.1, 0.01)]
+    [DisplayFormat(DataFormatString = "0.00##")]
     public IExpressionProperty<float> Lifetime { get; } = Property.CreateAnimatable(2f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_LifetimeRandom), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_EmissionGroup))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Seconds)]
+    [NumberStep(0.1, 0.01)]
+    [DisplayFormat(DataFormatString = "0.00##")]
     public IExpressionProperty<float> LifetimeRandom { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings),

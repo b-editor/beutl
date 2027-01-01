@@ -45,7 +45,7 @@
     <value>딜레이</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>딜레이 시간 (ms)</value>
+    <value>딜레이 시간</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
     <value>피드백</value>
@@ -60,7 +60,7 @@
     <value>리버브</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>잔향 시간 (초)</value>
+    <value>잔향 시간</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>공간 크기</value>
@@ -69,7 +69,7 @@
     <value>감쇠</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>프리 딜레이 (ms)</value>
+    <value>프리 딜레이</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>믹스</value>
@@ -138,10 +138,10 @@
     <value>비율</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>어택 (ms)</value>
+    <value>어택</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>릴리즈 (ms)</value>
+    <value>릴리즈</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>니 (dB)</value>
@@ -177,10 +177,10 @@
     <value>임계값 (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>릴리즈 (ms)</value>
+    <value>릴리즈</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>룩어헤드 (ms)</value>
+    <value>룩어헤드</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>메이크업 게인 (dB)</value>
@@ -204,13 +204,13 @@
     <value>임계값 (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>어택 (ms)</value>
+    <value>어택</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>홀드 (ms)</value>
+    <value>홀드</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>릴리즈 (ms)</value>
+    <value>릴리즈</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>범위 (dB)</value>
@@ -279,7 +279,7 @@
     <value>스무딩</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>적응 시간 (초)</value>
+    <value>적응 시간</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>감지된 노이즈를 감쇠시키는 양입니다. 0dB는 오디오를 변경하지 않으며, 값이 클수록 노이즈를 더 많이 제거하지만 처리 흔적이 더 잘 들립니다.</value>
@@ -372,7 +372,7 @@
     <value>속도 (Hz)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>깊이 (ms)</value>
+    <value>깊이</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>링 모듈레이터</value>
@@ -465,13 +465,13 @@
     <value>더킹이 활성화되었을 때 이 소리의 음량을 낮추는 정도입니다.</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>어택 (ms)</value>
+    <value>어택</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>소스가 임계값을 넘은 후 설정한 감소량에 도달할 때까지 걸리는 시간입니다.</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>릴리스 (ms)</value>
+    <value>릴리스</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>소스가 조용해진 후 원래 음량으로 돌아갈 때까지 걸리는 시간입니다.</value>

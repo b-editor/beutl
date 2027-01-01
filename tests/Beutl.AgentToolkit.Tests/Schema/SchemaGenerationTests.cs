@@ -355,6 +355,7 @@ public sealed class SchemaGenerationTests
             }));
             Assert.That(Property(nameof(FadeEffect.FadeIn)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
             Assert.That(Property(nameof(FadeEffect.FadeIn)).Default, Is.EqualTo("00:00:00"));
+            Assert.That(Property(nameof(FadeEffect.FadeIn)).Unit, Is.Null, "It is written as text and not as a number of seconds.");
             Assert.That(Property(nameof(FadeEffect.FadeOut)).ValueType, Is.EqualTo(typeof(MediaTime).FullName));
             Assert.That(Property(nameof(FadeEffect.FadeOut)).Default, Is.EqualTo("00:00:00"));
             Assert.That(Property(nameof(FadeEffect.Curve)).ValueType, Is.EqualTo(typeof(FadeCurve).FullName));

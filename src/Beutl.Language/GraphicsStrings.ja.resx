@@ -587,7 +587,7 @@
     <value>遅延アニメーション</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>ディレイ (ms)</value>
+    <value>ディレイ</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>フィルターエフェクト</value>
@@ -2678,7 +2678,7 @@
     <value>バー数</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>表示時間（秒）</value>
+    <value>表示時間</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>FFTサイズ</value>

@@ -18,6 +18,8 @@ public sealed partial class ReverbEffect : AudioEffect
     [Range(DecayMin, DecayMax)]
     [Display(Name = nameof(AudioStrings.ReverbEffect_Decay), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Seconds)]
+    [DisplayFormat(DataFormatString = "0.00##")]
     public IExpressionProperty<float> Decay { get; } = Property.CreateAnimatable(DecayDefault);
 
     [Range(SizeMin, SizeMax)]
@@ -35,6 +37,7 @@ public sealed partial class ReverbEffect : AudioEffect
     [Range(PreDelayMin, PreDelayMax)]
     [Display(Name = nameof(AudioStrings.ReverbEffect_PreDelay), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> PreDelay { get; } = Property.CreateAnimatable(PreDelayDefault);
 
     [Range(MixMin, MixMax)]

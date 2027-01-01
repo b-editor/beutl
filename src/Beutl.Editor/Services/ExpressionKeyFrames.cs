@@ -258,7 +258,7 @@ internal static class ExpressionKeyFrames
         double most = property.GetAttributes()?.OfType<UnitAttribute>().FirstOrDefault()?.Unit switch
         {
             PropertyUnit.Percent or PropertyUnit.Degrees => 0.5,
-            PropertyUnit.Ratio => 0.005,
+            PropertyUnit.Ratio or PropertyUnit.Seconds => 0.005,
             _ => 2
         };
         double tolerance = Math.Min(range * 0.005, most);

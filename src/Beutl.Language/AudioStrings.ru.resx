@@ -45,7 +45,7 @@
     <value>Задержка</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>Время задержки (мс)</value>
+    <value>Время задержки</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
     <value>Обратная связь</value>
@@ -60,7 +60,7 @@
     <value>Реверберация</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>Время затухания (с)</value>
+    <value>Время затухания</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>Размер</value>
@@ -69,7 +69,7 @@
     <value>Демпфирование</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>Предзадержка (мс)</value>
+    <value>Предзадержка</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>Микс</value>
@@ -138,10 +138,10 @@
     <value>Степень сжатия</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>Атака (мс)</value>
+    <value>Атака</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>Восстановление (мс)</value>
+    <value>Восстановление</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>Колено (дБ)</value>
@@ -177,10 +177,10 @@
     <value>Порог (дБ)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>Восстановление (мс)</value>
+    <value>Восстановление</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>Упреждение (мс)</value>
+    <value>Упреждение</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>Компенсирующее усиление (дБ)</value>
@@ -204,13 +204,13 @@
     <value>Порог (дБ)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>Атака (мс)</value>
+    <value>Атака</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>Удержание (мс)</value>
+    <value>Удержание</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>Восстановление (мс)</value>
+    <value>Восстановление</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>Диапазон (дБ)</value>
@@ -279,7 +279,7 @@
     <value>Сглаживание</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>Время адаптации (с)</value>
+    <value>Время адаптации</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>Насколько ослабляется обнаруженный шум. 0 дБ оставляет звук без изменений; большие значения убирают больше шума, но делают артефакты заметнее.</value>
@@ -372,7 +372,7 @@
     <value>Частота (Гц)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>Глубина (мс)</value>
+    <value>Глубина</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>Кольцевой модулятор</value>
@@ -465,13 +465,13 @@
     <value>На сколько понижать громкость этого звука, пока даккинг активен.</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>Атака (мс)</value>
+    <value>Атака</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>Время достижения полного снижения после того, как источник пересёк порог.</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>Восстановление (мс)</value>
+    <value>Восстановление</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>Время возврата к исходному уровню после того, как источники стихли.</value>

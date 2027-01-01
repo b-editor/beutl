@@ -408,6 +408,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Megabytes => " MB",
             PropertyUnit.Gibibytes => " GiB",
             PropertyUnit.FramesPerSecond => " fps",
+            PropertyUnit.Seconds => string.Format(Strings.PropertyPanel_Seconds, ""),
+            PropertyUnit.Milliseconds => " ms",
             _ => null
         };
 

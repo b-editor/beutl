@@ -21,9 +21,9 @@ namespace Beutl.HeadlessUITests;
 public sealed class ParticlePrewarmEditorTests
 {
     [AvaloniaTest]
-    [TestCase(320, false, "ja", "2")]
-    [TestCase(480, true, "en", "500.00:00:00")]
-    public void PrewarmDuration_CanBeEditedUndoneAndRedone(int width, bool light, string language, string unsupportedInput)
+    [TestCase(320, false, "ja", "秒")]
+    [TestCase(480, true, "en", "s")]
+    public void PrewarmDuration_is_a_number_of_seconds(int width, bool light, string language, string unit)
     {
         var originalCulture = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
@@ -51,14 +51,13 @@ public sealed class ParticlePrewarmEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            var editor = view.GetVisualDescendants().OfType<MediaTimeEditor>().Single();
+            var editor = view.GetVisualDescendants().OfType<NumberEditor<double>>().Single();
             var input = editor.GetVisualDescendants().OfType<TextBox>().Single();
-            Assert.That(editor.Header, Is.EqualTo(GraphicsStrings.ParticleEmitter_PrewarmDuration));
-            Assert.That(editor.HoverInfo, Does.Contain("00:01:00"));
-            Assert.That(editor.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(editor.Header, Is.EqualTo($"{GraphicsStrings.ParticleEmitter_PrewarmDuration} ({unit})"));
+            Assert.That(editor.Value, Is.Zero);
             Assert.That(input.Focus(), Is.True);
             input.Clear();
-            window.KeyTextInput("00:00:02.2500000");
+            window.KeyTextInput("2.25");
             Assert.That(done.Focus(), Is.True);
             HeadlessTestHelpers.Render(3);
 
@@ -66,26 +65,25 @@ public sealed class ParticlePrewarmEditorTests
             Assert.That(history.UndoCount, Is.EqualTo(1));
             Assert.That(history.Undo(), Is.True);
             HeadlessTestHelpers.Render(3);
-            Assert.That(editor.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(editor.Value, Is.Zero);
             Assert.That(history.Redo(), Is.True);
             HeadlessTestHelpers.Render(3);
-            Assert.That(editor.Value, Is.EqualTo(MediaTime.FromSeconds(2.25)));
+            Assert.That(editor.Value, Is.EqualTo(2.25));
             Assert.That(input.Bounds.Width, Is.GreaterThan(0));
             Assert.That(input.TranslatePoint(default, view)!.Value.X + input.Bounds.Width,
                 Is.LessThanOrEqualTo(view.Bounds.Width + 1));
 
             Assert.That(input.Focus(), Is.True);
             input.Clear();
-            window.KeyTextInput(unsupportedInput);
+            window.KeyTextInput("500");
             Assert.That(done.Focus(), Is.True);
             HeadlessTestHelpers.Render(3);
-            Assert.That(emitter.PrewarmDuration.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(editor.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(input.Text, Is.EqualTo(editor.Value.ToTimeSpan().ToString()));
+            Assert.That(emitter.PrewarmDuration.Value, Is.EqualTo(MediaTime.FromSeconds(60)), "A minute is the longest.");
+            Assert.That(editor.Value, Is.EqualTo(60));
             Assert.That(history.Undo(), Is.True);
             HeadlessTestHelpers.Render(3);
-            Assert.That(editor.Value, Is.EqualTo(MediaTime.FromSeconds(2.25)));
-            Assert.That(input.Text, Is.EqualTo(editor.Value.ToTimeSpan().ToString()));
+            Assert.That(editor.Value, Is.EqualTo(2.25));
+            Assert.That(input.Text, Does.StartWith("2.25"));
         }
         finally
         {

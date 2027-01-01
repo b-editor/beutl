@@ -45,7 +45,7 @@
     <value>Delay</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>Verzögerungszeit (ms)</value>
+    <value>Verzögerungszeit</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
     <value>Feedback</value>
@@ -60,7 +60,7 @@
     <value>Hall</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>Nachhallzeit (s)</value>
+    <value>Nachhallzeit</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>Raumgröße</value>
@@ -69,7 +69,7 @@
     <value>Dämpfung</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>Vorverzögerung (ms)</value>
+    <value>Vorverzögerung</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>Mischung</value>
@@ -138,10 +138,10 @@
     <value>Ratio</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>Attack (ms)</value>
+    <value>Attack</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>Knee (dB)</value>
@@ -177,10 +177,10 @@
     <value>Schwellenwert (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>Lookahead (ms)</value>
+    <value>Lookahead</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>Makeup-Gain (dB)</value>
@@ -204,13 +204,13 @@
     <value>Schwellenwert (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>Attack (ms)</value>
+    <value>Attack</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>Hold (ms)</value>
+    <value>Hold</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>Bereich (dB)</value>
@@ -279,7 +279,7 @@
     <value>Glättung</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>Anpassungszeit (s)</value>
+    <value>Anpassungszeit</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>Wie stark das erkannte Rauschen gedämpft wird. 0 dB lässt das Audio unverändert; höhere Werte entfernen mehr Rauschen, machen aber Artefakte hörbarer.</value>
@@ -372,7 +372,7 @@
     <value>Rate (Hz)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>Tiefe (ms)</value>
+    <value>Tiefe</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>Ringmodulator</value>
@@ -465,13 +465,13 @@
     <value>Wie weit dieser Sound abgesenkt wird, wenn das Ducking aktiv ist.</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>Attack (ms)</value>
+    <value>Attack</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>Zeit bis zur vollen Absenkung, nachdem eine Quelle den Schwellenwert überschritten hat.</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>Zeit bis zur Wiederherstellung des ursprünglichen Pegels, nachdem die Quellen leise geworden sind.</value>
