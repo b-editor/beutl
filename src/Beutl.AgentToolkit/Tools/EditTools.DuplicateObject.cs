@@ -1,13 +1,12 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
-using Beutl.AgentToolkit.Documents;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using ModelContextProtocol.Server;
@@ -17,46 +16,76 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class EditTools
 {
     [McpServerTool(Name = "duplicate_object")]
-    [Description("Duplicates one EngineObject with fresh Ids on every nested node and returns the new object's Id. With wrapInGroup=false, the source must be a direct Element.Objects entry and the copy is appended there. For new grouped effects such as additive bloom, prefer this mode and arrange [original, copy, PortalObject(Count=0, Clear=false), DrawableGroup] with empty group Children, or use captured timeline layers. Isolate unrelated content in separate Elements outside the portal span, preserving timing and draw order. For a drawable already nested in DrawableGroup.Children, use wrapInGroup=true to append the copy to its existing group; patch the returned copy ID at its actual nested path from read_document, preserving parent groups. For a direct drawable, wrapInGroup=true creates a nested group around the source and copy. See get_effect_recipe \"additive-bloom\".")]
+    [Description("Duplicates one EngineObject with fresh Ids on every nested node and returns the Ids of the copy and of its Element. The copy becomes an Element of its own, drawn right over the original's Element for the same time, with the same transitions and matte and in the same groups. Elements drawn over the original stay over the copy, so their ZIndex can grow by one. Looks that composite a copy with the original, such as additive bloom, need no group: patch the returned copy (see get_effect_recipe \"additive-bloom\"). For a drawable nested in DrawableGroup.Children, use wrapInGroup=true to append the copy to its existing group; patch the returned copy ID at its actual nested path from read_document, preserving parent groups. For a drawable directly in an Element, wrapInGroup=true moves the original and the copy into a new DrawableGroup there. To duplicate whole Elements with what their groups hold, use duplicate_elements.")]
     public ToolResult<DuplicateObjectResponse> DuplicateObject(
         [Description("Id of the object to duplicate. wrapInGroup=false searches direct Element.Objects entries; wrapInGroup=true also searches drawables nested inside DrawableGroup.Children.")]
         string objectId,
         [Description("Optional owning Element Id to scope the search; omit to search every element for objectId.")]
         string? elementId = null,
-        [Description("When true, wrap the original drawable and the new copy in a DrawableGroup inside the same Element. If the source drawable is already inside a DrawableGroup, the copy is appended to that existing group instead.")]
+        [Description("When true, wrap the original drawable and the new copy in a DrawableGroup inside the same Element. If the source drawable is already inside a DrawableGroup, the copy is appended to that existing group instead. When false, the copy gets an Element of its own.")]
         bool wrapInGroup = false,
         CancellationToken cancellationToken = default)
     {
         return Execute(() =>
         {
             IEditingSession session = sessions.RequireSession();
-            if (wrapInGroup)
-            {
-                // Locate/read/clone the source and mutate all on the session dispatcher so a
-                // LiveEditor wrap does not traverse the UI-owned scene on the MCP request thread.
-                return session.EditOnSession(() => DuplicateObjectIntoDrawableGroup(session, objectId, elementId), cancellationToken);
-            }
-
-            // Read the source document, clone, and plan/apply all inside the reconcile dispatch so a
-            // LiveEditor duplicate does not read the UI-owned scene on the MCP request thread.
-            string elementId2 = string.Empty;
-            string copyId = string.Empty;
-            ReconcileResult result = ReconcilerFor(session).ApplyFromCurrent(session, desired =>
-            {
-                (JsonObject element, JsonArray objects, JsonObject source) = FindObjectInElements(desired, objectId, elementId);
-                elementId2 = ReadId(element) ?? string.Empty;
-                JsonObject copy = CopyObject(session.Root, elementId2, ReadId(source) ?? objectId);
-                copyId = ReadId(copy) ?? string.Empty;
-                objects.Add(copy);
-                return (desired, CollectionReconciler.CollectIds(copy));
-            }, cancellationToken);
-
-            return new DuplicateObjectResponse(
-                result.Plan.Valid,
-                elementId2,
-                copyId,
-                CreateCreatedIdSummary(result.Plan));
+            // Locate, read and clone the source and mutate all on the session dispatcher, so that a LiveEditor duplicate does not
+            // traverse the UI-owned scene on the MCP request thread.
+            return session.EditOnSession(
+                () => wrapInGroup
+                    ? DuplicateObjectIntoDrawableGroup(session, objectId, elementId)
+                    : DuplicateObjectAsElement(session, objectId, elementId),
+                cancellationToken);
         });
+    }
+
+    private static DuplicateObjectResponse DuplicateObjectAsElement(IEditingSession session, string objectId, string? elementId)
+    {
+        (Scene scene, DuplicateObjectLocation location) = FindUnlockedObject(session, objectId, elementId);
+        if (location.ParentGroup is not null)
+        {
+            throw ReconcileException.Rejected(
+                $"Object '{objectId}' is inside a DrawableGroup, not directly in an Element.",
+                objectId,
+                "Use wrapInGroup=true to append the copy to that group.");
+        }
+
+        (Element Element, EngineObject Object) copy = default;
+        session.History.ExecuteInTransaction(
+            () => copy = DuplicateHelper.AddCopyOf(scene, location.Element, location.Source), CommandNames.DuplicateElement);
+        session.MarkDirtyIfFileSession();
+        return new DuplicateObjectResponse(
+            true,
+            copy.Element.Id.Value.ToString(),
+            copy.Object.Id.Value.ToString(),
+            [
+                CreateAppliedEntityId(copy.Element, $"$/Elements[Id={copy.Element.Id.Value}]"),
+                .. copy.Element.Objects.Select(obj => CreateAppliedEntityId(obj, DirectObjectPath(copy.Element, obj))),
+            ]);
+    }
+
+    private static (Scene Scene, DuplicateObjectLocation Location) FindUnlockedObject(
+        IEditingSession session, string objectId, string? elementId)
+    {
+        if (session.Root is not Scene scene)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.ValidationRejected,
+                "duplicate_object requires a scene editing session.",
+                objectId));
+        }
+
+        (Guid sourceId, Guid? scopedElementId) = ParseDuplicateTarget(objectId, elementId);
+        DuplicateObjectLocation location = FindObjectLocation(scene, sourceId, scopedElementId, objectId);
+        // The scene is mutated directly instead of through the reconciler, so this checks the lock the reconciler's plan
+        // checks for every other edit. It also refuses an element that could not be fully loaded: a duplicate is never a
+        // repair, so a change of that element would not be saved, and its copy would lack what it lost.
+        if (scene.IsElementLocked(location.Element))
+        {
+            throw new ReconcileException(Reconciler.CreateLockedElementError(scene, location.Element, objectId));
+        }
+
+        return (scene, location);
     }
 
     private static DuplicateObjectResponse DuplicateObjectIntoDrawableGroup(
@@ -64,24 +93,7 @@ public sealed partial class EditTools
         string objectId,
         string? elementId)
     {
-        if (session.Root is not Scene scene)
-        {
-            throw new ReconcileException(new ToolError(
-                ErrorCode.ValidationRejected,
-                "duplicate_object wrapInGroup requires a scene editing session.",
-                objectId));
-        }
-
-        (Guid sourceId, Guid? scopedElementId) = ParseDuplicateTarget(objectId, elementId);
-        DuplicateObjectLocation location = FindObjectLocation(scene, sourceId, scopedElementId, objectId);
-        // This path mutates the scene directly instead of through the reconciler, so it checks the
-        // lock the reconciler's plan checks for every other edit. It also refuses an element that could
-        // not be fully loaded: wrapping is never a repair, so the change would not be saved.
-        if (scene.IsElementLocked(location.Element))
-        {
-            throw new ReconcileException(Reconciler.CreateLockedElementError(scene, location.Element, objectId));
-        }
-
+        (_, DuplicateObjectLocation location) = FindUnlockedObject(session, objectId, elementId);
         Drawable source = RequireWrappableDrawable(location, objectId);
 
         // The editor's copy: Ids of its own, its own file-backed objects and renewed values.
@@ -204,18 +216,6 @@ public sealed partial class EditTools
         return createdIds;
     }
 
-    // The editor's copy of an element's object, written as the document writes the element's objects.
-    private static JsonObject CopyObject(CoreObject root, string elementId, string objectId)
-    {
-        Element element = ((Scene)root).Children.First(item => item.Id.Value == Guid.Parse(elementId));
-        EngineObject source = element.Objects.First(item => item.Id.Value == Guid.Parse(objectId));
-        ObjectRegenerator.Regenerate(source, source.GetType(), out ICoreSerializable copy);
-        // Written as flick counts, so the copy keeps exact times, as the editor's duplicates do.
-        return CoreSerializer.SerializeToJsonObject(
-            copy,
-            DocumentAdapter.CreateOptions(root) with { BaseUri = DeclarativeDocumentApplier.ResolveBaseUri(element) });
-    }
-
     private static AppliedEntityId CreateAppliedEntityId(CoreObject obj, string path)
     {
         return new AppliedEntityId(
@@ -291,72 +291,11 @@ public sealed partial class EditTools
         return false;
     }
 
-    private static (JsonObject Element, JsonArray Objects, JsonObject Source) FindObjectInElements(
-        JsonObject document,
-        string objectId,
-        string? elementId)
-    {
-        foreach (JsonNode? elementNode in RequireElementsArray(document))
-        {
-            if (!TryGetScopedObjects(elementNode, elementId, out JsonObject? element, out JsonArray? objects))
-            {
-                continue;
-            }
-
-            foreach (JsonNode? objectNode in objects)
-            {
-                if (objectNode is JsonObject source && ReadId(source) == objectId)
-                {
-                    return (element, objects, source);
-                }
-            }
-        }
-
-        throw StaleObject(objectId);
-    }
-
-    private static JsonArray RequireElementsArray(JsonObject document)
-    {
-        if (document["Elements"] is not JsonArray elements)
-        {
-            throw new InvalidOperationException("The current scene document does not contain an Elements array.");
-        }
-
-        return elements;
-    }
-
-    private static bool TryGetScopedObjects(
-        JsonNode? elementNode,
-        string? elementId,
-        [NotNullWhen(true)] out JsonObject? element,
-        [NotNullWhen(true)] out JsonArray? objects)
-    {
-        if (elementNode is not JsonObject elementObject
-            || (elementId is not null && ReadId(elementObject) != elementId)
-            || elementObject["Objects"] is not JsonArray elementObjects)
-        {
-            element = null;
-            objects = null;
-            return false;
-        }
-
-        element = elementObject;
-        objects = elementObjects;
-        return true;
-    }
-
     private static ReconcileException StaleObject(string objectId)
     {
         return new ReconcileException(new ToolError(
             ErrorCode.StaleHandle,
             $"No object with Id '{objectId}' exists in a timeline element.",
             objectId));
-    }
-
-    private static string? ReadId(JsonObject obj)
-    {
-        return obj.TryGetPropertyValue(nameof(CoreObject.Id), out JsonNode? node)
-            ? node?.GetValue<string>()
-            : null;
     }
 }

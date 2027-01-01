@@ -216,7 +216,7 @@ public sealed class NodeGraphApplyTests
         ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(drawable.Id.Value.ToString());
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var copy = (NodeGraphDrawable)scene.Children.Single().Objects.Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
+        var copy = (NodeGraphDrawable)scene.FindById(Guid.Parse(result.Value!.ObjectId))!;
         Assert.That(MatrixOf(copy), Is.EqualTo(matrix));
     }
 
@@ -826,7 +826,7 @@ public sealed class NodeGraphApplyTests
         ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(drawable.Id.Value.ToString());
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        var copy = (NodeGraphDrawable)scene.Children.Single().Objects.Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
+        var copy = (NodeGraphDrawable)scene.FindById(Guid.Parse(result.Value!.ObjectId))!;
         JsonObject original = CoreSerializer.SerializeToJsonObject(drawable.Model.Value!), copied = CoreSerializer.SerializeToJsonObject(copy.Model.Value!);
         Assert.That(Values(copied), Is.EqualTo(Values(original)));
         AssertLinks(copy.Model.Value!, "duplicate");

@@ -764,7 +764,7 @@ public sealed partial class SchemaGenerator
             Camera = { Value = camera }
         };
         Element rigElement = CreateElement("3D text card rig", zIndex: 10, s_exampleElementLength, scene3D);
-        ((PortalObject)rigElement.Objects[0]).Count.Value = 3;
+        ((PortalObject)rigElement.Objects[0]).Count.Value = 5;
 
         JsonObject rigJson = SerializeWithoutIds(rigElement);
         JsonObject scene3DJson = GetObjectJson(rigJson, typeof(Scene3D));
@@ -816,9 +816,11 @@ public sealed partial class SchemaGenerator
             Position = { Value = new Vector3(-20, 20, 0) },
             Scale = { Value = Vector3.One }
         };
-        Element middleElement = CreateElement("Middle card element", zIndex: 12, s_exampleElementLength, middlePlate);
-        middleElement.AddObject(middleText);
-        middleElement.AddObject(middleCard);
+        // A card of several drawables takes them from the rows below its own.
+        Element middleElement = CreateElement("Middle card element", zIndex: 12, s_exampleElementLength, middleCard);
+        ((PortalObject)middleElement.Objects[0]).Count.Value = 2;
+        Element middlePlateElement = CreateElement("Middle card plate element", zIndex: 13, s_exampleElementLength, middlePlate);
+        Element middleTextElement = CreateElement("Middle card text element", zIndex: 14, s_exampleElementLength, middleText);
 
         var frontText = new TextBlock
         {
@@ -833,7 +835,7 @@ public sealed partial class SchemaGenerator
             Position = { Value = new Vector3(400, 220, FrontZ) },
             Scale = { Value = new Vector3((CameraDistance + FrontZ) / CameraDistance) }
         };
-        Element frontElement = CreateElement("Front card element", zIndex: 13, s_exampleElementLength, frontText);
+        Element frontElement = CreateElement("Front card element", zIndex: 15, s_exampleElementLength, frontText);
         frontElement.AddObject(frontCard);
 
         JsonObject backJson = SerializeCardElement(backElement);
@@ -842,10 +844,11 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "insert-scene3d-text-cards",
-            "Three 2D text cards at distinct depths in a Scene3D: a back TextBlock card at z=360, a middle TextBlock over a RectShape backing in the same Element at z=0, and a front TextBlock card at z=-240. Each card is its own Element at ZIndex 11..13, pulled in by PortalObject(Count=3). A PerspectiveCamera pushes in and orbits slightly with SineEaseInOut keyframes on Position and Target over 6 s. DrawableObject3D uses its built-in unlit material, so no light is needed; drawables before it in the Element become the card. Object3D.Scale is a ratio: set each card's Scale to (935.3 + z) / 935.3 to keep its 2D size at depth (~1.385 back, ~0.743 front). See insert-scene3d-camera-rig for a cube, light and single-card rig; inspect projections with read_scene3d.",
+            "Three 2D text cards at distinct depths in a Scene3D: a back TextBlock card at z=360, a middle card of a TextBlock over a RectShape backing at z=0, and a front TextBlock card at z=-240. Each card is its own Element at ZIndex 11, 12 and 15, pulled in with its rows by PortalObject(Count=5). A PerspectiveCamera pushes in and orbits slightly with SineEaseInOut keyframes on Position and Target over 6 s. DrawableObject3D uses its built-in unlit material, so no light is needed; a single drawable before it in its Element becomes the card, and a card of several takes them from the Elements below it (ZIndex 13 and 14) with a PortalObject(Count=2) of its own. Object3D.Scale is a ratio: set each card's Scale to (935.3 + z) / 935.3 to keep its 2D size at depth (~1.385 back, ~0.743 front). See insert-scene3d-camera-rig for a cube, light and single-card rig; inspect projections with read_scene3d.",
             new JsonObject
             {
-                ["Elements"] = new JsonArray(rigJson, backJson, middleJson, frontJson)
+                ["Elements"] = new JsonArray(
+                    rigJson, backJson, middleJson, SerializeWithoutIds(middlePlateElement), SerializeWithoutIds(middleTextElement), frontJson)
             });
     }
 

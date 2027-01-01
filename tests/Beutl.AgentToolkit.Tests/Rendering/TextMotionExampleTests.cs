@@ -624,7 +624,8 @@ public sealed class TextMotionExampleTests
     {
         JsonObject patch = (JsonObject)example.Patch.DeepClone();
         foreach (JsonObject card in ((JsonArray)patch["Elements"]!).Skip(1)
-                     .Select(element => ((JsonArray)element!["Objects"]!)[^1]!.AsObject()))
+                     .Select(element => ((JsonArray)element!["Objects"]!)[^1]!.AsObject())
+                     .Where(obj => obj.ContainsKey(nameof(Object3D.Position))))
         {
             string[] position = card[nameof(Object3D.Position)]!.GetValue<string>().Split(',');
             card[nameof(Object3D.Position)] = $"{position[0]},{position[1]},0";

@@ -1230,6 +1230,33 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    // So that a person can select and retime each on the timeline. Beside it an Element holds what works on it.
+    [Test]
+    public void Every_example_recipe_and_template_gives_each_object_an_element_of_its_own()
+    {
+        var generator = new SchemaGenerator(_library);
+        var catalog = new CompositionTemplateCatalog();
+        IEnumerable<(string Name, JsonNode Patch)> patches =
+        [
+            .. generator.GenerateExamples().Select(example => (example.Name, (JsonNode)example.Patch)),
+            .. generator.ListEffectRecipes(null).Select(recipe => (recipe.Name, (JsonNode)generator.GetEffectRecipe(recipe.Name).Patch)),
+            .. catalog.List(null, "seed").Compositions
+                .Select(composition => (composition.Name, (JsonNode)catalog.Render(composition.Name, inputProps: null, seed: "seed").Patch)),
+        ];
+
+        Assert.That(
+            from patch in patches
+            from element in patch.Patch["Elements"] as JsonArray ?? []
+            let objects = (element?[nameof(Element.Objects)] as JsonArray ?? [])
+                .Select(obj => obj?["$type"]?.GetValue<string>() is { } name ? TypeFormat.ToType(name) : null)
+                .OfType<Type>()
+                .Where(type => type != typeof(PortalObject) && !type.IsAssignableTo(typeof(IFlowOperator)))
+                .ToArray()
+            where objects.Length > 1
+            select $"{patch.Name}: {string.Join(", ", objects.Select(type => type.Name))}",
+            Is.Empty);
+    }
+
     [Test]
     public void Composition_templates_expose_remotion_style_contract()
     {
