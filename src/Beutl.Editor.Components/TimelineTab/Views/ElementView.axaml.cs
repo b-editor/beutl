@@ -12,6 +12,7 @@ using Avalonia.Xaml.Interactivity;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.CutDetectionTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.SilenceSplitTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -196,7 +197,7 @@ public sealed partial class ElementView : UserControl
         rename.IsVisible = editable && !several;
         Element[] editableTargets = viewModel.GetEditableSelectionOrSelf();
         changeColor.IsVisible = enableElement.IsVisible = editableTargets.Length > 0;
-        enableElement.IsChecked = editableTargets.Length > 0 && viewModel.LeadOf(editableTargets).IsEnabled.Value;
+        enableElement.IsChecked = editableTargets.Length > 0 && ElementVisibility.IsShown(viewModel.LeadOf(editableTargets));
         Element[] lockableTargets = viewModel.GetLockableSelectionOrSelf();
         lockElement.IsVisible = lockableTargets.Length > 0;
         lockElement.IsChecked = lockableTargets.Length > 0 && viewModel.LeadOf(lockableTargets).IsLocked.Value;

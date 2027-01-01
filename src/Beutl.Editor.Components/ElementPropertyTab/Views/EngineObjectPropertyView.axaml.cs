@@ -79,19 +79,15 @@ public sealed partial class EngineObjectPropertyView : UserControl
 
     public void Remove_Click(object? sender, RoutedEventArgs e)
     {
-        // Recovery protection still allows removing an object that holds what could not be loaded.
-        if (DataContext is EngineObjectPropertyViewModel { CanReplace.Value: true } viewModel2)
-        {
-            EngineObject obj = viewModel2.Model;
-            Element element = obj.FindRequiredHierarchicalParent<Element>();
-            viewModel2.GetRequiredService<IElementObjectService>().Remove(element, obj);
-        }
+        (DataContext as EngineObjectPropertyViewModel)?.Remove();
     }
 
+    // Only what works on the objects around it has a place among them. The tab takes anything else, as the panel does.
     private void Drop(object? sender, DragEventArgs e)
     {
         if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } item2
+            && item2.IsAssignableTo(typeof(IFlowOperator))
             && DataContext is EngineObjectPropertyViewModel { CanEdit.Value: true } viewModel2)
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);

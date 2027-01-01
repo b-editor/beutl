@@ -21,6 +21,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     private const string PropertiesJsonKey = "properties";
     private const string FieldsJsonKey = "fields";
     private ElementPropertyTabViewModel _parent;
+    private readonly ReadOnlyReactivePropertySlim<bool> _isEyeOpen;
     private readonly IDisposable _enabledSubscription;
     private bool _isDisposed;
     private CoreList<IPropertyEditorContext?>? _properties;
@@ -43,20 +44,15 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         CanToggleEnabled = model is IFallback fallback && !fallback.SavesItsMembers()
             ? new ReactivePropertySlim<bool>(false)
             : CanEdit;
-        IsEnabled = model.IsEnabled.GetObservable()
-            .ToReactiveProperty();
+        _isEyeOpen = (parent.DisplayedElement.Value is { } element
+                ? ElementVisibility.Observe(element, model)
+                : model.IsEnabled.GetObservable())
+            .ToReadOnlyReactivePropertySlim();
+        IsEnabled = _isEyeOpen.ToReactiveProperty();
         _enabledSubscription = IsEnabled.Skip(1).Subscribe(v =>
         {
-            if (v == Model.IsEnabled.Value) return;
-            if (!CanToggleEnabled.Value)
-            {
-                IsEnabled.Value = Model.IsEnabled.Value;
-                return;
-            }
-
-            IElementObjectService? service = this.GetService<IElementObjectService>();
-            if (service?.SetEnabled(Model, v) != true)
-                IsEnabled.Value = Model.IsEnabled.Value;
+            if (v != _isEyeOpen.Value && (!CanToggleEnabled.Value || !SetEnabled(v)))
+                IsEnabled.Value = _isEyeOpen.Value;
         });
 
         IsFallback = Observable.ReturnThenNever(model is IFallback)
@@ -69,7 +65,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
             .ToReadOnlyReactivePropertySlim()!;
 
         IsShown = PropertyEditorScope.ObserveShows(model).ToReadOnlyReactivePropertySlim(true);
-        IsInPanel = IsShown.CombineLatest(IsPartOfGroup, (shown, isPartOfGroup) => shown && !isPartOfGroup)
+        IsInPanel = IsShown.CombineLatest(IsAside, (shown, isAside) => shown && !isAside)
             .ToReadOnlyReactivePropertySlim();
         TypeNames = PropertyEditorScope.DescribeTypes(model);
     }
@@ -78,6 +74,7 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     public ReactiveProperty<bool> IsExpanded { get; } = new(true);
 
+    // The eye: that of the element while the element has no other object.
     public ReactiveProperty<bool> IsEnabled { get; }
 
     public IReadOnlyReactiveProperty<bool> CanEdit { get; }
@@ -118,8 +115,9 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     public ReactivePropertySlim<bool> IsLastShown { get; } = new();
 
-    // Whether the panel shows what the object does as the content of a group. The list of all properties still has it.
-    public ReactivePropertySlim<bool> IsPartOfGroup { get; } = new();
+    // Whether the object only serves the one that the element is about (ElementKind.IsAside), which the panel leaves out. The
+    // list of all properties still has it.
+    public ReactivePropertySlim<bool> IsAside { get; } = new();
 
     public ReadOnlyReactivePropertySlim<bool> IsInPanel { get; }
 
@@ -229,11 +227,12 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         _fields?.Dispose();
         _enabledSubscription.Dispose();
         IsEnabled.Dispose();
+        _isEyeOpen.Dispose();
         CanReplace.Dispose();
         IsInPanel.Dispose();
         IsShown.Dispose();
         IsLastShown.Dispose();
-        IsPartOfGroup.Dispose();
+        IsAside.Dispose();
         IsFirstInPanel.Dispose();
         if (!ReferenceEquals(CanToggleEnabled, CanEdit))
             (CanToggleEnabled as IDisposable)?.Dispose();
@@ -241,6 +240,59 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
         Model = null!;
         _parent = null!;
     }
+
+    // Takes the object out of the element, or the element off the timeline when it has no other.
+    internal void Remove()
+    {
+        // Recovery protection still allows removing an object that holds what could not be loaded.
+        if (_isDisposed || !CanReplace.Value) return;
+
+        var objects = this.GetRequiredService<IElementObjectService>();
+        EngineObject[] only = [.. FindTargets().Where(IsOnlyObject)];
+        if (only.Length == 0 || this.GetService<Scene>() is not { } scene)
+        {
+            objects.Remove(Model.FindRequiredHierarchicalParent<Element>(), Model);
+            return;
+        }
+
+        // Of several selected elements, some can have more objects.
+        EngineObject[] others = [.. FindTargets().Except(only)];
+        var structure = this.GetRequiredService<IElementStructureService>();
+        var history = this.GetRequiredService<HistoryManager>();
+        history.CommitPendingUnlessJoined();
+        history.ExecuteInTransaction(() =>
+        {
+            foreach (EngineObject obj in others) objects.Remove(obj.FindRequiredHierarchicalParent<Element>(), obj);
+            structure.Delete(scene, [.. only.Select(obj => obj.FindRequiredHierarchicalParent<Element>())]);
+        }, CommandNames.DeleteElement);
+    }
+
+    // Returns whether anything changed.
+    private bool SetEnabled(bool isEnabled)
+    {
+        var objects = this.GetRequiredService<IElementObjectService>();
+        EngineObject[] targets = [.. FindTargets()];
+        if (!targets.Any(IsOnlyObject)) return objects.SetEnabled(Model, isEnabled);
+
+        this.GetRequiredService<HistoryManager>().ExecuteInTransaction(() =>
+        {
+            foreach (EngineObject obj in targets)
+            {
+                if (IsOnlyObject(obj))
+                    ElementVisibility.Set(obj.FindRequiredHierarchicalParent<Element>(), isEnabled, this);
+                else
+                    objects.SetEnabled(obj, isEnabled);
+            }
+        }, CommandNames.ChangeElementEnabled);
+        return true;
+    }
+
+    // The object, or what it stands for in each of several elements that can be edited.
+    private IReadOnlyList<EngineObject> FindTargets()
+        => this.GetService<MultiElementEditSession>()?.FindEditableTargets(Model) ?? [Model];
+
+    private static bool IsOnlyObject(EngineObject obj)
+        => obj.FindHierarchicalParent<Element>() is { } element && ReferenceEquals(ElementKind.FindOnlyObject(element), obj);
 
     private CoreList<IPropertyEditorContext?> CreateProperties()
     {

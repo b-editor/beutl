@@ -701,7 +701,8 @@ public class MultiElementPropertyTests
             EngineObjectPropertyView item = window.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
             ToggleButton visibility = item.FindControl<ToggleButton>("VisibilityButton")!;
             HeadlessTestHelpers.Click(visibility, ticks: 0);
-            Assert.That(shapes.Select(shape => shape.IsEnabled.Value), Is.All.False);
+            Assert.That(elements.Select(element => element.IsEnabled.Value), Is.All.False, "Each has no other object.");
+            Assert.That(shapes.Select(shape => shape.IsEnabled.Value), Is.All.True);
 
             elements[2].IsLocked.Value = true;
             editor.HistoryManager.Commit("lock an element");

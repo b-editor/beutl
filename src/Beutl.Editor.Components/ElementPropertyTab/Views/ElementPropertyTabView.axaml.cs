@@ -120,8 +120,8 @@ public sealed partial class ElementPropertyTabView : UserControl
         EditFlash.Run(target);
     }
 
-    // While several elements are selected, the object goes into the copy that stands for them, and so into each. Into a
-    // group it goes as an element of its own, but for what works on the content of the group.
+    // What is dropped becomes an element of its own, but for what works on what an element shows or plays, such as a group:
+    // that goes into the element, and into each of several selected ones through the copy that stands for them.
     private async void Drop(object? sender, DragEventArgs e)
     {
         if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
@@ -131,9 +131,9 @@ public sealed partial class ElementPropertyTabView : UserControl
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             e.Handled = true;
-            if (vm.GroupContent.Value is { } group && !item.IsAssignableTo(typeof(IFlowOperator)))
+            if (!item.IsAssignableTo(typeof(IFlowOperator)))
             {
-                await group.AddAsync(item, libraryItemId);
+                await vm.AddElementAsync(item, libraryItemId);
                 return;
             }
 

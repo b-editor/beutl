@@ -189,6 +189,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - An item in the menu of a selected element that gives a value, such as a color or a lock, gives it to every selected element that can take it, in one step of the history.
 - A new action on a property goes into the menu of the button at the end of its field, not into another button beside the input.
 - What the buttons of an entry or a card over an object do is in its menu too.
+- An element has one object that it is about, and beside it only what works on that, such as a group or a change of speed. Anything else from the library becomes an element of its own wherever it is dropped, and removing or hiding the only object removes or hides the element.
 
 ### Fields and values
 

@@ -12,6 +12,7 @@ using Avalonia.Media.Immutable;
 using Beutl.Animation;
 using Beutl.Controls;
 using Beutl.Editor;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.Services;
 using Beutl.Editor.Services;
@@ -86,7 +87,7 @@ public sealed partial class ElementViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
-        IsEnabled = element.IsEnabled.GetObservable()
+        IsEnabled = ElementVisibility.Observe(element)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
 
@@ -539,8 +540,8 @@ public sealed partial class ElementViewModel : IDisposable
     {
         if (GetEditableSelectionOrSelf() is not { Length: > 0 } targets) return;
 
-        bool isEnabled = !LeadOf(targets).IsEnabled.Value;
-        EditAll(targets, element => Attributes.SetEnabled(element, isEnabled), CommandNames.ChangeElementEnabled);
+        bool show = !ElementVisibility.IsShown(LeadOf(targets));
+        EditAll(targets, element => ElementVisibility.Set(element, show, Timeline.EditorContext), CommandNames.ChangeElementEnabled);
     }
 
     internal void ToggleLocked()
