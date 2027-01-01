@@ -81,6 +81,11 @@ public sealed class MissingContentTests
     }
 
     [Test]
+    public void A_type_of_Beutl_that_is_made_of_one_of_an_extension_asks_for_the_extension()
+        => Assert.That(MissingContent.OfType("[Beutl.Engine]Beutl.Graphics.Shapes:Hexagon<[Sparkle.Extension]Sparkle:Title>"),
+            Is.EqualTo(new MissingContent(MissingContentCause.Extension, "Sparkle.Extension")));
+
+    [Test]
     public void Nodes_of_Beutl_1_ask_for_no_update()
     {
         var nodes = new FallbackEngineObject { Reason = FallbackReason.TypeNotFound, Json = new JsonObject { ["$type"] = ElementMigration.LegacyNodeTreeTypeName } };

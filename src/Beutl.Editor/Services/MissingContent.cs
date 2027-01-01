@@ -1,4 +1,5 @@
 ﻿using System.Runtime.Loader;
+using System.Text.RegularExpressions;
 using Beutl.Engine;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -16,7 +17,7 @@ internal enum MissingContentCause
 
 // Why something in a project cannot be shown, by what the user can do about it. PackageId is that of the extension which has it, as
 // far as it is known.
-internal readonly record struct MissingContent(MissingContentCause Cause, string? PackageId = null)
+internal readonly partial record struct MissingContent(MissingContentCause Cause, string? PackageId = null)
 {
     // The assemblies that come with Beutl.
     private static readonly Lazy<HashSet<string>> s_shipped = new(() =>
@@ -27,14 +28,19 @@ internal readonly record struct MissingContent(MissingContentCause Cause, string
             : fallback.Reason == FallbackReason.DeserializationFailed ? new(MissingContentCause.Broken)
             : OfType(fallback.TryGetTypeName(out string? typeName) ? typeName : null);
 
-    // Of a type that was not found, by its name as it is saved.
+    // Of a type that was not found, by its name as it is saved. An extension is called as its assembly.
     public static MissingContent OfType(string? typeName)
     {
-        // An extension is called as its assembly.
-        return typeName?.IndexOf('[') is 0 && typeName.IndexOf(']') is > 1 and var end
-            ? OfAssembly(typeName[1..end].Split(',')[0].Trim())
-            : new(MissingContentCause.Extension);
+        if (typeName?.StartsWith('[') is not true) return new(MissingContentCause.Extension);
+
+        // A type of Beutl can be made of one that an extension brings, as in "[Beutl.Engine]Foo<[Some.Extension]Bar>".
+        MissingContent[] parts = [.. AssemblyPattern().Matches(typeName).Select(part => OfAssembly(part.Groups[1].Value.Trim()))];
+        return parts.Length == 0 ? new(MissingContentCause.Extension)
+            : parts.FirstOrDefault(part => part.Cause != MissingContentCause.NewerBeutl, parts[0]);
     }
+
+    [GeneratedRegex(@"\[([^\[\],]+)[^\[\]]*\]")]
+    private static partial Regex AssemblyPattern();
 
     public static MissingContent OfAssembly(string? assembly)
         // The name is what a project file says, so it is no more than a name, and never a path.
