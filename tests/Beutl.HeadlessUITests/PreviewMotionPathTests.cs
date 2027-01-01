@@ -940,7 +940,7 @@ public sealed class PreviewMotionPathTests
         host.History.Undo();
         await host.RenderAsync();
         Assert.That((Times(translate.X).Length, Times(translate.Y).Length), Is.EqualTo((3, 3)));
-        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<LinearEasing>());
+        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[2].Easing.Value, Is.InstanceOf<LinearEasing>());
 
         await ChooseAsync(host, OpenMenu(host, At(host, 2)), Strings.MotionPath_GoToTime);
         Assert.That(host.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
