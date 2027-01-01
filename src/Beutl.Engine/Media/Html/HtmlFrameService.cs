@@ -935,7 +935,7 @@ internal sealed class HtmlFrameService
             double? length = null;
             foreach ((DurationKey key, double? known) in _durations)
             {
-                if (key.Page.Revision >= newest
+                if (key.Page.Revision >= Math.Max(newest, 0)
                     && string.Equals(key.Variables, variablesJson, StringComparison.Ordinal)
                     && string.Equals(key.Page.EntryFile, entryFile, StringComparison.Ordinal)
                     && string.Equals(key.Page.Folder, folder, StringComparison.Ordinal))
@@ -1278,7 +1278,11 @@ internal sealed class HtmlFrameService
         lock (_lock)
         {
             KeepDuration(new DurationKey(page, variablesJson), duration, replace: true);
-            _knownDurations[(page.Folder, page.EntryFile)] = duration;
+            // That of an earlier text is not how long the file is.
+            if (page.Revision >= 0)
+            {
+                _knownDurations[(page.Folder, page.EntryFile)] = duration;
+            }
         }
 
         return duration;

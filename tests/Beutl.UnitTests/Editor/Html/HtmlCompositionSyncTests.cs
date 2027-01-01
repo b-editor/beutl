@@ -4942,6 +4942,7 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(_scene.Children, Is.EqualTo(new[] { pasted }));
         Assert.That(TimeOf(pasted), Is.EqualTo((10d, 3d)));
         Assert.That(Text, Does.Contain("data-start=\"2\" data-duration=\"4\""), "the scene that has the page goes on with it");
+        Assert.That(_sync.Texts, Is.EqualTo(new Dictionary<string, string> { [_sync.Paths.Single()] = Text }), "what the clip shows");
     }
 
     [Test]

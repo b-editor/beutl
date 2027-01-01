@@ -58,7 +58,14 @@ public interface IHtmlPageProvider
 /// <param name="DeviceScaleFactor">How many pixels of the frame one CSS pixel covers.</param>
 /// <param name="VariablesJson">The variables the page starts with, as a JSON object; a page reads them as it loads.</param>
 public sealed record HtmlPageRequest(
-    string Folder, string EntryFile, int Width, int Height, float DeviceScaleFactor = 1f, string? VariablesJson = null);
+    string Folder, string EntryFile, int Width, int Height, float DeviceScaleFactor = 1f, string? VariablesJson = null)
+{
+    /// <summary>
+    /// What the page loads in place of what <see cref="EntryFile"/> holds, such as an earlier text of the file, or null for the file itself.
+    /// Everything else still comes from <see cref="Folder"/>.
+    /// </summary>
+    public string? EntryText { get; init; }
+}
 
 /// <summary>An open page. Drawing is blocking and in order; the engine does not draw one page from two threads at once.</summary>
 public interface IHtmlPage : IDisposable

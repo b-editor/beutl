@@ -396,7 +396,8 @@ public sealed class AgentHostEndpointTests
             {
                 Assert.That(endpoint.EndpointUri, Is.Not.Null);
                 Assert.That(endpoint.EndpointUri!.Host, Is.EqualTo("127.0.0.1"));
-                Assert.That(endpoint.EndpointUri.Port, Is.EqualTo(preferredPort + 1));
+                // Another program can take the next port meanwhile.
+                Assert.That(endpoint.EndpointUri.Port, Is.GreaterThan(preferredPort));
             });
         }
         finally
@@ -434,9 +435,10 @@ public sealed class AgentHostEndpointTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(attemptedPorts, Is.EqualTo(new[] { preferredPort, preferredPort + 1 }));
+            // Another program can take the next port meanwhile, and then it is the one after that.
+            Assert.That(attemptedPorts, Is.EqualTo(Enumerable.Range(preferredPort, attemptedPorts.Count)).And.Count.GreaterThan(1));
             Assert.That(endpoint.IsRunning, Is.True);
-            Assert.That(endpoint.EndpointUri!.Port, Is.EqualTo(preferredPort + 1));
+            Assert.That(endpoint.EndpointUri!.Port, Is.EqualTo(attemptedPorts[^1]));
         });
         using var client = new HttpClient();
         using HttpResponseMessage response = await client.GetAsync(endpoint.EndpointUri);

@@ -12,6 +12,9 @@ public sealed class HtmlOpenPageRequest
     /// <summary>The page's HTML file relative to <see cref="RootDirectory"/>, with <c>/</c> separators.</summary>
     public string EntryFile { get; set; } = "index.html";
 
+    /// <summary>What the page loads in place of what <see cref="EntryFile"/> holds, or null for the file itself.</summary>
+    public string? EntryText { get; set; }
+
     /// <summary>The size the page lays out at, in CSS pixels.</summary>
     public int Width { get; set; }
 

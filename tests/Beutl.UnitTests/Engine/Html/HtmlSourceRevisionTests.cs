@@ -74,6 +74,35 @@ public sealed class HtmlSourceRevisionTests
         }
     }
 
+    // A page that is shown as it was before an edit is another page than the file, also where the file is gone (#6846).
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_text_in_place_of_the_file_has_a_revision_of_its_own(bool isThere)
+    {
+        string text = File.ReadAllText(_file), other = text + " ";
+        using HtmlSource.Resource file = Make(HtmlSource.Open(_file));
+        if (!isThere) File.Delete(_file);
+        HtmlSource source = HtmlSource.Open(_file);
+        source.Text = text;
+        using HtmlSource.Resource first = Make(source);
+        using HtmlSource.Resource second = Make(source);
+        long before = first.Revision;
+
+        source.Text = other;
+        bool bumped = false;
+        first.Reconcile(source, CompositionContext.Default, ref bumped);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(file.Revision, Is.Positive);
+            Assert.That(before, Is.Negative, "No number of a file.");
+            Assert.That(second.Revision, Is.EqualTo(before), "Clips of one text share its page.");
+            Assert.That(bumped);
+            Assert.That(first.Revision, Is.Negative.And.Not.EqualTo(before));
+            Assert.That((first.IsOffline, second.Text, first.Text), Is.EqualTo((false, text, other)));
+        }
+    }
+
     [Test]
     public void A_reload_gives_every_resource_of_the_file_one_new_revision()
     {

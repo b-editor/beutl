@@ -65,7 +65,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!File.Exists(Path.Combine(request.Folder, request.EntryFile)))
+        if (request.EntryText is null && !File.Exists(Path.Combine(request.Folder, request.EntryFile)))
         {
             throw new HtmlPageException($"The HTML file '{request.EntryFile}' was not found.", HtmlPageFailure.PageMissing);
         }
@@ -74,6 +74,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         {
             RootDirectory = request.Folder,
             EntryFile = request.EntryFile,
+            EntryText = request.EntryText,
             Width = request.Width,
             Height = request.Height,
             DeviceScaleFactor = request.DeviceScaleFactor,
