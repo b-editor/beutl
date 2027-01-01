@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.AgentTab;
@@ -255,10 +256,12 @@ public partial class PlayerView
     internal static async Task<IStorageFile?> SaveImageFilePicker(string name, IStorageProvider storage)
     {
         FilePickerSaveOptions options = SharedFilePickerOptions.SaveImage();
-        options.SuggestedFileName = $"{name} {DateTime.Now:yyyy-dd-MM HHmmss}.png";
+        options.SuggestedFileName = CreateImageFileName(name, DateTime.Now);
         options.SuggestedStartLocation = await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures);
         return await storage.SaveFilePickerAsync(options);
     }
+
+    internal static string CreateImageFileName(string name, DateTime time) => string.Create(CultureInfo.InvariantCulture, $"{name} {time:yyyy-MM-dd HHmmss}.png");
 
     internal static Task SaveImage(IStorageFile file, Bitmap bitmap)
     {

@@ -1,7 +1,9 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -126,6 +128,28 @@ public class ElementViewLayoutTests
             $"Renaming must not shift the name horizontally: label at {labelInset}px, edit text at "
             + $"{editInset}px (off by {editInset - labelInset}px). Check ElementNameTextBoxTheme's "
             + "Padding against the label's Margin.");
+    }
+
+    [AvaloniaTest]
+    public async Task Renaming_ends_with_Enter_and_is_undone_by_Escape([Values] bool escape)
+    {
+        using ElementScope scope = await ElementScope.CreateAsync("elementview-rename-keys");
+        var textBox = (TextBox)scope.Part("textBox");
+        var model = (ElementViewModel)scope.Element.DataContext!;
+        string before = model.Model.Name.Value;
+        model.RenameRequested();
+        HeadlessTestHelpers.Render(5);
+        textBox.Text = "Opening";
+
+        scope.Window.KeyPressQwerty(escape ? PhysicalKey.Escape : PhysicalKey.Enter, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(model.Model.Name.Value, Is.EqualTo(escape ? before : "Opening"));
+            Assert.That(textBox.IsVisible, Is.False);
+            Assert.That(scope.Element.IsFocused, Is.True);
+        }
     }
 
     [AvaloniaTest]

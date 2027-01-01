@@ -18,6 +18,10 @@ public class FrameImageSaveTests
     public void TearDown() => Directory.Delete(_root, recursive: true);
 
     [Test]
+    public void The_suggested_name_of_a_picture_has_the_month_before_the_day()
+        => Assert.That(PlayerView.CreateImageFileName("frame", new DateTime(2027, 1, 25, 9, 5, 7)), Is.EqualTo("frame 2027-01-25 090507.png"));
+
+    [Test]
     public async Task The_image_picker_passes_png_defaults_and_suggested_name_to_storage()
     {
         var folder = new Mock<IStorageFolder>(MockBehavior.Strict);
