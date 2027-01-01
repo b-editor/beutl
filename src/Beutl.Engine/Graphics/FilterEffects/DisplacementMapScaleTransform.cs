@@ -15,13 +15,16 @@ public partial class DisplacementMapScaleTransform : DisplacementMapTransform
     }
 
     [Display(Name = nameof(GraphicsStrings.Scale), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Scale { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.ScaleTransform_ScaleX), ResourceType = typeof(GraphicsStrings))]
     [CombinedEditor(nameof(ScaleY), Name = nameof(GraphicsStrings.ScaleTransform_ScaleXY), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> ScaleX { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.ScaleTransform_ScaleY), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> ScaleY { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.CenterX), ResourceType = typeof(GraphicsStrings))]

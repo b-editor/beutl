@@ -48,13 +48,13 @@
     <value>Gecikme süresi (ms)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>Geri besleme (%)</value>
+    <value>Geri besleme</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>Kuru karışım (%)</value>
+    <value>Kuru karışım</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>Islak karışım (%)</value>
+    <value>Islak karışım</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>Yankılanma</value>
@@ -63,16 +63,16 @@
     <value>Sönüm süresi (sn)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>Boyut (%)</value>
+    <value>Boyut</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>Sönümleme (%)</value>
+    <value>Sönümleme</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>Ön gecikme (ms)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>Karışım (%)</value>
+    <value>Karışım</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Grup</value>
@@ -234,7 +234,7 @@
     <value>Zaman esnetme</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>Hız (%)</value>
+    <value>Hız</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>Perdeyi koruyarak oynatma hızını değiştirir. %100 normal hız, %50 yarım hız, %200 çift hızdır.</value>
@@ -276,7 +276,7 @@
     <value>Hassasiyet (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>Yumuşatma (%)</value>
+    <value>Yumuşatma</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>Uyum süresi (sn)</value>
@@ -381,7 +381,7 @@
     <value>Frekans (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>Karışım (%)</value>
+    <value>Karışım</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>Bir medya dosyasındaki sesi oynatır (ses klibi, ses kaynağı / audio clip, sound source).</value>

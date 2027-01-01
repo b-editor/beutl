@@ -48,13 +48,13 @@
     <value>Thời gian trễ (ms)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>Feedback (%)</value>
+    <value>Feedback</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>Tín hiệu gốc (%)</value>
+    <value>Tín hiệu gốc</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>Tín hiệu hiệu ứng (%)</value>
+    <value>Tín hiệu hiệu ứng</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>Âm vang</value>
@@ -63,16 +63,16 @@
     <value>Thời gian suy giảm (s)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>Kích thước (%)</value>
+    <value>Kích thước</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>Độ giảm chấn (%)</value>
+    <value>Độ giảm chấn</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>Độ trễ ban đầu (ms)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>Tỷ lệ trộn (%)</value>
+    <value>Tỷ lệ trộn</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Nhóm</value>
@@ -234,7 +234,7 @@
     <value>Kéo giãn thời gian</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>Tốc độ (%)</value>
+    <value>Tốc độ</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>Thay đổi tốc độ phát nhưng giữ nguyên cao độ. 100% là tốc độ bình thường, 50% là một nửa tốc độ, và 200% là gấp đôi tốc độ.</value>
@@ -276,7 +276,7 @@
     <value>Độ nhạy (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>Làm mượt (%)</value>
+    <value>Làm mượt</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>Thời gian thích nghi (giây)</value>
@@ -381,7 +381,7 @@
     <value>Tần số (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>Trộn (%)</value>
+    <value>Trộn</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>Phát âm thanh từ một tệp phương tiện (audio clip, sound source).</value>

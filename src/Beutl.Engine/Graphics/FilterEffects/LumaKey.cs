@@ -49,14 +49,17 @@ public sealed partial class LumaKey : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.LumaKey_Lower), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Lower { get; } = Property.CreateAnimatable(25f);
 
     [Display(Name = nameof(GraphicsStrings.LumaKey_Upper), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Upper { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.LumaKey_Softness), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Softness { get; } = Property.CreateAnimatable(5f);
 
     [Display(Name = nameof(GraphicsStrings.Invert), ResourceType = typeof(GraphicsStrings))]

@@ -74,6 +74,7 @@ public sealed partial class Vignette : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Vignette_Midpoint), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Midpoint { get; } = Property.CreateAnimatable(50f);
 
     [Display(Name = nameof(GraphicsStrings.Vignette_Roundness), ResourceType = typeof(GraphicsStrings))]
@@ -82,6 +83,7 @@ public sealed partial class Vignette : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Vignette_Feather), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Feather { get; } = Property.CreateAnimatable(50f);
 
     [Display(Name = nameof(GraphicsStrings.Center), ResourceType = typeof(GraphicsStrings))]

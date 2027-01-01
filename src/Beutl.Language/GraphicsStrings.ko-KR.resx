@@ -399,13 +399,13 @@
     <value>루마 키</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>하한 (%)</value>
+    <value>하한</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>상한 (%)</value>
+    <value>상한</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>경계 부드러움 (%)</value>
+    <value>경계 부드러움</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>클리핑</value>
@@ -573,7 +573,7 @@
     <value>지연 애니메이션</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>지연</value>
+    <value>지연 (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>필터 효과</value>
@@ -2958,7 +2958,7 @@
     <value>임계값</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>부드러움 (%)</value>
+    <value>부드러움</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>밝기 임계값 부근을 부드럽게 합니다. 0%는 선명한 경계이며, 100%는 밝기 0부터 임계값의 두 배까지 점진적으로 전환합니다.</value>
@@ -3042,7 +3042,7 @@
     <value>파장</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>위상 (도)</value>
+    <value>위상</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>광선</value>
@@ -3051,13 +3051,13 @@
     <value>전체 입력 이미지를 기준으로 한 중심입니다. 이미지 바깥에도 배치할 수 있습니다.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>길이 (%)</value>
+    <value>길이</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>중심으로부터의 거리에 대한 확장 비율입니다. 100%는 거리를 두 배로 늘리고, 0은 광선을 비활성화합니다.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>감쇠 (%)</value>
+    <value>감쇠</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>광선을 따라 빛이 약해집니다. 0%는 일정한 강도이며, 값이 클수록 더 빠르게 약해집니다.</value>
@@ -3078,7 +3078,7 @@
     <value>이 오브젝트의 그리기, 변환, 불투명도와 앞선 효과를 여러 시점에서 평가합니다. 뒤에 오는 효과는 시간 평균을 낸 후 부모 좌표계에서 한 번 적용합니다.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>셔터 각도 (°)</value>
+    <value>셔터 각도</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>한 프레임 기준 노출 시간입니다. 180°는 반 프레임, 360°는 한 프레임, 720°는 두 프레임입니다. 최대 3600°(10프레임)까지 지원합니다. 0°는 시간 샘플링을 끕니다.</value>
@@ -3096,7 +3096,7 @@
     <value>노출 구간 내 샘플 수입니다(1~64). 샘플이 많으면 잔상 사이의 간격이 줄지만 렌더링 시간과 메모리 사용량이 증가합니다. 1은 현재 시점만 그립니다.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>원본 혼합률 (%)</value>
+    <value>원본 혼합률</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>현재 시점의 원본 이미지를 혼합하는 비율입니다. 0%는 모션 블러만, 100%는 원본만 표시합니다. 정지된 콘텐츠의 불투명도는 유지됩니다.</value>

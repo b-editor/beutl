@@ -44,6 +44,7 @@ public sealed partial class MotionBlur : FilterEffect, IUncutEndInput
     [Display(Name = nameof(GraphicsStrings.MotionBlur_ShutterAngle), Description = nameof(GraphicsStrings.MotionBlur_ShutterAngle_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 3600)]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> ShutterAngle { get; } = Property.CreateAnimatable(180f);
 
     [Display(Name = nameof(GraphicsStrings.MotionBlur_ShutterPosition), Description = nameof(GraphicsStrings.MotionBlur_ShutterPosition_Description),
@@ -58,6 +59,7 @@ public sealed partial class MotionBlur : FilterEffect, IUncutEndInput
     [Display(Name = nameof(GraphicsStrings.MotionBlur_SourceMix), Description = nameof(GraphicsStrings.MotionBlur_SourceMix_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> SourceMix { get; } = Property.CreateAnimatable(0f);
 
     public new partial class Resource

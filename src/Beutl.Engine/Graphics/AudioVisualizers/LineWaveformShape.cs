@@ -20,6 +20,7 @@ public sealed partial class LineWaveformShape : WaveformShape
 
     [Display(Name = nameof(GraphicsStrings.SpectrumShape_Smoothness), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 100f)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Smoothness { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.WaveformShape_Mirrored), ResourceType = typeof(GraphicsStrings))]

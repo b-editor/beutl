@@ -185,6 +185,7 @@ public sealed partial class LutEffect : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Strength), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Strength { get; } = Property.CreateAnimatable(100f);
 
     private sealed class LutShaderResource

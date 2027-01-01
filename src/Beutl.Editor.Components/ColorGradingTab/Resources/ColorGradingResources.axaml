@@ -25,7 +25,15 @@
                              HorizontalContentAlignment="Right"
                              controls:TextBoxAttachment.EnterDownBehavior="LostFocus"
                              IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
-                             Text="{TemplateBinding Text, Mode=TwoWay}" />
+                             Text="{TemplateBinding Text, Mode=TwoWay}">
+                        <TextBox.InnerRightContent>
+                            <!--  In the padding behind the number, so that it stands right after it.  -->
+                            <TextBlock Margin="-6,0,6,0"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding UnitSymbol, Converter={x:Static ObjectConverters.IsNotNull}, RelativeSource={RelativeSource AncestorType={x:Type pe:StringEditorBase}}}"
+                                       Text="{Binding UnitSymbol, RelativeSource={RelativeSource AncestorType={x:Type pe:StringEditorBase}}}" />
+                        </TextBox.InnerRightContent>
+                    </TextBox>
 
                     <StackPanel Name="LeftRightButtons"
                                 Grid.Column="2"

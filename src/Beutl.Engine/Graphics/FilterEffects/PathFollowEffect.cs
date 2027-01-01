@@ -19,6 +19,7 @@ public sealed partial class PathFollowEffect : FilterEffect
     public IExpressionProperty<Geometry?> Geometry { get; } = Property.CreateExpression<Geometry?>();
 
     [Display(Name = nameof(GraphicsStrings.PathFollowEffect_Progress), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Progress { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.PathFollowEffect_FollowRotation), ResourceType = typeof(GraphicsStrings))]

@@ -399,13 +399,13 @@
     <value>Luma-Key</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Untere Grenze (%)</value>
+    <value>Untere Grenze</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Obere Grenze (%)</value>
+    <value>Obere Grenze</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Weichheit (%)</value>
+    <value>Weichheit</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Beschneiden</value>
@@ -573,7 +573,7 @@
     <value>Verzögerte Animation</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Verzögerung</value>
+    <value>Verzögerung (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Filtereffekt</value>
@@ -2958,7 +2958,7 @@
     <value>Schwellenwert</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Weichheit (%)</value>
+    <value>Weichheit</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Glättet den Helligkeitsschwellenwert. 0 % behält eine harte Grenze bei; 100 % verteilt den Übergang von null bis zum Doppelten des Schwellenwerts.</value>
@@ -3042,7 +3042,7 @@
     <value>Wellenlänge</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Phase (Grad)</value>
+    <value>Phase</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Lichtstrahlen</value>
@@ -3051,13 +3051,13 @@
     <value>Relativ zum gesamten Eingabebild. Die Mitte kann auch außerhalb des Bildes liegen.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Länge (%)</value>
+    <value>Länge</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Ausdehnung nach außen relativ zum Abstand von der Mitte. 100 % verdoppelt diesen Abstand; 0 deaktiviert die Strahlen.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Abklingen (%)</value>
+    <value>Abklingen</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Lässt das Licht entlang jedes Strahls ausblenden. 0 % behält eine gleichmäßige Stärke bei; höhere Werte blenden schneller aus.</value>
@@ -3078,7 +3078,7 @@
     <value>Tastet dieses Drawable, seine Transformationen, die Deckkraft und vorhergehende Effekte zu festgelegten Zeitpunkten ab. Nachfolgende Effekte werden einmal auf den Mittelwert in übergeordneten Koordinaten angewendet.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Verschlusswinkel (°)</value>
+    <value>Verschlusswinkel</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Belichtung relativ zu einem Frame: 180° ist ein halber Frame, 360° einer, 720° zwei. Unterstützt bis zu 3600° (10 Frames). 0° deaktiviert die zeitliche Abtastung.</value>
@@ -3096,7 +3096,7 @@
     <value>1–64 Samples über die Belichtung. Mehr Samples verringern Lücken, erhöhen aber Renderzeit und Speicherverbrauch. 1 zeichnet nur die aktuelle Zeit.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Quellmischung (%)</value>
+    <value>Quellmischung</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Mischt das Bild der aktuellen Zeit ein: 0 % ist nur Bewegungsunschärfe, 100 % nur das Original. Statische Inhalte behalten ihre Deckkraft.</value>

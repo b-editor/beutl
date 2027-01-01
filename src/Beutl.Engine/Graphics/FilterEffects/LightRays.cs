@@ -21,11 +21,13 @@ public sealed partial class LightRays : FilterEffect
     [Display(Name = nameof(GraphicsStrings.LightRays_Length), Description = nameof(GraphicsStrings.LightRays_Length_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Length { get; } = Property.CreateAnimatable(50f);
 
     [Display(Name = nameof(GraphicsStrings.LightRays_Decay), Description = nameof(GraphicsStrings.LightRays_Decay_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Decay { get; } = Property.CreateAnimatable(50f);
 
     [Display(Name = nameof(GraphicsStrings.Bloom_Intensity), Description = nameof(GraphicsStrings.Bloom_Intensity_Description),
@@ -41,6 +43,7 @@ public sealed partial class LightRays : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Bloom_SoftKnee), Description = nameof(GraphicsStrings.Bloom_SoftKnee_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> SoftKnee { get; } = Property.CreateAnimatable(50f);
 
     // Each ray pass reads this many points between a pixel and the center.

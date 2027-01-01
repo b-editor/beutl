@@ -399,13 +399,13 @@
     <value>Люма-кей</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Нижний предел (%)</value>
+    <value>Нижний предел</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Верхний предел (%)</value>
+    <value>Верхний предел</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Мягкость (%)</value>
+    <value>Мягкость</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Обрезка</value>
@@ -573,7 +573,7 @@
     <value>Задержка анимации</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Задержка</value>
+    <value>Задержка (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Эффект-фильтр</value>
@@ -2958,7 +2958,7 @@
     <value>Порог</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Мягкость (%)</value>
+    <value>Мягкость</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Смягчает порог яркости. 0% оставляет резкую границу; 100% растягивает переход от нуля до удвоенного порога.</value>
@@ -3042,7 +3042,7 @@
     <value>Длина волны</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Фаза (градусы)</value>
+    <value>Фаза</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Лучи света</value>
@@ -3051,13 +3051,13 @@
     <value>Относительно всего входного изображения. Центр можно поместить и за пределами изображения.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Длина (%)</value>
+    <value>Длина</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Вынос наружу относительно расстояния от центра. 100% удваивает это расстояние; 0 отключает лучи.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Затухание (%)</value>
+    <value>Затухание</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Ослабляет свет вдоль каждого луча. 0% сохраняет ровную силу; чем выше значение, тем быстрее затухание.</value>
@@ -3078,7 +3078,7 @@
     <value>Сэмплирует этот объект отрисовки, его трансформации, непрозрачность и предыдущие эффекты в заданные моменты времени. Последующие эффекты применяются один раз к усреднённому результату в родительских координатах.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Угол затвора (°)</value>
+    <value>Угол затвора</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Экспозиция относительно одного кадра: 180° — полкадра, 360° — один, 720° — два. Поддерживается до 3600° (10 кадров). 0° отключает временную выборку.</value>
@@ -3096,7 +3096,7 @@
     <value>От 1 до 64 выборок на экспозицию. Чем их больше, тем меньше пропусков, но выше время рендеринга и расход памяти. 1 рисует только текущий момент.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Доля исходника (%)</value>
+    <value>Доля исходника</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Подмешивает изображение текущего момента: 0% — только размытие в движении, 100% — только оригинал. Неподвижное содержимое сохраняет свою непрозрачность.</value>

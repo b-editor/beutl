@@ -99,6 +99,7 @@ public sealed partial class FilmGrain : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Amount), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(25f);
 
     [Display(Name = nameof(GraphicsStrings.FilmGrain_Size), Description = nameof(GraphicsStrings.FilmGrain_Size_Description),
@@ -109,11 +110,13 @@ public sealed partial class FilmGrain : FilterEffect
     [Display(Name = nameof(GraphicsStrings.FilmGrain_Softness), Description = nameof(GraphicsStrings.FilmGrain_Softness_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Softness { get; } = Property.CreateAnimatable(50f);
 
     [Display(Name = nameof(GraphicsStrings.FilmGrain_Color), Description = nameof(GraphicsStrings.FilmGrain_Color_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Color { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.FilmGrain_Seed), ResourceType = typeof(GraphicsStrings))]

@@ -28,7 +28,7 @@
     <value>描画</value>
   </data>
   <data name="Geometry" xml:space="preserve">
-    <value>ジオメトリー</value>
+    <value>ジオメトリ</value>
   </data>
   <data name="OtherEffects" xml:space="preserve">
     <value>その他</value>
@@ -625,7 +625,7 @@
     <value>奥行き</value>
   </data>
   <data name="Port_Duration" xml:space="preserve">
-    <value>継続時間</value>
+    <value>長さ</value>
   </data>
   <data name="Port_Error" xml:space="preserve">
     <value>エラー</value>

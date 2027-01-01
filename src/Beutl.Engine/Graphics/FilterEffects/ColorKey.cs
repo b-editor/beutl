@@ -55,9 +55,11 @@ public partial class ColorKey : FilterEffect
     public IExpressionProperty<Color> Color { get; } = Property.CreateAnimatable(Colors.Black);
 
     [Display(Name = nameof(GraphicsStrings.ColorKey_Range), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Range { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.ColorKey_Boundary), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Boundary { get; } = Property.CreateAnimatable(2f);
 
     public new partial class Resource

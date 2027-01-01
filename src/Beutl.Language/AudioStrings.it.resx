@@ -48,13 +48,13 @@
     <value>Tempo di delay (ms)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>Feedback (%)</value>
+    <value>Feedback</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>Mix dry (%)</value>
+    <value>Mix dry</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>Mix wet (%)</value>
+    <value>Mix wet</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>Riverbero</value>
@@ -63,16 +63,16 @@
     <value>Decadimento (s)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>Dimensione (%)</value>
+    <value>Dimensione</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>Smorzamento (%)</value>
+    <value>Smorzamento</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>Ritardo iniziale (ms)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>Mix (%)</value>
+    <value>Mix</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Gruppo</value>
@@ -234,7 +234,7 @@
     <value>Time stretch</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>Velocità (%)</value>
+    <value>Velocità</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>Cambia la velocità di riproduzione mantenendo l'intonazione. 100% è la velocità normale, 50% è metà velocità e 200% è velocità doppia.</value>
@@ -276,7 +276,7 @@
     <value>Sensibilità (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>Smussamento (%)</value>
+    <value>Smussamento</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>Tempo di adattamento (s)</value>
@@ -381,7 +381,7 @@
     <value>Frequenza (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>Mix (%)</value>
+    <value>Mix</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>Riproduce l'audio di un file multimediale (clip audio, sorgente sonora / audio clip, sound source).</value>

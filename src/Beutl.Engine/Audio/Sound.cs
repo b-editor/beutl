@@ -69,12 +69,14 @@ public abstract partial class Sound : EngineObject
     [Display(Name = nameof(AudioStrings.Sound_CenterLevel), ResourceType = typeof(AudioStrings))]
     [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> CenterLevel { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, 100)]
     [Display(Name = nameof(AudioStrings.Sound_LfeLevel), ResourceType = typeof(AudioStrings))]
     [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> LfeLevel { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, float.MaxValue)]

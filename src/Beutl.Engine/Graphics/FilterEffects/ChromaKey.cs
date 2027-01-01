@@ -128,16 +128,20 @@ public partial class ChromaKey : FilterEffect
     public IExpressionProperty<Color> Color { get; } = Property.CreateAnimatable(Colors.Black);
 
     [Display(Name = nameof(GraphicsStrings.ChromaKey_HueRange), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> HueRange { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.ChromaKey_SaturationRange), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> SaturationRange { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.ChromaKey_Boundary), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Boundary { get; } = Property.CreateAnimatable(2f);
 
     [Display(Name = nameof(GraphicsStrings.ChromaKey_SpillSuppression), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> SpillSuppression { get; } = Property.CreateAnimatable<float>();
 
     public new partial class Resource

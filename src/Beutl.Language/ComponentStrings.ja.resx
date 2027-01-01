@@ -38,7 +38,7 @@
   <data name="InstallFailed" xml:space="preserve"><value>インストールできませんでした。{0}</value></data>
   <data name="InstallSucceeded" xml:space="preserve"><value>インストールしました。</value></data>
   <data name="Cef" xml:space="preserve"><value>Chromium（CEF）</value></data>
-  <data name="Cef_Purpose" xml:space="preserve"><value>HTML クリップの描画</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>HTMLページの描画</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>動画と音声の読み込みと書き出し</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>AI エージェントの実行</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>背景の除去と文字起こしのモデルを動かします</value></data>

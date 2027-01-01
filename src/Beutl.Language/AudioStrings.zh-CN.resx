@@ -48,13 +48,13 @@
     <value>延迟时间 (ms)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>反馈 (%)</value>
+    <value>反馈</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>干声混合 (%)</value>
+    <value>干声混合</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>湿声混合 (%)</value>
+    <value>湿声混合</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>混响</value>
@@ -63,16 +63,16 @@
     <value>衰减时间 (秒)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>空间大小 (%)</value>
+    <value>空间大小</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>阻尼 (%)</value>
+    <value>阻尼</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>预延迟 (毫秒)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>混合 (%)</value>
+    <value>混合</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>组</value>
@@ -234,7 +234,7 @@
     <value>时间拉伸</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>速度 (%)</value>
+    <value>速度</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>保持音高的同时改变播放速度。100%为正常速度，50%为一半速度，200%为两倍速度。</value>
@@ -276,7 +276,7 @@
     <value>灵敏度 (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>平滑度 (%)</value>
+    <value>平滑度</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>适应时间 (秒)</value>
@@ -381,7 +381,7 @@
     <value>频率 (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>混合 (%)</value>
+    <value>混合</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>播放媒体文件中的音频（音频剪辑、声音素材 / audio clip, sound source）。</value>

@@ -67,6 +67,7 @@ public sealed partial class NoiseReductionEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.NoiseReductionEffect_Smoothing), Description = nameof(AudioStrings.NoiseReductionEffect_Smoothing_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Smoothing { get; } = Property.CreateAnimatable(DefaultSmoothing);
 
     /// <summary>How much past audio the noise floor is learned from, in seconds.</summary>

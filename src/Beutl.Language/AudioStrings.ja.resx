@@ -23,13 +23,13 @@
     <value>ディレイ時間 (ms)</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>ドライミックス (%)</value>
+    <value>ドライミックス</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>フィードバック (%)</value>
+    <value>フィードバック</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>ウェットミックス (%)</value>
+    <value>ウェットミックス</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>リバーブ</value>
@@ -38,16 +38,16 @@
     <value>残響時間 (秒)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>部屋の広さ (%)</value>
+    <value>部屋の広さ</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>減衰 (%)</value>
+    <value>減衰</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>プリディレイ (ms)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>ミックス (%)</value>
+    <value>ミックス</value>
   </data>
   <data name="AudioEffect" xml:space="preserve">
     <value>音声エフェクト</value>
@@ -128,7 +128,7 @@
     <value>コンプレッサー</value>
   </data>
   <data name="CompressorEffect_Threshold" xml:space="preserve">
-    <value>スレッショルド (dB)</value>
+    <value>しきい値 (dB)</value>
   </data>
   <data name="CompressorEffect_Ratio" xml:space="preserve">
     <value>レシオ</value>
@@ -149,28 +149,28 @@
     <value>圧縮を開始するレベル。これを超えた信号が圧縮されます。</value>
   </data>
   <data name="CompressorEffect_Ratio_Description" xml:space="preserve">
-    <value>スレッショルドを超えた信号の圧縮比。値が大きいほど強く圧縮されます。</value>
+    <value>しきい値を超えた信号の圧縮比。値が大きいほど強く圧縮されます。</value>
   </data>
   <data name="CompressorEffect_Attack_Description" xml:space="preserve">
-    <value>信号がスレッショルドを超えてから圧縮が効き始めるまでの時間。</value>
+    <value>信号がしきい値を超えてから圧縮が効き始めるまでの時間。</value>
   </data>
   <data name="CompressorEffect_Release_Description" xml:space="preserve">
-    <value>信号がスレッショルドを下回ってから圧縮が解除されるまでの時間。</value>
+    <value>信号がしきい値を下回ってから圧縮が解除されるまでの時間。</value>
   </data>
   <data name="CompressorEffect_Knee_Description" xml:space="preserve">
-    <value>スレッショルド付近で圧縮へ移行する滑らかさ。0 でハードニー、大きいほど滑らかになります。</value>
+    <value>しきい値付近で圧縮へ移行する滑らかさ。0 でハードニー、大きいほど滑らかになります。</value>
   </data>
   <data name="CompressorEffect_MakeupGain_Description" xml:space="preserve">
     <value>圧縮で下がった出力レベルを補正するゲイン。</value>
   </data>
   <data name="CompressorEffect_Curve_ToolTip" xml:space="preserve">
-    <value>ハンドルを左右にドラッグしてスレッショルドを、スレッショルドより上のカーブを上下にドラッグしてレシオを設定します。</value>
+    <value>ハンドルを左右にドラッグしてしきい値を、しきい値より上のカーブを上下にドラッグしてレシオを設定します。</value>
   </data>
   <data name="LimiterEffect" xml:space="preserve">
     <value>リミッター</value>
   </data>
   <data name="LimiterEffect_Threshold" xml:space="preserve">
-    <value>スレッショルド (dB)</value>
+    <value>しきい値 (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
     <value>リリース (ms)</value>
@@ -191,13 +191,13 @@
     <value>ピークが到達する前に捉えるために先読みする時間。0 ms ではサンプル精度を保ち、大きくすると一定の遅延と引き換えに滑らかな制限になります。</value>
   </data>
   <data name="LimiterEffect_MakeupGain_Description" xml:space="preserve">
-    <value>制限後に適用するゲイン。最終ピークは スレッショルド + メイクアップゲイン まで達することがあります。</value>
+    <value>制限後に適用するゲイン。最終ピークは しきい値 + メイクアップゲイン まで達することがあります。</value>
   </data>
   <data name="GateEffect" xml:space="preserve">
     <value>ゲート</value>
   </data>
   <data name="GateEffect_Threshold" xml:space="preserve">
-    <value>スレッショルド (dB)</value>
+    <value>しきい値 (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
     <value>アタック (ms)</value>
@@ -215,10 +215,10 @@
     <value>これを下回るとゲートが閉じ、信号を減衰させるレベル。</value>
   </data>
   <data name="GateEffect_Attack_Description" xml:space="preserve">
-    <value>信号がスレッショルドを超えてからゲートが開くまでの速さ。</value>
+    <value>信号がしきい値を超えてからゲートが開くまでの速さ。</value>
   </data>
   <data name="GateEffect_Hold_Description" xml:space="preserve">
-    <value>信号がスレッショルドを下回ってからリリースを開始するまで、ゲートを開いたまま保持する時間。</value>
+    <value>信号がしきい値を下回ってからリリースを開始するまで、ゲートを開いたまま保持する時間。</value>
   </data>
   <data name="GateEffect_Release_Description" xml:space="preserve">
     <value>ホールド時間の経過後にゲートが閉じるまでの速さ。</value>
@@ -230,7 +230,7 @@
     <value>タイムストレッチ</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>速度 (%)</value>
+    <value>速さ</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>音の高さを保ったまま再生速度を変更します。100%が通常速度、50%が半分、200%が2倍です。</value>
@@ -272,7 +272,7 @@
     <value>感度 (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>スムージング (%)</value>
+    <value>スムージング</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>適応時間 (秒)</value>
@@ -377,7 +377,7 @@
     <value>周波数 (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>ミックス (%)</value>
+    <value>ミックス</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>メディアファイルの音声を再生します（オーディオクリップ、音声素材 / audio clip, sound source）。</value>
@@ -482,19 +482,19 @@
     <value>フェード</value>
   </data>
   <data name="FadeEffect_LibraryDescription" xml:space="preserve">
-    <value>クリップの始まりで徐々に音量を上げ、終わりで徐々に下げます（フェードイン、フェードアウト / fade in, fade out）。</value>
+    <value>要素の始まりで徐々に音量を上げ、終わりで徐々に下げます（フェードイン、フェードアウト / fade in, fade out）。</value>
   </data>
   <data name="FadeEffect_FadeIn" xml:space="preserve">
     <value>フェードイン</value>
   </data>
   <data name="FadeEffect_FadeIn_Description" xml:space="preserve">
-    <value>クリップの始まりで無音から徐々に音量が上がる際の長さ。</value>
+    <value>要素の始まりで無音から徐々に音量が上がる際の長さ。</value>
   </data>
   <data name="FadeEffect_FadeOut" xml:space="preserve">
     <value>フェードアウト</value>
   </data>
   <data name="FadeEffect_FadeOut_Description" xml:space="preserve">
-    <value>クリップの終わりで徐々に無音へ下がる際の長さ。</value>
+    <value>要素の終わりで徐々に無音へ下がる際の長さ。</value>
   </data>
   <data name="FadeEffect_Curve" xml:space="preserve">
     <value>カーブ</value>

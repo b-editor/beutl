@@ -48,13 +48,13 @@
     <value>Время задержки (мс)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>Обратная связь (%)</value>
+    <value>Обратная связь</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>Сухой сигнал (%)</value>
+    <value>Сухой сигнал</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>Обработанный сигнал (%)</value>
+    <value>Обработанный сигнал</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>Реверберация</value>
@@ -63,16 +63,16 @@
     <value>Время затухания (с)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>Размер (%)</value>
+    <value>Размер</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>Демпфирование (%)</value>
+    <value>Демпфирование</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>Предзадержка (мс)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>Микс (%)</value>
+    <value>Микс</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Группа</value>
@@ -234,7 +234,7 @@
     <value>Растяжение времени</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>Скорость (%)</value>
+    <value>Скорость</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>Меняет скорость воспроизведения, сохраняя высоту тона. 100% — обычная скорость, 50% — вдвое медленнее, 200% — вдвое быстрее.</value>
@@ -276,7 +276,7 @@
     <value>Чувствительность (дБ)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>Сглаживание (%)</value>
+    <value>Сглаживание</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>Время адаптации (с)</value>
@@ -381,7 +381,7 @@
     <value>Частота (Гц)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>Микс (%)</value>
+    <value>Микс</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>Воспроизводит звук из медиафайла (звуковой клип, источник звука / audio clip, sound source).</value>
