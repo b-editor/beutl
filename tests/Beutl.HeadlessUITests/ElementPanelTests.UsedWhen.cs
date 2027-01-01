@@ -17,8 +17,9 @@ namespace Beutl.HeadlessUITests;
 // A setting that another one leaves without an effect has no field.
 public sealed partial class ElementPanelTests
 {
-    private static readonly string[] s_polygonFields = [GraphicsStrings.Bokeh_Sides, GraphicsStrings.Bokeh_Rotation];
-    private static readonly string[] s_depthFields =
+    // Read in the language of each test, as another test can change it.
+    private static string[] PolygonFields => [GraphicsStrings.Bokeh_Sides, GraphicsStrings.Bokeh_Rotation];
+    private static string[] DepthFields =>
         [GraphicsStrings.Bloom_DepthNear, GraphicsStrings.Bloom_DepthFar, GraphicsStrings.Bloom_DepthFalloff, GraphicsStrings.Bloom_InvertDepth];
 
     [AvaloniaTest]
@@ -26,8 +27,8 @@ public sealed partial class ElementPanelTests
     {
         var bokeh = new Bokeh { Sides = { Value = 5 } };
         using Panel_ panel = await Panel_.OpenAsync(() => WithEffect(bokeh));
-        Assert.That(EffectFields(panel), Is.Not.Empty.And.Not.SupersetOf(s_polygonFields));
-        Assert.That(EffectFields(panel), Has.None.AnyOf(s_polygonFields));
+        Assert.That(EffectFields(panel), Is.Not.Empty.And.Not.SupersetOf(PolygonFields));
+        Assert.That(EffectFields(panel), Has.None.AnyOf(PolygonFields));
 
         ((EnumEditorViewModel<BokehShape>)panel.Editor(bokeh.Shape)).ConfirmEdit(0, 1);
         HeadlessTestHelpers.Render(3);
@@ -35,7 +36,7 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(bokeh.Shape.Value, Is.EqualTo(BokehShape.Polygon));
-            Assert.That(shown.Skip(Array.IndexOf(shown, GraphicsStrings.Bokeh_Shape) + 1).Take(2), Is.EqualTo(s_polygonFields));
+            Assert.That(shown.Skip(Array.IndexOf(shown, GraphicsStrings.Bokeh_Shape) + 1).Take(2), Is.EqualTo(PolygonFields));
             Assert.That(panel.Field(bokeh.Sides).Bounds.Height, Is.GreaterThan(0));
         });
 
@@ -43,7 +44,7 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
-            Assert.That(EffectFields(panel), Has.None.AnyOf(s_polygonFields));
+            Assert.That(EffectFields(panel), Has.None.AnyOf(PolygonFields));
             Assert.That(bokeh.Sides.Value, Is.EqualTo(5), "A field that goes away keeps its value.");
         });
     }
@@ -53,11 +54,11 @@ public sealed partial class ElementPanelTests
     {
         var bloom = new Bloom();
         using Panel_ panel = await Panel_.OpenAsync(() => WithEffect(bloom));
-        Assert.That(EffectFields(panel), Is.Not.Empty.And.None.AnyOf(s_depthFields));
+        Assert.That(EffectFields(panel), Is.Not.Empty.And.None.AnyOf(DepthFields));
 
         bloom.UseDepth.SetKeyFrameAnimation(new KeyFrameAnimation<bool> { KeyFrames = { new KeyFrame<bool>() } });
         HeadlessTestHelpers.Render(3);
-        Assert.That(EffectFields(panel), Is.SupersetOf(s_depthFields));
+        Assert.That(EffectFields(panel), Is.SupersetOf(DepthFields));
     }
 
     [AvaloniaTest]
@@ -65,10 +66,10 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(
             () => WithEffect(new Bokeh()), () => WithEffect(new Bokeh { Shape = { Value = BokehShape.Polygon } }));
-        Assert.That(EffectFields(panel), Is.SupersetOf(s_polygonFields));
+        Assert.That(EffectFields(panel), Is.SupersetOf(PolygonFields));
 
         using Panel_ without = await Panel_.OpenAsync(() => WithEffect(new Bokeh()), () => WithEffect(new Bokeh()));
-        Assert.That(EffectFields(without), Is.Not.Empty.And.None.AnyOf(s_polygonFields));
+        Assert.That(EffectFields(without), Is.Not.Empty.And.None.AnyOf(PolygonFields));
     }
 
     [AvaloniaTest]
