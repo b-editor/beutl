@@ -180,12 +180,13 @@ internal sealed record SpeechTimeline(
             // A speed that changes would need the words to be placed along its curve, and what an expression gives is not known here.
             if (!sound.IsEnabled.Value || sound.Source.HasExpression || sound.OffsetPosition.HasExpression
                 || sound.Source.Value is not { HasUri: true, Uri: { IsFile: true } uri }
-                || sound.Speed.GetKeyFrameAnimation() != null || sound.Speed.HasExpression || sound.Speed.Value <= 0)
+                || sound.Speed.GetKeyFrameAnimation() != null || sound.Speed.HasExpression || sound.Speed.Value <= 0
+                || sound.EffectSpeedFactor is not { } faster)
             {
                 continue;
             }
 
-            double speed = sound.Speed.Value / 100;
+            double speed = sound.Speed.Value / 100 * faster;
             double start = sound.OffsetPosition.Value.ToSeconds();
             return new SpeechClip(
                 element, uri.LocalPath, start, start + element.Length.Value.ToSeconds() * speed, element.Start.Value.ToSeconds(), speed, isLocked);

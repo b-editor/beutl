@@ -17,6 +17,9 @@ public sealed partial class AudioEffectGroup : AudioEffect
 
     internal override bool ChangesSpeed => Children.Any(item => item.IsEnabled.Value && item.ChangesSpeed);
 
+    internal override double? SpeedFactor
+        => Children.Where(item => item.IsEnabled.Value).Aggregate((double?)1, static (factor, item) => factor * item.SpeedFactor);
+
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {
         return Children.Where(item => item.IsEnabled.Value)

@@ -90,6 +90,9 @@ public abstract partial class Sound : EngineObject
         GroupName = nameof(AudioStrings.AudioEffect))]
     public IExpressionProperty<AudioEffect?> Effect { get; } = Property.CreateExpression<AudioEffect?>();
 
+    // How much faster its effects play it than Speed says, or null where that changes over time.
+    internal double? EffectSpeedFactor => Effect.Value is { IsEnabled.Value: true } effect ? effect.SpeedFactor : 1;
+
     public virtual void Compose(AudioContext context, Resource resource)
         => ComposeCore(context, resource, previewOffset: null);
 

@@ -18,6 +18,9 @@ public abstract partial class AudioEffect : EngineObject
     // Whether it plays its input faster or slower, so that a sound takes more or less of its file than its own speed says.
     internal virtual bool ChangesSpeed => false;
 
+    // How much faster than its input it plays, 1 where it does not change that, or null where that changes over time.
+    internal virtual double? SpeedFactor => 1;
+
     /// <summary>
     /// Reports the accumulated latency at this effect's output, including <paramref name="inputLatency"/>,
     /// without building an audio graph. A disabled effect returns <paramref name="inputLatency"/> unchanged.
