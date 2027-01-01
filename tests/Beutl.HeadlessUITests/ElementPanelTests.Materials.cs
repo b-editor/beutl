@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls.Primitives;
+﻿using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
@@ -13,9 +14,11 @@ using Beutl.Graphics3D.Primitives;
 using Beutl.Graphics3D.Textures;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using SkiaSharp;
+using ImageBrush = Avalonia.Media.ImageBrush;
 
 namespace Beutl.HeadlessUITests;
 
@@ -113,6 +116,34 @@ public sealed partial class ElementPanelTests
         ((PropertyEditorViewModel)panel.View.GetVisualDescendants().OfType<ColorEditor>().First().DataContext!).SeparateComponents();
         HeadlessTestHelpers.Render(3);
         Assert.That(FindField(panel, material.AlbedoMap).IsEffectivelyVisible, Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task A_click_on_the_frame_of_a_picture_offers_what_can_be_in_it()
+    {
+        string file = AgentOptionCompareCardTests.WritePng(TestShell.NewWorkspace("material"), "wood.png", SKColors.Peru);
+        var source = new ImageSource();
+        source.ReadFrom(new Uri(file));
+        var material = new BasicMaterial { DiffuseMap = { Value = new ImageTextureSource { Source = { Value = source } } } };
+        using Panel_ panel = await OpenMaterialsAsync(material);
+        TextureSlot slot = panel.View.GetVisualDescendants().OfType<TextureSlot>().Single(one => one.IsEffectivelyVisible);
+        await HeadlessTestHelpers.WaitUntilAsync(() => slot.GetVisualDescendants().OfType<Border>().Any(frame => frame.Background is ImageBrush));
+
+        Choose(GraphicsStrings.DrawableTextureSource, taken: GraphicsStrings.TextureSource_ImageFile);
+        Assert.That(material.DiffuseMap.Value, Is.InstanceOf<DrawableTextureSource>());
+        Assert.That(slot.GetVisualDescendants().OfType<Border>().Any(frame => frame.Background is ImageBrush), Is.False);
+        Choose(StatusStrings.None, taken: GraphicsStrings.DrawableTextureSource);
+        Assert.That(material.DiffuseMap.Value, Is.Null);
+
+        void Choose(string name, string taken)
+        {
+            slot.Open();
+            HeadlessTestHelpers.Render(3);
+            FARadioMenuFlyoutItem[] items = [.. panel.Window.OpenedPopups.Where(popup => popup.IsOpen).SelectMany(popup => popup.Child!.GetVisualDescendants().OfType<FARadioMenuFlyoutItem>())];
+            Assert.That(items.Where(item => item.IsChecked).Select(item => item.Text), Is.EqualTo(new[] { taken }));
+            HeadlessTestHelpers.Click(items.Single(item => item.Text == name));
+            HeadlessTestHelpers.Render(4);
+        }
     }
 
     private static TextureField FindField(Panel_ panel, IProperty picture)
