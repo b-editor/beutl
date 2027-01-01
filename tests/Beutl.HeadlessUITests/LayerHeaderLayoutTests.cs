@@ -1,7 +1,9 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
@@ -80,6 +82,27 @@ public sealed class LayerHeaderLayoutTests
         }
 
         menu.Hide();
+    }
+
+    [AvaloniaTest]
+    public async Task Escape_puts_the_name_of_a_layer_back()
+    {
+        await TestReset.ResetShellAsync();
+        using var host = await TimelineTestHost.CreateAsync("layer-header-escape", MediaTime.FromSeconds(10), []);
+        LayerHeader header = host.View.GetVisualDescendants().OfType<LayerHeader>()
+            .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
+        var model = (LayerHeaderViewModel)header.DataContext!;
+        model.Rename("Titles");
+        HeadlessTestHelpers.Render(2);
+        TextBox name = header.FindControl<TextBox>("NameTextBox")!;
+        name.Focus();
+        name.Text = "Typo";
+
+        host.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        host.View.FindControl<Panel>("TimelinePanel")!.Focus();
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That((model.Name.Value, name.Text), Is.EqualTo(("Titles", "Titles")));
     }
 
     // The narrow header's menu opens the color button's picker, so the color changes in one step and is remembered.

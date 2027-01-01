@@ -66,6 +66,7 @@ public sealed partial class DiagonalClipping : FilterEffect
     }
 
     [Display(Name = nameof(GraphicsStrings.Angle), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Angle { get; } = Property.CreateAnimatable(45f);
 
     [Display(Name = nameof(GraphicsStrings.Position), ResourceType = typeof(GraphicsStrings))]

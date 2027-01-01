@@ -400,13 +400,13 @@
     <value>Luma Key</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Lower Limit (%)</value>
+    <value>Lower Limit</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Upper Limit (%)</value>
+    <value>Upper Limit</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Softness (%)</value>
+    <value>Softness</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Clipping</value>
@@ -574,7 +574,7 @@
     <value>Delay Animation</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Delay</value>
+    <value>Delay (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Filter Effect</value>
@@ -2959,7 +2959,7 @@
     <value>Threshold</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Softness (%)</value>
+    <value>Softness</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Smooths the brightness threshold. 0% keeps a hard cutoff; 100% spreads the transition from zero to twice the threshold.</value>
@@ -3043,7 +3043,7 @@
     <value>Wavelength</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Phase (degrees)</value>
+    <value>Phase</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Light Rays</value>
@@ -3052,13 +3052,13 @@
     <value>Relative to the complete input image. The center can also be placed outside the image.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Length (%)</value>
+    <value>Length</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Outward extension relative to the distance from the center. 100% doubles that distance; 0 disables the rays.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Decay (%)</value>
+    <value>Decay</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Fades the light along each ray. 0% keeps an even strength; higher values fade more quickly.</value>
@@ -3079,7 +3079,7 @@
     <value>Samples this drawable, its transforms, opacity and preceding effects at explicit times. Following effects apply once to the average in parent coordinates.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Shutter angle (°)</value>
+    <value>Shutter angle</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Exposure relative to one frame: 180° is half a frame, 360° is one, and 720° is two. Supports up to 3600° (10 frames). 0° disables temporal sampling.</value>
@@ -3097,7 +3097,7 @@
     <value>1–64 samples across the exposure. More samples reduce gaps but increase render time and memory use. 1 draws only the current time.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Source mix (%)</value>
+    <value>Source mix</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Mix in the current-time image: 0% is only motion blur, 100% is only the original. Static content keeps its opacity.</value>

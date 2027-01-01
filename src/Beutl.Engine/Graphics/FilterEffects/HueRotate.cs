@@ -14,6 +14,7 @@ public sealed partial class HueRotate : FilterEffect
     }
 
     [Display(Name = nameof(GraphicsStrings.Angle), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Angle { get; } = Property.CreateAnimatable<float>();
 
     public new partial class Resource

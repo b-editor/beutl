@@ -5,7 +5,7 @@ namespace Beutl.Editor.Services;
 
 // Bound the audio DSP's discrete speed sum without visiting all of its samples.
 // Source-window checks use this allowance alongside the continuous seek position.
-internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, int sampleRate)
+internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, int sampleRate, Func<float, float>? normalize = null)
 {
     internal readonly record struct Estimate(double Seconds, double Error);
 
@@ -41,8 +41,8 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
         (double startSum, double startError) = Prefix(startWhole);
         (double endSum, double endError) = Prefix(endWhole);
         double seconds = (endSum - startSum) / (100d * sampleRate);
-        seconds += animation.Interpolate(end) * (endSamples - endWhole) / (100d * sampleRate);
-        seconds -= animation.Interpolate(start) * (startSamples - startWhole) / (100d * sampleRate);
+        seconds += Interpolate(end) * (endSamples - endWhole) / (100d * sampleRate);
+        seconds -= Interpolate(start) * (startSamples - startWhole) / (100d * sampleRate);
         // Account for the rounding accumulated by the DSP's repeated additions,
         // as well as the table's interpolation allowance.
         double magnitude = Math.Max(Math.Abs(startSum), Math.Abs(endSum)) / (100d * sampleRate);
@@ -73,11 +73,15 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
             Build(points[i - 1], points[i], 0);
     }
 
+    private float Interpolate(MediaTime time) => Normalize(animation.Interpolate(time));
+
+    private float Normalize(float percent) => normalize?.Invoke(percent) ?? percent;
+
     private float Sample(long index)
     {
         if (!_samples.TryGetValue(index, out float value))
         {
-            value = animation.Interpolate(MediaTime.FromSeconds(index / (double)sampleRate));
+            value = Interpolate(MediaTime.FromSeconds(index / (double)sampleRate));
             _samples[index] = value;
         }
         return value;
@@ -118,8 +122,8 @@ internal sealed class EditorSpeedIntegral(KeyFrameAnimation<float> animation, in
             // Black-box easings can hide arbitrarily narrow peaks between probes.
             // Only their declared range, never sampled smoothness, bounds the error.
             allowance = animation.TryGetOutputRange(out float minimum, out float maximum)
-                ? Math.Max(Math.Max(Math.Abs(a - minimum), Math.Abs(b - minimum)),
-                    Math.Max(Math.Abs(a - maximum), Math.Abs(b - maximum))) + floatRounding
+                ? Math.Max(Math.Max(Math.Abs(a - Normalize(minimum)), Math.Abs(b - Normalize(minimum))),
+                    Math.Max(Math.Abs(a - Normalize(maximum)), Math.Abs(b - Normalize(maximum)))) + floatRounding
                 : double.PositiveInfinity;
         }
         Add(first, count, a, step, allowance);

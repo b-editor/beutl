@@ -5,6 +5,7 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ColorGradingTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.PropertyEditors;
 
 namespace Beutl.Editor.Components.ColorGradingTab.Views;
 
@@ -60,8 +61,8 @@ public partial class ColorGradingTabView : UserControl
             _subscriptions.Add(vm.SaturationEditor.Subscribe(v => BindEditor(SaturationEditor, v)));
             _subscriptions.Add(vm.VibranceEditor.Subscribe(v => BindEditor(VibranceEditor, v)));
             _subscriptions.Add(vm.HueEditor.Subscribe(v => BindEditor(HueEditor, v)));
-            _subscriptions.Add(vm.LowRangeEditor.Subscribe(v => BindEditor(LowRangeEditor, v)));
-            _subscriptions.Add(vm.HighRangeEditor.Subscribe(v => BindEditor(HighRangeEditor, v)));
+            _subscriptions.Add(vm.LowRangeEditor.Subscribe(v => BindRangeEditor(LowRangeEditor, v)));
+            _subscriptions.Add(vm.HighRangeEditor.Subscribe(v => BindRangeEditor(HighRangeEditor, v)));
 
             _subscriptions.Add(vm.ShadowsEditor.Subscribe(v => BindEditor(ShadowsPicker, v)));
             _subscriptions.Add(vm.MidtonesEditor.Subscribe(v => BindEditor(MidtonesPicker, v)));
@@ -83,6 +84,14 @@ public partial class ColorGradingTabView : UserControl
         editor.MenuContent = new PropertyEditorMenu { DataContext = context };
         if (header != null)
             editor.Header = header;
+    }
+
+    // The boxes of the range have their unit behind the number, which takes less room than one in the name.
+    private static void BindRangeEditor(PropertyEditor editor, IPropertyEditorContext? context)
+    {
+        var viewModel = context as PropertyEditorViewModel;
+        BindEditor(editor, context, viewModel?.HeaderWithoutUnit);
+        editor.UnitSymbol = viewModel?.UnitSymbol;
     }
 
     private void OnResetAllClick(object? sender, RoutedEventArgs e)

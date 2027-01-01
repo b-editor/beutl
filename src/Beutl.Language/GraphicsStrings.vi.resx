@@ -399,13 +399,13 @@
     <value>Luma Key</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Giới hạn dưới (%)</value>
+    <value>Giới hạn dưới</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Giới hạn trên (%)</value>
+    <value>Giới hạn trên</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Độ mềm (%)</value>
+    <value>Độ mềm</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Cắt xén</value>
@@ -573,7 +573,7 @@
     <value>Trễ hoạt ảnh</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Độ trễ</value>
+    <value>Độ trễ (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Hiệu ứng bộ lọc</value>
@@ -2958,7 +2958,7 @@
     <value>Ngưỡng</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Độ mềm (%)</value>
+    <value>Độ mềm</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Làm mượt ngưỡng độ sáng. 0% giữ cắt cứng; 100% trải chuyển tiếp từ 0 đến gấp đôi ngưỡng.</value>
@@ -3042,7 +3042,7 @@
     <value>Bước sóng</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Pha (độ)</value>
+    <value>Pha</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Tia sáng</value>
@@ -3051,13 +3051,13 @@
     <value>Tính theo toàn bộ ảnh đầu vào. Tâm cũng có thể đặt ngoài ảnh.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Độ dài (%)</value>
+    <value>Độ dài</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Mức kéo dài ra ngoài tính theo khoảng cách từ tâm. 100% nhân đôi khoảng cách đó; 0 tắt các tia.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Suy giảm (%)</value>
+    <value>Suy giảm</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Làm ánh sáng mờ dần dọc theo mỗi tia. 0% giữ cường độ đều; giá trị càng cao thì mờ càng nhanh.</value>
@@ -3078,7 +3078,7 @@
     <value>Lấy mẫu drawable này, các phép biến đổi, độ mờ đục và các hiệu ứng đứng trước nó tại những thời điểm xác định. Các hiệu ứng đứng sau được áp dụng một lần lên giá trị trung bình trong tọa độ của phần tử cha.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Góc màn trập (°)</value>
+    <value>Góc màn trập</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Độ phơi sáng so với một khung hình: 180° là nửa khung hình, 360° là một, 720° là hai. Hỗ trợ đến 3600° (10 khung hình). 0° tắt lấy mẫu theo thời gian.</value>
@@ -3096,7 +3096,7 @@
     <value>1–64 mẫu trong khoảng phơi sáng. Nhiều mẫu hơn giảm khoảng hở nhưng tăng thời gian kết xuất và bộ nhớ. 1 chỉ vẽ thời điểm hiện tại.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Trộn nguồn (%)</value>
+    <value>Trộn nguồn</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Trộn thêm ảnh tại thời điểm hiện tại: 0% chỉ có nhòe chuyển động, 100% chỉ có bản gốc. Nội dung tĩnh giữ nguyên độ mờ đục.</value>

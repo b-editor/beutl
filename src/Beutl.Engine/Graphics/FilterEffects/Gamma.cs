@@ -40,10 +40,12 @@ public sealed partial class Gamma : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Amount), ResourceType = typeof(GraphicsStrings))]
     [Range(1, 300)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.Strength), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Strength { get; } = Property.CreateAnimatable(100f);
 
     public new partial class Resource

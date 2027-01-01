@@ -399,13 +399,13 @@
     <value>Clave de luminancia</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Límite inferior (%)</value>
+    <value>Límite inferior</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Límite superior (%)</value>
+    <value>Límite superior</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Suavidad (%)</value>
+    <value>Suavidad</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Recorte</value>
@@ -573,7 +573,7 @@
     <value>Retardo de animación</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Retardo</value>
+    <value>Retardo (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Efecto de filtro</value>
@@ -2958,7 +2958,7 @@
     <value>Umbral</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Suavidad (%)</value>
+    <value>Suavidad</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Suaviza el umbral de brillo. 0% mantiene un corte definido; 100% extiende la transición desde cero hasta el doble del umbral.</value>
@@ -3042,7 +3042,7 @@
     <value>Longitud de onda</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Fase (grados)</value>
+    <value>Fase</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Rayos de luz</value>
@@ -3051,13 +3051,13 @@
     <value>Relativo a la imagen de entrada completa. El centro también puede situarse fuera de la imagen.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Longitud (%)</value>
+    <value>Longitud</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Extensión hacia fuera respecto a la distancia desde el centro. 100% duplica esa distancia; 0 desactiva los rayos.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Atenuación (%)</value>
+    <value>Atenuación</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Atenúa la luz a lo largo de cada rayo. 0% mantiene una intensidad uniforme; los valores más altos atenúan más rápido.</value>
@@ -3078,7 +3078,7 @@
     <value>Evalúa este objeto, sus transformaciones, opacidad y efectos anteriores en varios instantes. Los efectos posteriores se aplican una vez al promedio, en las coordenadas del objeto padre.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Ángulo de obturación (°)</value>
+    <value>Ángulo de obturación</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Exposición relativa a un fotograma: 180° es medio fotograma, 360° es uno y 720° son dos. Admite hasta 3600° (10 fotogramas). 0° desactiva el muestreo temporal.</value>
@@ -3096,7 +3096,7 @@
     <value>De 1 a 64 muestras durante la exposición. Más muestras reducen los huecos y aumentan el tiempo de renderizado y la memoria. 1 dibuja solo el instante actual.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Mezcla original (%)</value>
+    <value>Mezcla original</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Mezcla la imagen del instante actual: 0% muestra solo el desenfoque y 100% solo el original. El contenido estático conserva su opacidad.</value>

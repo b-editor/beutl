@@ -17,6 +17,7 @@ public sealed partial class ArcSegment : PathSegment
     public IExpressionProperty<Size> Radius { get; } = Property.CreateAnimatable<Size>();
 
     [Display(Name = nameof(GraphicsStrings.ArcSegment_RotationAngle), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> RotationAngle { get; } = Property.CreateAnimatable<float>(0);
 
     [Display(Name = nameof(GraphicsStrings.ArcSegment_IsLargeArc), ResourceType = typeof(GraphicsStrings))]

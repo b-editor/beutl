@@ -49,13 +49,13 @@
     <value>Delay Time (ms)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>Feedback (%)</value>
+    <value>Feedback</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>Dry Mix (%)</value>
+    <value>Dry Mix</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>Wet Mix (%)</value>
+    <value>Wet Mix</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>Reverb</value>
@@ -64,16 +64,16 @@
     <value>Decay (s)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>Size (%)</value>
+    <value>Size</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>Damping (%)</value>
+    <value>Damping</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>Pre-delay (ms)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>Mix (%)</value>
+    <value>Mix</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Group</value>
@@ -235,7 +235,7 @@
     <value>Time Stretch</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>Speed (%)</value>
+    <value>Speed</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>Changes playback speed while preserving pitch. 100% is normal speed, 50% is half speed, and 200% is double speed.</value>
@@ -277,7 +277,7 @@
     <value>Sensitivity (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>Smoothing (%)</value>
+    <value>Smoothing</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>Adaptation Time (s)</value>
@@ -382,7 +382,7 @@
     <value>Frequency (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>Mix (%)</value>
+    <value>Mix</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>Plays audio from a media file (audio clip, sound source).</value>

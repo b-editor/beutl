@@ -25,6 +25,7 @@ public sealed partial class RingModulatorEffect : AudioEffect
     [Range(0, 100)]
     [Display(Name = nameof(AudioStrings.RingModulatorEffect_Mix), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Mix { get; } = Property.CreateAnimatable(100f);
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)

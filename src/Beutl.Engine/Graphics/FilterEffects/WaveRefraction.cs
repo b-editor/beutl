@@ -24,6 +24,7 @@ public sealed partial class WaveRefraction : FilterEffect
 
     /// <summary>The wave phase in degrees. Animate this value to move the waves deterministically across seeks.</summary>
     [Display(Name = nameof(GraphicsStrings.WaveRefraction_Phase), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Phase { get; } = Property.CreateAnimatable(0f);
 
     private static readonly ShaderProgram s_field = ShaderProgram.Fullscreen(new ShaderSource("""

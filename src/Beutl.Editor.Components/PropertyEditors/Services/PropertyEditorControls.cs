@@ -297,7 +297,10 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
                     editor.FieldName, string.Join(' ', numbers.Letters), numbers.Letters.Length,
                     context is PropertyEditorViewModel { PropertyAdapter: IAnimatablePropertyAdapter })
                 : null);
-        PropertyFieldsPanel.SetSharedRow(field, PropertyFieldsPanel.CreateSharedRow(editor, StartsPair(context)));
+        // By the property's unit, as the editor shows none while the selected elements hold different values.
+        PropertyFieldsPanel.SetSharedRow(field, PropertyFieldsPanel.CreateSharedRow(editor, StartsPair(context)) is { } row
+            ? row with { Unit = (context as PropertyEditorViewModel)?.UnitSymbol }
+            : null);
     }
 
     private static bool StartsPair(IPropertyEditorContext context)

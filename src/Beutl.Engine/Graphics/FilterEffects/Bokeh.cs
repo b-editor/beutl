@@ -35,12 +35,14 @@ public sealed partial class Bokeh : FilterEffect
 
     /// <summary>Clockwise, in degrees. At zero, a corner of the polygon points up.</summary>
     [Display(Name = nameof(GraphicsStrings.Bokeh_Rotation), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Rotation { get; } = Property.CreateAnimatable(0f);
 
     /// <summary>How much brighter the bright parts get before they spread, in percent.</summary>
     [Display(Name = nameof(GraphicsStrings.Bokeh_Highlight), Description = nameof(GraphicsStrings.Bokeh_Highlight_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Highlight { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Quality), Description = nameof(GraphicsStrings.Bokeh_Quality_Description),

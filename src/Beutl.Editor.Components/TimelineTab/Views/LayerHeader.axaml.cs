@@ -322,7 +322,16 @@ public sealed partial class LayerHeader : UserControl
     private void NameTextBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
+        {
             CommitName();
+        }
+        else if (e.Key == Key.Escape && DataContext is LayerHeaderViewModel viewModel)
+        {
+            // Leaving the box saves the name, so the old one is put back first.
+            NameTextBox.SetCurrentValue(TextBox.TextProperty, viewModel.Name.Value);
+            NameTextBox.SelectAll();
+            e.Handled = true;
+        }
     }
 
     private void NameTextBox_LostFocus(object? sender, RoutedEventArgs e) => CommitName();

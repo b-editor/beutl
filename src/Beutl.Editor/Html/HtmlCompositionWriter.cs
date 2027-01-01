@@ -37,6 +37,14 @@ internal sealed record HtmlWriteResult(string Text, IReadOnlyList<string> Proble
     public bool IsChanged(string original) => !string.Equals(original, Text, StringComparison.Ordinal);
 }
 
+/// <summary>The sound of a video that got a clip of its own.</summary>
+/// <param name="ClipId">The id of the video.</param>
+/// <param name="SoundId">The id of the new clip.</param>
+/// <param name="Inserted">The text that was put after the video.</param>
+/// <param name="TagBefore">The start tag of the video before it.</param>
+/// <param name="TagAfter">The start tag of the video after it.</param>
+internal sealed record HtmlSoundApart(string ClipId, string SoundId, string Inserted, string TagBefore, string TagAfter);
+
 /// <summary>
 /// Changes the attributes of a composition's clips, and the defaults of its variables, in its text and nowhere else: every other
 /// byte of the file stays where it was.
@@ -57,6 +65,12 @@ internal static class HtmlCompositionWriter
 {
     // Two seconds that differ by less than this are the same, as far as a file that is written with six places goes.
     public const double Tolerance = 2e-6;
+
+    private const string SoundSuffix = "-audio";
+
+    // What says when and how a video plays its file, for its sound as well.
+    private static readonly string[] s_soundAttributes =
+        ["data-start", "data-duration", "data-media-start", "data-playback-start", "data-playback-rate", "data-volume"];
 
     private static readonly JsonSerializerOptions s_readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -270,6 +284,91 @@ internal static class HtmlCompositionWriter
 
         string addition = last == 0 ? declaration : raw[last - 1] == ';' ? $" {declaration};" : $"; {declaration}";
         patches.ReplaceInValue(style, style.ValueStart + last, style.ValueStart + last, addition);
+    }
+
+    /// <summary>Whether <see cref="SetSoundApart"/> names the clip of the sound of a video so.</summary>
+    public static bool IsSoundOf(string soundId, string clipId)
+        => soundId.StartsWith(clipId + SoundSuffix, StringComparison.Ordinal)
+           && soundId[(clipId.Length + SoundSuffix.Length)..] is var number
+           && (number.Length == 0 || (number[0] == '-' && int.TryParse(number.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out _)));
+
+    /// <summary>
+    /// Gives the sound of a video a clip of its own, an <c>audio</c> element after the video that plays what the video says, and mutes the video.
+    /// </summary>
+    /// <param name="html">The text of the file.</param>
+    /// <param name="clipId">The id of the video.</param>
+    /// <returns>The text and what was done to it, or null where the video is no whole element with a sound.</returns>
+    public static (string Text, HtmlSoundApart Sound)? SetSoundApart(string html, string clipId)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        HtmlDocument document = HtmlDocument.Parse(html);
+        if (!FindClipElements(document, HtmlCompositionReader.FindRoot(document)).TryGetValue(clipId, out HtmlElement? video)
+            || video is not { Name: "video", EndTagStart: >= 0 }
+            || video.Find("data-has-audio") is not { } hasAudio
+            || HtmlCompositionReader.Read(document).Clips is not { } clips
+            || clips.FirstOrDefault(clip => clip.Id == clipId) is not { Source: { } played })
+        {
+            return null;
+        }
+
+        // Clips that play at the same time are not to share a lane.
+        int lane = Math.Min(clips.Max(clip => clip.TrackIndex ?? 0) + 1, HtmlClipLayers.MaxLane);
+
+        var ids = document.Elements.Select(element => element.GetValue("id")).ToHashSet(StringComparer.Ordinal);
+        string soundId = clipId + SoundSuffix;
+        for (int i = 2; ids.Contains(soundId); i++)
+        {
+            soundId = $"{clipId}{SoundSuffix}-{i}";
+        }
+
+        // A variable that picks the file of the video goes on picking that of its sound, and the src beside it is what is left without one.
+        HtmlElement? file = video.Has("src") || video.Has("data-var-src") ? video : video.Children.FirstOrDefault(child => child.Name == "source");
+        HtmlAttribute? variable = file?.Find("data-var-src");
+        string source = (variable is null ? null : file?.GetValue("src")) ?? played;
+
+        // On a line of its own, as the video is.
+        int line = html.LastIndexOf('\n', Math.Max(0, video.Start - 1)) + 1;
+        string indent = html[line..video.Start];
+        var inserted = new StringBuilder(string.IsNullOrWhiteSpace(indent) && line > 0 ? (line > 1 && html[line - 2] == '\r' ? "\r\n" : "\n") + indent : string.Empty)
+            .Append($"<audio id=\"{EncodeForAttribute(soundId, '"')}\" src=\"{EncodeForAttribute(source, '"')}\"");
+        foreach (HtmlAttribute? found in s_soundAttributes.Select(video.Find).Prepend(variable))
+        {
+            if (found is { } attribute)
+            {
+                inserted.Append(' ').Append(html, attribute.NameStart, attribute.End - attribute.NameStart);
+            }
+        }
+
+        inserted.Append(CultureInfo.InvariantCulture, $" data-track-index=\"{lane}\"></audio>");
+
+        var patches = new PatchSet(html);
+        patches.ReplaceAttribute(hasAudio, "data-has-audio", "false");
+        if (!video.Has("muted"))
+        {
+            int at = video.Attributes[^1].End;
+            patches.Replace(at, at, " muted");
+        }
+
+        patches.Replace(video.End, video.End, inserted.ToString());
+        string text = patches.Apply();
+        return (text, new HtmlSoundApart(clipId, soundId, inserted.ToString(), html[video.Start..video.StartTagEnd], ReadTags(text)[clipId]));
+    }
+
+    /// <summary>Takes back what <see cref="SetSoundApart"/> has done, or returns null where the clip of the sound is no longer as it was made.</summary>
+    public static string? PutSoundBack(string html, HtmlSoundApart sound)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        ArgumentNullException.ThrowIfNull(sound);
+        HtmlDocument document = HtmlDocument.Parse(html);
+        if (!FindClipElements(document, HtmlCompositionReader.FindRoot(document)).TryGetValue(sound.ClipId, out HtmlElement? video)
+            || string.CompareOrdinal(html, video.End, sound.Inserted, 0, sound.Inserted.Length) != 0)
+        {
+            return null;
+        }
+
+        return TakeBack(
+            html.Remove(video.End, sound.Inserted.Length),
+            new[] { sound }.ToLookup(apart => apart.ClipId, apart => (apart.TagBefore, apart.TagAfter), StringComparer.Ordinal)).Text;
     }
 
     /// <summary>Reads the start tag of each clip, by the id of the clip.</summary>

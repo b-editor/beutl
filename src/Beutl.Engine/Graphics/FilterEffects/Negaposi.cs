@@ -47,6 +47,7 @@ public partial class Negaposi : FilterEffect
 
     [Range(0, 100)]
     [Display(Name = nameof(GraphicsStrings.Strength), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Strength { get; } = Property.CreateAnimatable(100f);
 
     public new partial class Resource

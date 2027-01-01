@@ -77,11 +77,13 @@ public partial class ParticleEmitter : Drawable
 
     [Display(Name = nameof(GraphicsStrings.Direction), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_VelocityGroup))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Direction { get; } = Property.CreateAnimatable(-90f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_Spread), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_VelocityGroup))]
     [Range(0, 360)]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Spread { get; } = Property.CreateAnimatable(30f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_Gravity), ResourceType = typeof(GraphicsStrings),
@@ -129,15 +131,18 @@ public partial class ParticleEmitter : Drawable
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_ParticleOpacity), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.ParticleEmitter_VisualGroup))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> ParticleOpacity { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_InitialRotation), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Rotation))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> InitialRotation { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_InitialRotationRandom), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Rotation))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> InitialRotationRandom { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.ParticleEmitter_AngularVelocity), ResourceType = typeof(GraphicsStrings),

@@ -34,6 +34,7 @@ internal static partial class SlippableMedia
         private readonly List<DrawableTimeController> _disabledFlowControllers = new();
         private readonly HashSet<object> _path = new();
         private readonly List<MediaTimeMapping.ControllerLink> _controllers = new();
+        private readonly List<Sound> _sounds = new();
         private readonly SceneLayerSnapshot? _layers;
         private readonly int _sampleRate;
         private readonly HashSet<Element> _consumedPortalElements = new();
@@ -272,6 +273,7 @@ internal static partial class SlippableMedia
         {
             if (_forResize && !referenced && !obj.IsEnabled.Value) return;
             if (!_path.Add(obj)) return;
+            if (obj is Sound heard) _sounds.Add(heard);
             if (inputs != null && obj is SoundGroup or DrawableGroup or DrawableDecorator)
             {
                 foreach (Node child in inputs) CollectNode(child);
@@ -286,7 +288,7 @@ internal static partial class SlippableMedia
                         int sampleRate = obj is Sound ? _sampleRate : 60;
                         AddTarget(new Target(source.OffsetPosition, duration,
                             new MediaTimeMapping(_element, obj, source.Speed ?? Property.CreateValue(100f), _controllers, sampleRate,
-                                duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput), _element.Length.Value));
+                                duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput, [.. _sounds]), _element.Length.Value));
                     }
                     break;
                 case AudioVisualizerDrawable visualizer when ElementStructureService.OwnedSound(visualizer) is { } sound:
@@ -358,6 +360,7 @@ internal static partial class SlippableMedia
                     _paintDepth--;
                 }
             }
+            if (obj is Sound) _sounds.RemoveAt(_sounds.Count - 1);
             _path.Remove(obj);
         }
 

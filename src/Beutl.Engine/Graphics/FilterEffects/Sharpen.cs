@@ -18,6 +18,7 @@ public sealed partial class Sharpen : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Amount), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.Radius), ResourceType = typeof(GraphicsStrings))]
@@ -27,6 +28,7 @@ public sealed partial class Sharpen : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Sharpen_Threshold), Description = nameof(GraphicsStrings.Sharpen_Threshold_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Threshold { get; } = Property.CreateAnimatable(0f);
 
     public new partial class Resource

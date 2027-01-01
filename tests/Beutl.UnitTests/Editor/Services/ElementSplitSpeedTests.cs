@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
+using Beutl.Audio.Effects;
 using Beutl.Composition;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -4786,6 +4787,40 @@ public sealed class ElementSplitSpeedTests
             {
                 Assert.That(samples[..(samples.Length / 2 - 1)], Is.All.Zero);
                 Assert.That(samples[(samples.Length / 2 + 1)..], Is.All.GreaterThan(0f));
+            });
+        });
+
+    // The effect reads the file as closely as 20 ms, so the samples are not the same to the bit. The back piece was 0.25 s off or more (#6843).
+    [TestCase(150f, false, false)]
+    [TestCase(50f, false, false)]
+    [TestCase(150f, true, false)]
+    [TestCase(150f, false, true)]
+    [TestCase(150f, true, true)]
+    public void Split_VisualizerOfAStretchedSound_GoesOnAtTheCut(float speed, bool keyed, bool slow)
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            var stretch = new TimeStretchEffect { Speed = { Value = speed } };
+            if (keyed)
+            {
+                var keys = new KeyFrameAnimation<float>();
+                keys.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100 } });
+                keys.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 300 }, Easing = { Value = new LinearEasing() } });
+                stretch.Speed.SetKeyFrameAnimation(keys);
+            }
+            SourceSound sound = RampSound(source);
+            sound.Effect.Value = stretch;
+            EngineObject[] objects = slow ? [Waveform(sound), new DrawableTimeController { Speed = { Value = 50f } }] : [Waveform(sound)];
+            Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), objects);
+            MediaTime[] times = [.. Enumerable.Range(0, 16).Select(i => MediaTime.FromSeconds(6.3 + (i / 30d))), MediaTime.FromSeconds(8)];
+            float[][] uncut = [.. times.Select(ComposedSamples)];
+
+            _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6.5));
+
+            Assert.Multiple(() =>
+            {
+                for (int i = 0; i < times.Length; i++)
+                    Assert.That(ComposedSamples(times[i]), Is.EqualTo(uncut[i]).Within(0.05f / 12), $"At {times[i]}.");
             });
         });
 

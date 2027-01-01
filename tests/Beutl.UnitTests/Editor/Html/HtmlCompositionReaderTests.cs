@@ -117,6 +117,21 @@ public sealed class HtmlCompositionReaderTests
         Assert.That(composition.Clips.Single().Source, Is.EqualTo(file));
     }
 
+    [TestCase("""data-var-src="clip" src="a.mp4"></video>""")]
+    [TestCase("""><source data-var-src="clip" src="a.mp4"></video>""")]
+    public void The_sound_that_gets_a_clip_of_its_own_goes_on_taking_the_file_of_its_video_from_the_variable(string file)
+    {
+        string page = BoundPage($"<video id=\"a\" data-start=\"0\" data-duration=\"4\" data-has-audio=\"true\" {file}");
+
+        string apart = HtmlCompositionWriter.SetSoundApart(page, "a")!.Value.Text;
+
+        Assert.That(Files(apart), Is.EqualTo(new[] { "bound.mp4", "bound.mp4" }));
+        Assert.That(Files(apart.Replace("bound.mp4\"}", "other.mp4\"}")), Is.EqualTo(new[] { "other.mp4", "other.mp4" }));
+        Assert.That(Files(apart.Replace("bound.mp4\"}", "\"}")), Is.EqualTo(new[] { "a.mp4", "a.mp4" }));
+
+        static string?[] Files(string html) => [.. HtmlCompositionReader.Read(html).Clips.Select(clip => clip.Source)];
+    }
+
     [Test]
     public void The_declaration_that_is_read_is_the_one_that_a_changed_value_is_written_to()
     {

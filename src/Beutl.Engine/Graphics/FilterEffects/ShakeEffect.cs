@@ -32,6 +32,7 @@ public partial class ShakeEffect : FilterEffect
     public IExpressionProperty<float> StrengthY { get; } = Property.CreateAnimatable(50f);
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 
     private void UpdateOffset()

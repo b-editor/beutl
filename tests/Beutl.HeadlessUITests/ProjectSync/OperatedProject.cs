@@ -123,39 +123,52 @@ internal sealed class OperatedProject
         });
         methods.Add<RemoteThreadSendParams, RemoteThreadSent>(write, RemoteThreadWriteMethods.Send, (_, parameters, _) =>
         {
-            Asked.Enqueue(parameters);
             Guid thread = Guid.Parse(parameters.ThreadId), turn = Guid.Parse(parameters.TurnId!);
-            Begin(thread, turn, parameters.Text);
+            // A test that sees that it has asked goes on with the turn that this begins, or with what the others below leave it as.
+            lock (_gate)
+            {
+                Asked.Enqueue(parameters);
+                Begin(thread, turn, parameters.Text);
+            }
             return Task.FromResult(new RemoteThreadSent(turn.ToString("D")));
         });
         methods.Add<RemotePermissionResponseParams, object?>(write, RemoteThreadWriteMethods.RespondPermission, (_, parameters, _) =>
         {
-            Asked.Enqueue(parameters);
             Guid thread = Guid.Parse(parameters.ThreadId);
-            SetState(thread, RemoteAgentState.Working);
-            Tell(new AgentPermissionResolved(thread, GetTurn(thread), DateTimeOffset.UtcNow, parameters.RequestId, parameters.Decision switch
+            lock (_gate)
             {
-                RemotePermissionDecision.AllowOnce => AgentPermissionDecision.AllowOnce,
-                RemotePermissionDecision.AllowAlways => AgentPermissionDecision.AllowAlways,
-                RemotePermissionDecision.RejectAlways => AgentPermissionDecision.RejectAlways,
-                _ => AgentPermissionDecision.RejectOnce,
-            }, WasPresented: true));
+                Asked.Enqueue(parameters);
+                SetState(thread, RemoteAgentState.Working);
+                Tell(new AgentPermissionResolved(thread, GetTurn(thread), DateTimeOffset.UtcNow, parameters.RequestId, parameters.Decision switch
+                {
+                    RemotePermissionDecision.AllowOnce => AgentPermissionDecision.AllowOnce,
+                    RemotePermissionDecision.AllowAlways => AgentPermissionDecision.AllowAlways,
+                    RemotePermissionDecision.RejectAlways => AgentPermissionDecision.RejectAlways,
+                    _ => AgentPermissionDecision.RejectOnce,
+                }, WasPresented: true));
+            }
             return Task.FromResult<object?>(null);
         });
         methods.Add<RemoteQuestionAnswerParams, object?>(write, RemoteThreadWriteMethods.AnswerQuestion, (_, parameters, _) =>
         {
-            Asked.Enqueue(parameters);
             Guid thread = Guid.Parse(parameters.ThreadId);
-            SetState(thread, RemoteAgentState.Working);
-            Tell(new AgentUserQuestionResolved(thread, GetTurn(thread), DateTimeOffset.UtcNow, parameters.RequestId, Answered: true));
+            lock (_gate)
+            {
+                Asked.Enqueue(parameters);
+                SetState(thread, RemoteAgentState.Working);
+                Tell(new AgentUserQuestionResolved(thread, GetTurn(thread), DateTimeOffset.UtcNow, parameters.RequestId, Answered: true));
+            }
             return Task.FromResult<object?>(null);
         });
         methods.Add<RemoteThreadParams, object?>(write, RemoteThreadWriteMethods.CancelTurn, (_, parameters, _) =>
         {
-            Asked.Enqueue(parameters);
             Guid thread = Guid.Parse(parameters.ThreadId);
-            SetState(thread, RemoteAgentState.Idle);
-            Tell(new AgentTurnCancelled(thread, GetTurn(thread), DateTimeOffset.UtcNow));
+            lock (_gate)
+            {
+                Asked.Enqueue(parameters);
+                SetState(thread, RemoteAgentState.Idle);
+                Tell(new AgentTurnCancelled(thread, GetTurn(thread), DateTimeOffset.UtcNow));
+            }
             return Task.FromResult<object?>(null);
         });
         methods.Add<RemoteSurfaceResponseParams, object?>(RemoteThreadWriteMethods.SurfaceCapability, RemoteThreadWriteMethods.RespondSurface, (_, parameters, _) =>

@@ -422,7 +422,11 @@ internal sealed class ElementStructureService : IElementStructureService
     }
 
     private readonly record struct SplitSource(
-        ISplittable Source, MediaTime PositionAtCut, MediaTime ContextAtCut, bool Supported, MediaTime? ClockAtCut = null);
+        ISplittable Source, MediaTime PositionAtCut, MediaTime ContextAtCut, bool Supported, MediaTime? ClockAtCut = null)
+    {
+        // When the key frames of a sound that is heard through a Time Stretch effect are read at the cut.
+        public MediaTime[] KeyFrameTimes { get; init; } = [];
+    }
 
     // What an element plays at a cut. Contents is what its time controllers play, null where that is not known. Durations keeps the
     // length of each file, so that it is read once.
@@ -447,10 +451,14 @@ internal sealed class ElementStructureService : IElementStructureService
             .DistinctBy(static cut => (cut.Controller, cut.IsFront))];
         foreach (ISplittable splittable in splittables)
         {
-            if (!targets.TryGetValue(splittable, out SlippableMedia.Target? target) || !target.IsMappingSupported
-                || target.AtMoment(forwardDuration) is not { } atCut)
+            targets.TryGetValue(splittable, out SlippableMedia.Target? target);
+            MediaTime[] keyFrameTimes = [.. KeyFrameTimesAt(target, forwardDuration).Select(static item => item.Time)];
+            if (target is not { IsMappingSupported: true } || target.AtMoment(forwardDuration) is not { } atCut)
             {
-                sources.Add(new(splittable, MediaTime.Zero, MediaTime.Zero, false, ClockAt(target, forwardDuration)));
+                sources.Add(new(splittable, MediaTime.Zero, MediaTime.Zero, false, ClockAt(target, forwardDuration))
+                {
+                    KeyFrameTimes = keyFrameTimes,
+                });
                 continue;
             }
 
@@ -458,7 +466,10 @@ internal sealed class ElementStructureService : IElementStructureService
                 splittable,
                 atCut.SourcePosition(forwardDuration),
                 atCut.ContextTime(forwardDuration),
-                true));
+                true)
+            {
+                KeyFrameTimes = keyFrameTimes,
+            });
         }
 
         return new(sources, contentsAtCut, [.. controllers], durations);
@@ -467,6 +478,9 @@ internal sealed class ElementStructureService : IElementStructureService
     // The time of the source's own clock, which its time controllers tell even where the source plays by an expression.
     private static MediaTime? ClockAt(SlippableMedia.Target? target, MediaTime localTime)
         => target is { HasClock: true } && target.AtMoment(localTime) is { } moment ? moment.ContextTime(localTime) : null;
+
+    private static List<(IKeyFrameAnimation Animation, MediaTime Time)> KeyFrameTimesAt(SlippableMedia.Target? target, MediaTime localTime)
+        => target is { HasClock: true } && target.AtMoment(localTime) is { } moment ? moment.Mapping.GetKeyFrameTimes(localTime) : [];
 
     internal static Dictionary<ISplittable, SlippableMedia.Target> CollectSplitTargets(
         Element element, IReadOnlyList<ISplittable> splittables, SplitBatch? batch, DecoderRegistry decoders)
@@ -561,6 +575,15 @@ internal sealed class ElementStructureService : IElementStructureService
         for (int i = 0; i < copies.Count; i++)
         {
             SplitSource source = sources[i];
+            List<(IKeyFrameAnimation Animation, MediaTime Time)> keyFrameTimes = source.KeyFrameTimes.Length == 0 ? []
+                : KeyFrameTimesAt(backTargets.GetValueOrDefault(copies[i]), MediaTime.Zero);
+            bool isStretched = keyFrameTimes.Count > 0 && keyFrameTimes.Count == source.KeyFrameTimes.Length;
+            if (isStretched)
+            {
+                foreach (((IKeyFrameAnimation animation, MediaTime start), MediaTime cut) in keyFrameTimes.Zip(source.KeyFrameTimes))
+                    shifted |= ShiftLocalKeyFrames(animation, start - cut + forwardDuration, applied);
+            }
+
             if (!source.Supported || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
                 || backTarget.AtMoment(MediaTime.Zero) is not { } atStart)
                 continue;
@@ -568,7 +591,7 @@ internal sealed class ElementStructureService : IElementStructureService
             MediaTime additional = atStart.ContextTime(MediaTime.Zero) - source.ContextAtCut + forwardDuration;
             // An outer copy already shifted the key frames under it; apply only the
             // difference so a nested copy ends at its own net shift.
-            shifted |= ShiftLocalKeyFrames(copies[i], additional, applied);
+            if (!isStretched) shifted |= ShiftLocalKeyFrames(copies[i], additional, applied);
             if (copies[i] is Drawable drawable)
                 RecordDuration(drawable.FilterEffect.Value, forwardDuration - additional);
             supported[i] = true;

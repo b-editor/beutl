@@ -28,6 +28,7 @@ public sealed partial class EdgeDetection : FilterEffect
     [Display(Name = nameof(GraphicsStrings.EdgeDetection_Threshold), Description = nameof(GraphicsStrings.EdgeDetection_Threshold_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Threshold { get; } = Property.CreateAnimatable(10f);
 
     /// <summary>
@@ -38,6 +39,7 @@ public sealed partial class EdgeDetection : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Strength), Description = nameof(GraphicsStrings.EdgeDetection_Strength_Description),
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Strength { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.Color), ResourceType = typeof(GraphicsStrings))]

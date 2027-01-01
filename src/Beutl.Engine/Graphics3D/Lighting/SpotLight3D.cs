@@ -37,6 +37,7 @@ public partial class SpotLight3D : Light3D
     [Display(Name = nameof(GraphicsStrings.SpotLight3D_InnerConeAngle), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 90f)]
     [NumberStep(1, 0.1)]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> InnerConeAngle { get; } = Property.CreateAnimatable(12.5f);
 
     /// <summary>
@@ -46,6 +47,7 @@ public partial class SpotLight3D : Light3D
     [Display(Name = nameof(GraphicsStrings.SpotLight3D_OuterConeAngle), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 90f)]
     [NumberStep(1, 0.1)]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> OuterConeAngle { get; } = Property.CreateAnimatable(17.5f);
 
     /// <summary>
