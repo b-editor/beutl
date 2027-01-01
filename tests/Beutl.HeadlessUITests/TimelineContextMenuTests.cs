@@ -57,7 +57,7 @@ public sealed class TimelineContextMenuTests
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
             Strings.Split, Strings.SplitByCurrentFrame, null,
-            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
+            Strings.Cut, Strings.Copy, Strings.Paste, Strings.Duplicate, Strings.Delete, null,
             Strings.AddMarker, null,
             Strings.Group_Make, GraphicsStrings.ClipTransition, Strings.TrackMatte, Strings.Follow, null,
             Strings.RenameMenu, Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
@@ -67,7 +67,7 @@ public sealed class TimelineContextMenuTests
             Is.EqualTo(new[] { (Strings.Element_Enabled, true), (Strings.Lock, false) }));
         Assert.That(ItemsWithIcon(menu), Is.EqualTo(new[]
         {
-            Strings.Split, Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.AddMarker,
+            Strings.Split, Strings.Cut, Strings.Copy, Strings.Paste, Strings.Duplicate, Strings.Delete, Strings.AddMarker,
             Strings.Group_Make, GraphicsStrings.ClipTransition, Strings.RenameMenu, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
         }));
         FAMenuFlyoutItem duplicate = FindItem(menu, Strings.Duplicate);
@@ -97,7 +97,7 @@ public sealed class TimelineContextMenuTests
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
             Strings.Split, null,
-            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
+            Strings.Cut, Strings.Copy, Strings.Paste, Strings.Duplicate, Strings.Delete, null,
             Strings.Group_Make, Strings.Element_Link, Strings.CollectIntoScene, Strings.AlignTime, Strings.TrackMatte, Strings.Follow, null,
             Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
@@ -214,7 +214,7 @@ public sealed class TimelineContextMenuTests
 
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
-            Strings.Copy, null,
+            Strings.Copy, Strings.Paste, null,
             Strings.Lock, Strings.Element_Thumbnails, null,
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
         }));
