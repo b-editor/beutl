@@ -38,6 +38,9 @@ on:
         type: string
         default: 'beutl-{0}-standalone-{1}'
 
+permissions:
+  contents: read
+
 jobs:
   build-executable:
     runs-on: ubuntu-latest

@@ -7,7 +7,7 @@ namespace Beutl.Audio.Graph;
 internal sealed class AudioSpeedMapping : IDisposable
 {
     private readonly SpeedIntegrator _integrator;
-    private readonly Func<float, float>? _normalize;
+    private readonly Func<float, float> _normalize;
     private readonly double? _minimumSpeedFallback;
     private bool _hasLastAnimatedSpeed;
     private int _configuredSampleRate;
@@ -20,11 +20,16 @@ internal sealed class AudioSpeedMapping : IDisposable
     private readonly record struct FiniteEndKey(KeyFrameAnimation<float> Animation, int Version, int SampleRate,
         double InputEnd, MediaTime OwnerStart, bool GlobalClock);
 
+    // Without a policy of its own, a speed below zero, which an overshooting easing can give, stands still.
     public AudioSpeedMapping(Func<float, float>? normalize = null, double? minimumSpeedFallback = null)
     {
-        _normalize = normalize;
+        _normalize = normalize ?? (static percent => percent > 0 ? percent : 0f);
         _minimumSpeedFallback = minimumSpeedFallback;
-        _integrator = new SpeedIntegrator(Invalidate) { SpeedTransform = normalize };
+        _integrator = new SpeedIntegrator(Invalidate)
+        {
+            SpeedTransform = _normalize,
+            KeepsNonNegativeSpeeds = normalize is null
+        };
     }
 
     public IProperty<float>? Speed { get; set; }
@@ -114,7 +119,7 @@ internal sealed class AudioSpeedMapping : IDisposable
         => AnimationSampler.GetOwnerStart(Speed!) + (animation.UseGlobalClock.Value ? PreviewStartDelta : MediaTime.Zero);
 
     public void AcknowledgeChanges() => IsInvalidated = false;
-    private float Normalize(float percent) => _normalize?.Invoke(percent) ?? percent;
+    private float Normalize(float percent) => _normalize(percent);
 
     public MediaTime MapOutputTimeToSource(MediaTime time)
     {

@@ -97,6 +97,17 @@ internal sealed class SceneInputChoicesViewModel : IDisposable
                     .. pen.Brush.Value is SolidColorBrush color ? CreateRow(color, color.Color, stroke.HeaderWithoutUnit, services) : [],
                     .. CreateRow(pen, pen.Thickness, null, services),
                 ];
+            // Properties that stand apart in the panel are choices of their own, unless one input still drives them together.
+            case PropertyEditorViewModel { EditedProperties.Count: > 1 } joined
+                when joined.IsSeparated && SceneInputOperations.FindFollowed(joined.EngineProperties) is null:
+                return
+                [
+                    .. from property in joined.EngineProperties
+                       where property.GetOwnerObject() is EngineObject
+                       from row in CreateRow((EngineObject)property.GetOwnerObject()!, property, null, services)
+                       where row is not IOptionalEditor { HasContent.Value: false }
+                       select row,
+                ];
             case PropertyEditorViewModel row:
                 return [row];
             default:

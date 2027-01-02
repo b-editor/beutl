@@ -60,6 +60,7 @@ internal sealed partial class VectorFieldPanel : Panel
     // Of the last texts, as each layout asks for the same ones in both of its passes.
     private readonly Dictionary<(string Text, Typeface Typeface, double Size), double> _widths = [];
     private TextBlock? _label;
+    private FieldAccessory? _accessory;
     private VectorLetters? _letters;
     private NumberPlace[] _places = [];
     // Where the text of the first number starts, which can be further in than its place.
@@ -133,6 +134,27 @@ internal sealed partial class VectorFieldPanel : Panel
     // After the pointer, the focus or the values have changed which numbers light up or how they read.
     internal void UpdateNumbers() => InvalidateMeasure();
 
+    internal void SetAccessory(Control? accessory)
+    {
+        if (ReferenceEquals(_accessory?.Child, accessory)) return;
+
+        if (_accessory is not null)
+        {
+            _accessory.Child = null;
+            LogicalChildren.Remove(_accessory);
+            VisualChildren.Remove(_accessory);
+        }
+
+        _accessory = FieldAccessory.Hold(accessory);
+        if (_accessory is not null)
+        {
+            LogicalChildren.Add(_accessory);
+            VisualChildren.Add(_accessory);
+        }
+
+        InvalidateMeasure();
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         GetColumns(this)?.Remove(this);
@@ -169,6 +191,7 @@ internal sealed partial class VectorFieldPanel : Panel
         foreach (Control part in _separators.Concat<Control>(_mixedTexts).Concat(_lights))
             part.Measure(unbounded);
         _label?.Measure(unbounded);
+        _accessory?.Measure(unbounded);
         return new Size(availableSize.Width, height);
     }
 
@@ -202,6 +225,7 @@ internal sealed partial class VectorFieldPanel : Panel
         }
 
         _label?.Arrange(new Rect(LabelStart(), 0, _label.DesiredSize.Width, height));
+        _accessory?.Place(AccessoryEnd(), height, HasAccessoryRoom());
         double end = Menu.DesiredSize.Width;
         Menu.Arrange(new Rect(finalSize.Width - end, 0, end, height));
         return finalSize;
@@ -370,6 +394,12 @@ internal sealed partial class VectorFieldPanel : Panel
             ? _name
             : Math.Max(Math.Min(_name, _places[0].Start), 0);
 
+    // The start of the place of the first number, whose light can begin before its text. It stays whether the light shows or not.
+    private double AccessoryEnd() => _places[0].Start;
+
+    private bool HasAccessoryRoom()
+        => !IsNarrow && Editor is not { EditedNumber: >= 0 } && FieldAccessory.Fits(_name - NameMarginSlack, AccessoryEnd());
+
     private double LabelStart() => _name - NameMargin + LabelGap;
 
     private double LabelEnd() => LabelStart() + TextWidth(_label?.Text, (TextBox)Box(0)) + LabelGap;
@@ -429,7 +459,11 @@ internal sealed partial class VectorFieldPanel : Panel
 
         _label ??= AddText("TextPrimaryBrush");
         _label.Text = names;
-        _label.IsVisible = names is not null && LabelEnd() <= _firstNumber - LightPadding;
+        // The button stays where it is, so that the pointer can reach it from the numbers.
+        double limit = _accessory is not null && HasAccessoryRoom()
+            ? FieldAccessory.Left(AccessoryEnd()) + LabelGap
+            : _firstNumber - LightPadding;
+        _label.IsVisible = names is not null && LabelEnd() <= limit;
     }
 
     private TextBlock AddText(string brush)

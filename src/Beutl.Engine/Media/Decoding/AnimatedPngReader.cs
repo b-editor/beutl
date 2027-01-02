@@ -4,15 +4,22 @@ using Beutl.Graphics;
 using Beutl.Media.Decoding.APNG;
 using Beutl.Media.Decoding.APNG.Chunks;
 using Beutl.Media.Source;
+using Beutl.Utilities;
 using SkiaSharp;
 
 namespace Beutl.Media.Decoding;
 
 public class AnimatedPngReader : MediaReader
 {
+    // Delays given as unrelated fractions can share only a grid far finer than any display.
+    private const long FinestFrameRate = 1000;
+
     private APNG.APNG _apng;
     private readonly int _frameCount;
-    private readonly Rational _cycleDuration;
+    // Where each frame ends within one cycle, and how long one sampled frame lasts, in the same ticks.
+    private readonly long[] _frameEnds;
+    private readonly long _interval;
+    private readonly long _cycleDuration;
     private FrameCache? _lastFrame;
 
     public AnimatedPngReader(string file)
@@ -22,23 +29,45 @@ public class AnimatedPngReader : MediaReader
         if (_apng.IsSimplePNG)
             throw new NotSupportedException("The file is not an animated PNG.");
 
-        var duration = new Rational(0, 1);
-        foreach (var frame in _apng.Frames)
+        _frameCount = _apng.Frames.Length;
+        _frameEnds = new long[_frameCount];
+        var size = new PixelSize(_apng.IHDRChunk.Width, _apng.IHDRChunk.Height);
+        if (_frameCount == 0)
         {
-            if (frame.fcTLChunk == null)
-                continue;
-
-            duration += FrameDelay(frame.fcTLChunk);
+            VideoInfo = new VideoStreamInfo("APNG", Rational.Zero, size, Rational.Zero);
+            return;
         }
 
-        VideoInfo = new VideoStreamInfo(
-            "APNG",
-            duration,
-            new PixelSize(_apng.IHDRChunk.Width, _apng.IHDRChunk.Height),
-            new Rational(_apng.Frames.Length * duration.Denominator, duration.Numerator)
-        );
-        _frameCount = _apng.Frames.Length;
-        _cycleDuration = duration;
+        Rational[] delays = [.. _apng.Frames.Select(frame => FrameDelay(frame.fcTLChunk!).Simplify())];
+        if (TryFindGrid(delays, out long ticksPerSecond, out _interval))
+        {
+            for (int i = 0; i < _frameCount; i++)
+            {
+                _cycleDuration += delays[i].Numerator * (ticksPerSecond / delays[i].Denominator);
+                _frameEnds[i] = _cycleDuration;
+            }
+
+            VideoInfo = new VideoStreamInfo("APNG", _cycleDuration / _interval, size,
+                new Rational(ticksPerSecond, _interval).Simplify());
+        }
+        else
+        {
+            // Boundaries are kept to the microsecond and sampled every millisecond.
+            const long TicksPerMillisecond = 1000;
+            ticksPerSecond = FinestFrameRate * TicksPerMillisecond;
+            _interval = TicksPerMillisecond;
+            double end = 0;
+            for (int i = 0; i < _frameCount; i++)
+            {
+                end += delays[i].ToDouble();
+                _frameEnds[i] = (long)Math.Round(end * ticksPerSecond);
+            }
+
+            _cycleDuration = Math.Max(_frameEnds[^1], 1);
+            _frameEnds[^1] = _cycleDuration;
+            VideoInfo = new VideoStreamInfo("APNG", (_cycleDuration + _interval - 1) / _interval, size,
+                new Rational(FinestFrameRate));
+        }
     }
 
     public override VideoStreamInfo VideoInfo { get; }
@@ -48,6 +77,8 @@ public class AnimatedPngReader : MediaReader
     public override bool HasVideo => true;
 
     public override bool HasAudio => false;
+
+    internal int DecodedFrameCount { get; private set; }
 
     // A zero numerator plays the frame as fast as possible, timed here as 1 ms; a zero denominator means
     // hundredths of a second, as the APNG specification defines.
@@ -59,54 +90,47 @@ public class AnimatedPngReader : MediaReader
             : new Rational(chunk.DelayNum, delayDen);
     }
 
-    // Returns the frame shown at the given time, or -1 when there is none.
-    private int FindFrameIndex(Rational seconds)
+    // Finds the coarsest grid that includes every frame boundary, even after a long hold. False when unrelated
+    // delays make that grid finer than FinestFrameRate.
+    private static bool TryFindGrid(Rational[] delays, out long ticksPerSecond, out long interval)
     {
-        if (_cycleDuration <= new Rational(0, 1))
+        ticksPerSecond = 1;
+        interval = 0;
+        bool uniform = true;
+        foreach (Rational delay in delays)
         {
+            uniform &= delay == delays[0];
+            ticksPerSecond = MathUtilities.LeastCommonDenominator(ticksPerSecond, delay.Denominator);
+            if (ticksPerSecond > 1_000_000_000)
+                return false;
+        }
+
+        foreach (Rational delay in delays)
+        {
+            interval = MathUtilities.GreatestCommonDivisor(
+                interval, delay.Numerator * (ticksPerSecond / delay.Denominator));
+        }
+
+        return uniform || interval * FinestFrameRate >= ticksPerSecond;
+    }
+
+    // Returns the frame shown at the given sample, or -1 when there is none.
+    private int FindFrameIndex(int frame)
+    {
+        if (frame < 0 || _cycleDuration <= 0)
             return -1;
-        }
 
+        long time = frame * _interval;
+        // NumPlays == 0 loops forever.
         uint numPlays = _apng.acTLChunk!.NumPlays;
-        Rational effective = seconds;
+        if (numPlays != 0 && time / _cycleDuration >= numPlays)
+            return -1;
 
-        if (numPlays != 0)
-        {
-            Rational fullDuration = _cycleDuration * (long)numPlays;
-            if (effective >= fullDuration)
-            {
-                return -1;
-            }
-        }
-
-        // Wrap into one cycle so that NumPlays == 0, which loops forever, still finds a frame.
-        while (effective >= _cycleDuration)
-        {
-            effective -= _cycleDuration;
-        }
-
-        Rational accumulated = new Rational(0, 1);
+        long effective = time % _cycleDuration;
         for (int i = 0; i < _frameCount; i++)
         {
-            var f = _apng.Frames[i];
-            if (f.fcTLChunk == null) continue;
-
-            if (effective <= accumulated)
-            {
+            if (effective < _frameEnds[i])
                 return i;
-            }
-
-            accumulated += FrameDelay(f.fcTLChunk);
-        }
-
-        // wrap 後でもヒットしない（端数などで最終フレーム超えと判定された）場合は
-        // 1 巡の最終 fcTL フレームを返す。
-        for (int i = _frameCount - 1; i >= 0; i--)
-        {
-            if (_apng.Frames[i].fcTLChunk != null)
-            {
-                return i;
-            }
         }
 
         return -1;
@@ -116,9 +140,7 @@ public class AnimatedPngReader : MediaReader
     {
         image = null;
 
-        var seconds = new Rational(frame * VideoInfo.FrameRate.Denominator, VideoInfo.FrameRate.Numerator);
-
-        int detectedFrame = FindFrameIndex(seconds);
+        int detectedFrame = FindFrameIndex(frame);
         if (detectedFrame == -1)
             return false;
 
@@ -128,82 +150,118 @@ public class AnimatedPngReader : MediaReader
             return true;
         }
 
-        var bitmap = RenderBitmap(detectedFrame);
-        var disposeOp = _apng.Frames[detectedFrame].fcTLChunk!.DisposeOp;
-        // 古いキャッシュは新しいフレームで上書きする前に必ず Dispose する。
-        // 抜けていると進むたびに数 MB の SKBitmap がリークする。
+        FrameCache rendered = RenderFrame(detectedFrame);
         _lastFrame?.Dispose();
-        if (disposeOp != DisposeOps.APNGDisposeOpBackground)
-        {
-            _lastFrame = new FrameCache(bitmap, detectedFrame);
-        }
-        else
-        {
-            _lastFrame = null;
-        }
+        _lastFrame = rendered;
 
-        image = Ref<Bitmap>.Create(Bitmap.FromFixedLayout(bitmap.Copy()));
+        image = Ref<Bitmap>.Create(Bitmap.FromFixedLayout(rendered.Bitmap.Copy()));
         return true;
     }
 
-    private SKBitmap RenderBitmap(int index)
+    // Composes the frames in order on a canvas that starts transparent, going on from the cached frame when it lies
+    // before this one and still shows in it.
+    private FrameCache RenderFrame(int index)
     {
         if (index < 0 || index >= _frameCount)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        var stack = new Stack<(Frame, int)>();
-        for (int i = index; i >= 0; i--)
+        FrameCache? cached = _lastFrame is { } last && last.Index < index ? last : null;
+        int first = cached is null ? 0 : cached.Index + 1;
+        // A frame that replaces the whole canvas hides everything before it.
+        for (int i = index; i > 0 && i >= first; i--)
         {
-            var info = _apng.Frames[i];
-            if (i != index && info.fcTLChunk!.DisposeOp == DisposeOps.APNGDisposeOpBackground)
-                break;
-
-            stack.Push((info, i));
-
-            if (_lastFrame is not null &&
-                _lastFrame.Index == i)
+            if (ReplacesCanvas(_apng.Frames[i].fcTLChunk!, i, index))
             {
-                break;
-            }
-
-            if (info.fcTLChunk!.BlendOp == BlendOps.APNGBlendOpSource)
-            {
+                first = i;
+                cached = null;
                 break;
             }
         }
 
-        var frameBitmap =
-            new SKBitmap(new SKImageInfo(VideoInfo.FrameSize.Width, VideoInfo.FrameSize.Height, SKColorType.Bgra8888));
-        using var canvas = new SKCanvas(frameBitmap);
-        using var paint = new SKPaint();
-        foreach ((Frame info, int i) in stack)
+        SKBitmap canvasBitmap;
+        if (cached is not null)
         {
-            var fcTL = info.fcTLChunk!;
-            paint.BlendMode = fcTL.BlendOp == BlendOps.APNGBlendOpOver
-                ? SKBlendMode.SrcOver
-                : SKBlendMode.Src;
-
-            if (_lastFrame is not null &&
-                _lastFrame.Index == i)
-            {
-                canvas.DrawBitmap(
-                    _lastFrame.Bitmap,
-                    SKRect.Create(fcTL.XOffset, fcTL.YOffset, fcTL.Width, fcTL.Height),
-                    SKSamplingOptions.Default,
-                    paint);
-                continue;
-            }
-
-            using var tmp = SKBitmap.Decode(info.GetStream());
-
-            canvas.DrawBitmap(
-                tmp,
-                SKRect.Create(fcTL.XOffset, fcTL.YOffset, fcTL.Width, fcTL.Height),
-                SKSamplingOptions.Default,
-                paint);
+            canvasBitmap = (cached.Previous ?? cached.Bitmap).Copy();
+        }
+        else
+        {
+            canvasBitmap = new SKBitmap(new SKImageInfo(VideoInfo.FrameSize.Width, VideoInfo.FrameSize.Height, SKColorType.Bgra8888));
+            canvasBitmap.Erase(SKColors.Transparent);
         }
 
-        return frameBitmap;
+        SKBitmap? previous = null;
+        try
+        {
+            using var canvas = new SKCanvas(canvasBitmap);
+            using var paint = new SKPaint();
+            if (cached is not null && DisposalOf(cached.Index) == DisposeOps.APNGDisposeOpBackground)
+                ClearArea(canvas, _apng.Frames[cached.Index].fcTLChunk!);
+
+            for (int i = first; i <= index; i++)
+            {
+                Frame info = _apng.Frames[i];
+                fcTLChunk fcTL = info.fcTLChunk!;
+                DisposeOps disposal = DisposalOf(i);
+                if (disposal == DisposeOps.APNGDisposeOpPrevious)
+                {
+                    // The next frame starts from this canvas as it is.
+                    if (i < index)
+                        continue;
+
+                    canvas.Flush();
+                    previous = canvasBitmap.Copy();
+                }
+
+                using MemoryStream stream = info.GetStream();
+                using SKBitmap decoded = SKBitmap.Decode(stream)
+                    ?? throw new InvalidDataException($"Failed to decode frame {i}.");
+                DecodedFrameCount++;
+                paint.BlendMode = fcTL.BlendOp == BlendOps.APNGBlendOpOver ? SKBlendMode.SrcOver : SKBlendMode.Src;
+                canvas.DrawBitmap(decoded, fcTL.XOffset, fcTL.YOffset, SKSamplingOptions.Default, paint);
+
+                if (i < index && disposal == DisposeOps.APNGDisposeOpBackground)
+                    ClearArea(canvas, fcTL);
+            }
+
+            return new FrameCache(canvasBitmap, previous, index);
+        }
+        catch
+        {
+            canvasBitmap.Dispose();
+            previous?.Dispose();
+            throw;
+        }
+    }
+
+    // There is nothing before the first frame to go back to, so the specification has it cleared.
+    private DisposeOps DisposalOf(int index)
+    {
+        DisposeOps disposal = _apng.Frames[index].fcTLChunk!.DisposeOp;
+        return index == 0 && disposal == DisposeOps.APNGDisposeOpPrevious ? DisposeOps.APNGDisposeOpBackground : disposal;
+    }
+
+    private bool ReplacesCanvas(fcTLChunk fcTL, int i, int index)
+    {
+        if (fcTL.XOffset != 0 || fcTL.YOffset != 0
+            || fcTL.Width < VideoInfo.FrameSize.Width || fcTL.Height < VideoInfo.FrameSize.Height)
+        {
+            return false;
+        }
+
+        DisposeOps disposal = DisposalOf(i);
+        if (disposal == DisposeOps.APNGDisposeOpPrevious)
+            return false;
+
+        return fcTL.BlendOp == BlendOps.APNGBlendOpSource
+            || (i < index && disposal == DisposeOps.APNGDisposeOpBackground);
+    }
+
+    private static void ClearArea(SKCanvas canvas, fcTLChunk fcTL)
+    {
+        canvas.Save();
+        canvas.ClipRect(SKRect.Create(fcTL.XOffset, fcTL.YOffset, fcTL.Width, fcTL.Height));
+        canvas.Clear(SKColors.Transparent);
+        canvas.Restore();
     }
 
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
@@ -220,11 +278,13 @@ public class AnimatedPngReader : MediaReader
         _lastFrame = null;
     }
 
-    private record FrameCache(SKBitmap Bitmap, int Index) : IDisposable
+    // Previous is the canvas that a frame disposed of by going back leaves behind.
+    private record FrameCache(SKBitmap Bitmap, SKBitmap? Previous, int Index) : IDisposable
     {
         public void Dispose()
         {
             Bitmap.Dispose();
+            Previous?.Dispose();
         }
     }
 }

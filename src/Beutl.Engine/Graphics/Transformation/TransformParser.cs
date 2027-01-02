@@ -275,6 +275,17 @@ internal static class TransformParser
                 continue;
             }
 
+            // Matrix.ToString writes very small and very large values with an exponent, such as 1.13E-13.
+            if (i > 0 && c is 'e' or 'E')
+            {
+                if (i + 1 < part.Length && part[i + 1] == '+')
+                {
+                    i++;
+                }
+
+                continue;
+            }
+
             unitIndex = i;
             break;
         }

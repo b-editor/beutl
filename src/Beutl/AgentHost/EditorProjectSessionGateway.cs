@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.VersionControl;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -222,6 +223,7 @@ public sealed class EditorProjectSessionGateway(
     // The scenes keep their IDs, and the undo history ends. The name is that of the file, without its extension.
     internal async Task<ProjectSessionResult> RenameProjectAsync(IEditingSession session, string name)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             Project project = RequireRenamable(session);
@@ -229,14 +231,20 @@ public sealed class EditorProjectSessionGateway(
             if (Path.GetFileNameWithoutExtension(file) == name) return AttachToOpenProject(project);
 
             var refusal = new RenameRefusal();
-            string? renamed = await new ProjectDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
-                .RenameAsync(file);
+            using var turns = new TurnsKeptThroughRename(projectService, editorService, file, requestProject);
+            string? renamed = await new ProjectDiskRename(projectService, editorService, refusal)
+            {
+                PromptNewNameAsync = _ => Task.FromResult<string?>(name),
+                Renamed = turns.Follow,
+                FilesMoved = turns.MoveScenes,
+            }.RenameAsync(file);
             return await OpenProjectAsync(renamed ?? throw await RefuseRenameAsync(refusal, file, file));
         });
     }
 
     internal async Task<(Scene Scene, ProjectSessionResult Opened)> RenameSceneAsync(IEditingSession session, string name)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             Project project = RequireRenamable(session);
@@ -246,13 +254,72 @@ public sealed class EditorProjectSessionGateway(
             if (Path.GetFileNameWithoutExtension(sceneFile) == name) return (scene, AttachToOpenProject(project));
 
             var refusal = new RenameRefusal();
-            string? renamed = await new SceneDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
-                .RenameAsync(project, scene);
+            using var turns = new TurnsKeptThroughRename(projectService, editorService, file, requestProject);
+            string? renamed = await new SceneDiskRename(projectService, editorService, refusal)
+            {
+                PromptNewNameAsync = _ => Task.FromResult<string?>(name),
+                FilesMoved = turns.MoveScenes,
+            }.RenameAsync(project, scene);
             if (renamed is null) throw await RefuseRenameAsync(refusal, file, sceneFile);
 
             ProjectSessionResult opened = await OpenProjectAsync(file);
             return (opened.Project.Items.OfType<Scene>().First(item => item.Id.Value == id), opened);
         });
+    }
+
+    // The turns of a project's agents go on when one of them renames it or one of its scenes. A project in the background is closed
+    // from the end of the rename until it is loaded again, and would otherwise count as left.
+    private sealed class TurnsKeptThroughRename : IDisposable
+    {
+        private readonly EditorService _editors;
+        private readonly AgentThreadSessionHub? _turns;
+        private string _file;
+
+        public TurnsKeptThroughRename(ProjectService projects, EditorService editors, string file, string? requestProject)
+        {
+            (_editors, _file) = (editors, file);
+            if (requestProject is not null && FilePathComparison.AreSameCanonicalPath(requestProject, file))
+                _turns = editors.AgentWorkspaceHost?.ThreadSessions;
+            _turns?.SetReopening(_file, true, scene => FindSceneEditor(projects, editors, _file, scene));
+        }
+
+        // A scene's Agent tab can come back later than the project, or not at all.
+        private static (bool Exists, IEditorContext? Editor) FindSceneEditor(
+            ProjectService projects, EditorService editors, string file, Uri sceneFile)
+        {
+            if (projects.Sessions.Find(file)?.Project is not { } project)
+                return (true, null);
+            Scene? scene = project.Items.OfType<Scene>().FirstOrDefault(item => Equals(item.Uri, sceneFile))
+                ?? project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri is { IsAbsoluteUri: true, IsFile: true }
+                    && sceneFile is { IsAbsoluteUri: true, IsFile: true }
+                    && FilePathComparison.AreSameCanonicalPath(item.Uri.LocalPath, sceneFile.LocalPath));
+            if (scene is null)
+                return (false, null);
+            if (projects.IsTransitionAffecting(project))
+                return (true, null);
+
+            return editors.GetOrCreateBackgroundTabItem(scene)?.Context.Value is EditViewModel { IsDisposingOrDisposed: false } editor
+                && ReferenceEquals(editor.Scene, scene)
+                ? (true, editor) : (true, null);
+        }
+
+        public void Follow(string file, string renamed)
+        {
+            if (_turns is null) return;
+            _turns.FollowRename(file, renamed);
+            _file = renamed;
+            _turns.SetReopening(_file, true);
+        }
+
+        public void MoveScenes(Func<string, string?> map) => _turns?.MoveScenes(_file, map);
+
+        public void Dispose()
+        {
+            if (_turns is null) return;
+            _turns.SetReopening(_file, false);
+            // What could not be opened again is left after all, before a message that waited for it is sent.
+            _editors.StopTurnsOfProjectsNotLoaded?.Invoke();
+        }
     }
 
     // A refused rename can have closed the project already, and opens only the shown one again.

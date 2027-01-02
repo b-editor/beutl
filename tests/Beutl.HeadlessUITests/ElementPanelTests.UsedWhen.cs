@@ -93,10 +93,16 @@ public sealed partial class ElementPanelTests
 
         emitter.EmitterShape.Value = EmitterShape.Box;
         HeadlessTestHelpers.Render(3);
-        Assert.That(Sizes(), Is.EqualTo(new[] { GraphicsStrings.ParticleEmitter_EmitterWidth, GraphicsStrings.ParticleEmitter_EmitterHeight }));
+        Assert.That(Sizes(), Is.EqualTo(new[] { GraphicsStrings.ParticleEmitter_EmitterSize }));
 
         string[] Sizes()
-            => [.. panel.FieldNames(0).Where(name => name == GraphicsStrings.ParticleEmitter_EmitterWidth || name == GraphicsStrings.ParticleEmitter_EmitterHeight)];
+            => [.. panel.View.GetVisualDescendants().OfType<PropertyEditor>()
+                .Where(editor => editor.IsEffectivelyVisible)
+                .Select(editor => editor.FieldName)
+                .OfType<string>()
+                .Where(name => name == GraphicsStrings.ParticleEmitter_EmitterSize
+                    || name == GraphicsStrings.ParticleEmitter_EmitterWidth
+                    || name == GraphicsStrings.ParticleEmitter_EmitterHeight)];
     }
 
     private static RectShape WithEffect(FilterEffect effect)

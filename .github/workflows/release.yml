@@ -15,8 +15,7 @@ on:
         default: true
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   determine-version:
@@ -85,6 +84,8 @@ jobs:
   create-release:
     if: ${{ github.event_name == 'push' || github.event.inputs['dry-run'] != 'true' }}
     needs: [ determine-version, build-executable, build-windows-installer, build-debian-package, build-flatpak-package, build-nuget, build-app-bundle ]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1

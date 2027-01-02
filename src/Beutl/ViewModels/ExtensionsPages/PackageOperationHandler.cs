@@ -65,46 +65,60 @@ internal class PackageOperationHandler
 
     // Called before installed extensions load and projects reopen. Activation publishes the new
     // registration only after the extension has loaded, so a failure leaves the old version available.
-    internal async Task<bool> TryApplyStagedExtensionUpdateAsync(PackageIdentity installed, NuGetVersion host, Func<Task> loadPreceding)
+    internal Task<bool> TryApplyStagedExtensionUpdateAsync(PackageIdentity installed, NuGetVersion host, Func<Task> loadPreceding)
+        => TryApplyStagedExtensionUpdateAsync(_app,
+            _editorService.AppServices.GetRequiredService<GlobalConfiguration>().UpdateConfig, Notifications,
+            installed, host, loadPreceding);
+
+    // The same for the application, which goes on when its first window has closed. With onlyIfNotLoaded, an extension
+    // that failed to load is replaced while Beutl runs, and one that is loaded meanwhile is left alone.
+    internal static async Task<bool> TryApplyStagedExtensionUpdateAsync(
+        BeutlApiApplication app, UpdateConfig policy, INotificationService notifications,
+        PackageIdentity installed, NuGetVersion host, Func<Task> loadPreceding, bool onlyIfNotLoaded = false)
     {
-        UpdateConfig policy = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().UpdateConfig;
         if (!policy.ShouldUpdateExtensions(true)) return false;
-        using var lifetime = _app.CreateLifetimeLinkedTokenSource(default);
+        var repository = app.GetResource<InstalledPackageRepository>();
+        var queue = app.GetResource<PackageChangesQueue>();
+        var manager = app.GetResource<PackageManager>();
+        var installer = app.GetResource<PackageInstaller>();
+        using var lifetime = app.CreateLifetimeLinkedTokenSource(default);
         CancellationToken token = lifetime.Token;
         try
         {
             if (PackageInstaller.FindStagedExtensionUpdate(installed, host, policy.ShouldUpdateExtensions(false)) is not { } update)
                 return false;
             await loadPreceding();
-            using var lease = await _app.Lock.LockAsync(token);
-            if (!_installedPackageRepository.ExistsPackage(installed)
-                || !_queue.AllowsUpdate(installed, update.Package.Version)) return false;
-            if (!await _packageInstaller.ResolveStagedExtensionAsync(update, token)
+            using var lease = await app.Lock.LockAsync(token);
+            if (!repository.ExistsPackage(installed)
+                || !queue.AllowsUpdate(installed, update.Package.Version)) return false;
+            if (onlyIfNotLoaded && (!installed.Equals(repository.GetLatestLocalPackage(installed.Id))
+                || manager.FindLoadedPackage(installed.Id).Length > 0)) return false;
+            if (!await installer.ResolveStagedExtensionAsync(update, token)
                 || !policy.ShouldUpdateExtensions(update.WithAppUpdate)) return false;
             try
             {
-                await ActivateInstalledPackageAsync(update.Package, token);
+                await ActivateInstalledPackageAsync(app, update.Package, token, loadExtension: true, allowReplacement: true);
             }
             catch (PackageApiMismatchException)
             {
-                _packageInstaller.RejectStagedExtensionUpdate(installed, update.Package, host);
+                installer.RejectStagedExtensionUpdate(installed, update.Package, host);
                 // The package tools would install it, and it would fail the same check on the next launch.
-                _queue.Remove(update.Package, PackageChangesQueue.EventType.Install);
-                await DeleteVersionFilesAsync([update.Package], s_logger);
+                queue.Remove(update.Package, PackageChangesQueue.EventType.Install);
+                await DeleteVersionFilesAsync(installer, [update.Package], s_logger);
                 throw;
             }
             // An update the user queued is done with this one.
-            _queue.Cancel(installed.Id);
-            await DeleteVersionFilesAsync([installed], s_logger);
+            queue.Cancel(installed.Id);
+            await DeleteVersionFilesAsync(installer, [installed], s_logger);
             return true;
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
             s_logger.LogWarning(ex, "Could not apply the staged update of {Package}.", installed.Id);
             if (ex is PackageApiMismatchException mismatch)
-                AfterLoadingExtensionsTask.ShowMismatch(Notifications, ExtensionsStrings.PackageNotUpdated, mismatch);
+                AfterLoadingExtensionsTask.ShowMismatch(notifications, ExtensionsStrings.PackageNotUpdated, mismatch);
             else
-                Notifications.ShowWarning(string.Format(ExtensionsStrings.PackageNotUpdated, PackageDisplayNames.Default.GetName(installed.Id)), ex.Message);
+                notifications.ShowWarning(string.Format(ExtensionsStrings.PackageNotUpdated, PackageDisplayNames.Default.GetName(installed.Id)), ex.Message);
             return false;
         }
     }
@@ -452,7 +466,10 @@ internal class PackageOperationHandler
     }
 
     // Removes versions that are no longer used. One that cannot be removed only leaves files behind for a later clean-up.
-    private async Task DeleteVersionFilesAsync(IEnumerable<PackageIdentity> versions, ILogger logger)
+    private Task DeleteVersionFilesAsync(IEnumerable<PackageIdentity> versions, ILogger logger)
+        => DeleteVersionFilesAsync(_packageInstaller, versions, logger);
+
+    private static async Task DeleteVersionFilesAsync(PackageInstaller installer, IEnumerable<PackageIdentity> versions, ILogger logger)
     {
         foreach (PackageIdentity item in versions)
         {
@@ -461,12 +478,12 @@ internal class PackageOperationHandler
                 string directory = Helper.ResolveInstalledDirectory(item);
                 if (Directory.Exists(directory))
                 {
-                    PackageUninstallContext ctx = _packageInstaller.PrepareForUninstall(directory);
-                    await _packageInstaller.UninstallAsync(ctx, new Progress<double>());
+                    PackageUninstallContext ctx = installer.PrepareForUninstall(directory);
+                    await installer.UninstallAsync(ctx, new Progress<double>());
                 }
                 else
                 {
-                    _packageInstaller.ClearStagedExtensionUpdates(item);
+                    installer.ClearStagedExtensionUpdates(item);
                 }
             }
             catch (Exception ex)

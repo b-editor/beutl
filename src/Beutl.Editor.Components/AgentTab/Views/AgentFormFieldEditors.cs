@@ -61,7 +61,7 @@ internal abstract class AgentFormFieldEditor
     {
     }
 
-    public virtual Task LoadImagesAsync(string? projectDirectory, CancellationToken ct) => Task.CompletedTask;
+    public virtual Task LoadImagesAsync(string? projectDirectory, CancellationToken ct, AgentMovedFiles? movedFiles = null) => Task.CompletedTask;
 
     public static AgentFormFieldEditor Create(AgentUiFormField field, AgentUiSurfaceServices services) => field switch
     {
@@ -233,7 +233,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
 
     public override void FocusInput() => _buttons[0].Focus();
 
-    public override async Task LoadImagesAsync(string? projectDirectory, CancellationToken ct)
+    public override async Task LoadImagesAsync(string? projectDirectory, CancellationToken ct, AgentMovedFiles? movedFiles = null)
     {
         if (_previews.Count == 0)
             return;
@@ -248,7 +248,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 image.Source = loaded[i].Bitmap;
                 placeholder.IsVisible = loaded[i].Bitmap is null;
             }
-        });
+        }, movedFiles);
     }
 
     public override void Detach()

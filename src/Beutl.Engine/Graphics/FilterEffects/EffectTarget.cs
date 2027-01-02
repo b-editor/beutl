@@ -117,6 +117,16 @@ public sealed class EffectTarget : IDisposable
     /// </remarks>
     internal Rect? CompleteBounds { get; set; }
 
+    /// <summary>
+    /// Whether the callback that made this target from a part set <see cref="CompleteBounds"/> itself, and every pixel it
+    /// drew is the one it would draw given the whole value.
+    /// </summary>
+    /// <remarks>
+    /// The executor keeps these bounds instead of moving them by as much as the callback moved the edges of the part, which
+    /// a crop does not. It also keeps the whole raster, which can start up to a pixel before the bounds the effect declares.
+    /// </remarks>
+    internal bool HasOwnCompleteBounds { get; set; }
+
     internal TextPartTag? TextPart { get; set; }
 
     /// <summary>The current content and raster footprint. Moving Bounds translates the raster on its original allocation.</summary>
@@ -252,6 +262,7 @@ public sealed class EffectTarget : IDisposable
             preserveImperativeRasterPlacement: false)
         {
             CompleteBounds = CompleteBounds,
+            HasOwnCompleteBounds = HasOwnCompleteBounds,
             TextPart = TextPart,
             KeepDeviceFootprintOnFlush = KeepDeviceFootprintOnFlush,
             HoldsNoPixel = HoldsNoPixel,

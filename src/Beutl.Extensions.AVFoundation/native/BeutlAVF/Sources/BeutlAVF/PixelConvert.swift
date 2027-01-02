@@ -5,6 +5,29 @@ import CoreVideo
 import Foundation
 
 enum PixelConvert {
+    // Scales four-channel pixels of 4 bytes (8 bits a channel) or 8 bytes (16 bits a channel).
+    static func scale(
+        src: UnsafeMutableRawPointer, width: Int, height: Int, srcRowBytes: Int,
+        dst: UnsafeMutableRawPointer, dstWidth: Int, dstHeight: Int, dstRowBytes: Int,
+        dstCapacityBytes: Int, bytesPerPixel: Int
+    ) throws {
+        let requiredBytes = max(dstRowBytes, dstWidth * bytesPerPixel) * dstHeight
+        guard dstCapacityBytes >= requiredBytes else {
+            throw BeutlAVFError.bufferTooSmall(required: requiredBytes, actual: dstCapacityBytes)
+        }
+        var srcBuffer = vImage_Buffer(
+            data: src, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: srcRowBytes)
+        var dstBuffer = vImage_Buffer(
+            data: dst, height: vImagePixelCount(dstHeight), width: vImagePixelCount(dstWidth), rowBytes: dstRowBytes)
+        let flags = vImage_Flags(kvImageNoFlags)
+        let err = bytesPerPixel == 8
+            ? vImageScale_ARGB16U(&srcBuffer, &dstBuffer, nil, flags)
+            : vImageScale_ARGB8888(&srcBuffer, &dstBuffer, nil, flags)
+        if err != kvImageNoError {
+            throw BeutlAVFError.readerFailed("vImage scaling failed: \(err)")
+        }
+    }
+
     // Copy a CVPixelBuffer produced by AVAssetReader (CV32ARGB) into a caller-supplied
     // BGRA8888 buffer with the layout expected by Beutl's SkiaSharp Bitmap.
     // `destRowBytes` is expected to equal `width * 4` (Bitmap always uses tight packing).

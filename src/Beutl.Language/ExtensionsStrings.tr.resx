@@ -147,6 +147,12 @@ URL şüpheliyse açmamanızı öneririz.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Otomatik eklenti güncellemesi tamamlandı</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Eklenti güncellemeleri hazır</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>İndirilen eklenti güncellemelerini ({0}) uygulamak için Beutl'u yeniden başlatın. Aksi takdirde bir sonraki açılışta uygulanır.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>'{0}' başarıyla kaldırıldı.</value>
   </data>

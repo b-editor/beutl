@@ -143,7 +143,7 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
                     changed.Add(key);
                     removed.Add(key);
                 }
-                else if (SettingsSyncJson.DeepEquals(OutputPresetSyncStore.ToSyncValue(entry), value))
+                else if (OutputPresetSyncStore.IsSyncedAs(entry, value))
                 {
                     next.Add(entry.DeepClone());
                 }
@@ -228,7 +228,7 @@ internal sealed class SettingsSyncOutputPresetsDocument : SettingsSyncDocument, 
             if (!OutputPresetSyncStore.TryGetSyncedName(node, out string? name)
                 || !here.Add(OutputPresetSyncStore.KeyOf(name))
                 || !imported.TryGetValue(OutputPresetSyncStore.KeyOf(name), out JsonObject? value)
-                || SettingsSyncJson.DeepEquals(OutputPresetSyncStore.ToSyncValue((JsonObject)node!), value))
+                || OutputPresetSyncStore.IsSyncedAs((JsonObject)node!, value))
             {
                 next.Add(node?.DeepClone());
                 continue;
