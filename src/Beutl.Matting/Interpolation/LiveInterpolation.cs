@@ -22,7 +22,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     // Sizes that were asked for this close to each other are taken to be drawn together.
     private static readonly TimeSpan s_together = TimeSpan.FromSeconds(2);
     // How many moments of one size are remembered, for several videos of that size in one picture.
-    private const int MaxShown = 8;
+    private const int MaxShown = 64;
     // Those that come next while the video plays are made with the one that is asked for, which takes less time than one after the other.
     private const int MaxAtOnce = VideoFramePair.MaxMade;
     private static readonly ILogger s_logger = Log.CreateLogger<LiveInterpolation>();
@@ -35,9 +35,9 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     private Shown _leftOutShown;
     private long _leftOutAt;
     // What was asked for last of each size, and when.
-    private readonly Dictionary<PixelSize, (List<Shown> Shown, long At)> _asked = [];
+    private readonly Dictionary<PixelSize, Asked> _asked = [];
     // The sizes of a still preview for which the timer has made room once. Making room again would only take turns with them.
-    private Dictionary<PixelSize, HashSet<Shown>>? _held;
+    private Dictionary<PixelSize, Asked>? _held;
     private ITimer? _later;
     private long _started;
     private bool _isDisposed;
@@ -284,15 +284,17 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     {
         if (_held is not null)
         {
-            if (!_held.TryGetValue(size, out HashSet<Shown>? held) || (held.Count > 0 && !held.Contains(shown)))
+            if (!_held.TryGetValue(size, out Asked? held))
                 _held = null;
             // One that was only got ready beforehand shows what it is for now.
-            else
+            else if (held.Shown.Count == 0)
                 held.Add(shown);
+            else if (!held.IsFull && !held.Shown.Contains(shown))
+                _held = null;
         }
 
         long now = _time.GetTimestamp();
-        if (!_asked.TryGetValue(size, out (List<Shown> Shown, long At) asked))
+        if (!_asked.TryGetValue(size, out Asked? asked))
         {
             if (_asked.Count > MaxSizesInUse * 2)
             {
@@ -300,40 +302,34 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
                     _asked.Remove(old);
             }
 
-            asked = ([], now);
+            _asked[size] = asked = new Asked();
         }
         else if (_time.GetElapsedTime(asked.At, now) > s_together)
         {
-            asked.Shown.Clear();
+            _asked[size] = asked = new Asked();
         }
 
-        if (!asked.Shown.Contains(shown))
-        {
-            if (asked.Shown.Count == MaxShown)
-                asked.Shown.RemoveAt(0);
-            asked.Shown.Add(shown);
-        }
-
-        _asked[size] = (asked.Shown, now);
+        asked.Add(shown);
+        asked.At = now;
     }
 
     private bool IsDrawnWithOthers(PixelSize size)
-        => _sizes.Exists(item => item.Size != size && _asked.TryGetValue(item.Size, out (List<Shown> Shown, long At) asked)
+        => _sizes.Exists(item => item.Size != size && _asked.TryGetValue(item.Size, out Asked? asked)
                                  && _time.GetElapsedTime(asked.At, _leftOutAt).Duration() <= s_together);
 
     private void Hold(PixelSize size)
     {
         _held = [];
-        foreach ((PixelSize key, (List<Shown> shown, long at)) in _asked)
+        foreach ((PixelSize key, Asked asked) in _asked)
         {
-            if (key == size || _sizes.Exists(item => item.Size == key) || _time.GetElapsedTime(at, _leftOutAt).Duration() <= s_together)
-                _held[key] = [.. shown];
+            if (key == size || _sizes.Exists(item => item.Size == key) || _time.GetElapsedTime(asked.At, _leftOutAt).Duration() <= s_together)
+                _held[key] = asked.Copy();
         }
 
         foreach (Entry entry in _sizes)
-            _held.TryAdd(entry.Size, []);
-        if (!_held.TryGetValue(size, out HashSet<Shown>? own))
-            _held[size] = own = [];
+            _held.TryAdd(entry.Size, new Asked());
+        if (!_held.TryGetValue(size, out Asked? own))
+            _held[size] = own = new Asked();
         own.Add(_leftOutShown);
     }
 
@@ -423,6 +419,32 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     }
 
     private readonly record struct Shown(MediaFrame Frame, int Phase);
+
+    private sealed class Asked
+    {
+        public HashSet<Shown> Shown { get; } = [];
+
+        // More moments than are remembered, as while a video plays. Any other one then counts as known, so that a still picture
+        // of that many videos is not taken for a new one each time.
+        public bool IsFull { get; private set; }
+
+        public long At { get; set; }
+
+        public void Add(Shown shown)
+        {
+            if (Shown.Count < MaxShown)
+                Shown.Add(shown);
+            else if (!Shown.Contains(shown))
+                IsFull = true;
+        }
+
+        public Asked Copy()
+        {
+            var copy = new Asked { IsFull = IsFull, At = At };
+            copy.Shown.UnionWith(Shown);
+            return copy;
+        }
+    }
 
     private sealed class Entry(PixelSize size, long order)
     {

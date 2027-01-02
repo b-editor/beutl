@@ -418,10 +418,12 @@ public sealed class FrameInterpolationServiceTests
         Assert.That(FindOfWidth(live, 48), Is.Not.Null);
     }
 
-    [TestCase(16, 32, 48)]
-    [TestCase(48, 32, 16)]
-    [TestCase(32, 48, 16)]
-    public void A_still_preview_of_three_sizes_does_not_take_turns_with_them(int first, int second, int third)
+    [TestCase(16, 32, 48, 1)]
+    [TestCase(48, 32, 16, 1)]
+    [TestCase(32, 48, 16, 1)]
+    [TestCase(16, 32, 48, 12)]
+    [TestCase(16, 32, 48, 100)]
+    public void A_still_preview_of_three_sizes_does_not_take_turns_with_them(int first, int second, int third, int moments)
     {
         var time = new FakeTimeProvider();
         int created = 0;
@@ -452,6 +454,12 @@ public sealed class FrameInterpolationServiceTests
 
         // Moving on in the video lets the size that is missing have its turn.
         int missing = new[] { 16, 32, 48 }.Single(width => FindOfWidth(live, width) is null);
+        if (moments > 12)
+        {
+            // With more moments than are remembered, that takes drawing it alone.
+            time.Advance(TimeSpan.FromSeconds(10));
+        }
+
         FindOfWidth(live, missing, phase: 16);
         time.Advance(TimeSpan.FromSeconds(10));
         WaitForChanges(2);
@@ -461,7 +469,10 @@ public sealed class FrameInterpolationServiceTests
         void Draw()
         {
             foreach (int width in new[] { first, second, third })
-                FindOfWidth(live, width);
+            {
+                for (int i = 0; i < moments; i++)
+                    FindOfWidth(live, width, frame: 1 + (i / 20), phase: 32 + (i % 20));
+            }
         }
 
         void WaitForChanges(int count)
@@ -745,11 +756,11 @@ public sealed class FrameInterpolationServiceTests
         return ((IFrameInterpolationProvider)service).FindFrames(Request(moment, waits, step), pair);
     }
 
-    private IReadOnlyList<InterpolatedFrame>? FindOfWidth(LiveInterpolation live, int width, bool waits = false, int phase = 32)
+    private IReadOnlyList<InterpolatedFrame>? FindOfWidth(LiveInterpolation live, int width, bool waits = false, int phase = 32, int frame = 1)
     {
-        using var pair = new VideoFramePair(frame => Ref<Bitmap>.Create(DrawTransparent(frame, width)));
-        pair.MoveTo(1);
-        return live.FindFrames(Request(new FrameMoment(1, phase), waits), pair);
+        using var pair = new VideoFramePair(number => Ref<Bitmap>.Create(DrawTransparent(number, width)));
+        pair.MoveTo(frame);
+        return live.FindFrames(Request(new FrameMoment(frame, phase), waits), pair);
     }
 
     private static VideoFramePair CreatePair()
