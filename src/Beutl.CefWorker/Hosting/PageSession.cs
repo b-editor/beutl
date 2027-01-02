@@ -1184,14 +1184,26 @@ internal sealed class PageSession : IPageEvents
     // The picture behind the clips of the render that is being drawn; served to the page while its script reads it.
     private PageBackdrop? _backdrop;
 
+    internal Func<byte[], bool>? SendDevToolsMessageOverride { get; set; }
+
+    internal int PendingDevToolsCallCount => _pending.Count;
+
     PageBackdrop? IPageEvents.ActiveBackdrop => Volatile.Read(ref _backdrop);
 
     // Takes the picture away after the frame. A page that could not be reached to say so is a fault of the render that follows.
-    private async Task RemoveBackdropAsync()
+    internal async Task RemoveBackdropAsync(CancellationToken ct)
     {
+        if (ct.IsCancellationRequested || _closing || _fault is not null)
+        {
+            return;
+        }
+
         try
         {
-            await EvaluateAsync(RemoveBackdropScript, awaitPromise: false, CancellationToken.None);
+            await EvaluateAsync(RemoveBackdropScript, awaitPromise: false, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || _closing)
+        {
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException)
         {
@@ -1504,7 +1516,7 @@ internal sealed class PageSession : IPageEvents
             if (backdrop is not null)
             {
                 // What is behind the clips of one frame is not behind those of the next, and the page is asked for the same time again.
-                await RemoveBackdropAsync();
+                await RemoveBackdropAsync(ct);
             }
         }
 
@@ -1916,7 +1928,7 @@ internal sealed class PageSession : IPageEvents
     private async Task PaintAsync(CancellationToken ct)
     {
         var deadline = Stopwatch.StartNew();
-        using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
+        using CefMainThread.BusyScope busy = CefMainThread.Current is { } current ? current.Busy() : default;
 
         // Paint callbacks have no request id. Ignore the barrier's paints until a frame is asked for.
         _paint = null;
@@ -2043,7 +2055,7 @@ internal sealed class PageSession : IPageEvents
             throw new InvalidOperationException($"The DevTools message {method} could not be sent.");
         }
 
-        using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
+        using CefMainThread.BusyScope busy = CefMainThread.Current is { } current ? current.Busy() : default;
         try
         {
             JsonDocument answer;
@@ -2200,6 +2212,11 @@ internal sealed class PageSession : IPageEvents
 
     private unsafe bool SendDevToolsMessage(byte[] bytes)
     {
+        if (SendDevToolsMessageOverride is { } send)
+        {
+            return send(bytes);
+        }
+
         if (_host == null)
         {
             return false;

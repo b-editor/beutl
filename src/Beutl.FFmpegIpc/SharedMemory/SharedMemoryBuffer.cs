@@ -53,6 +53,18 @@ public sealed class SharedMemoryBuffer : IDisposable
 
     public long Capacity { get; }
 
+    internal int ActiveLeaseCount
+    {
+        get
+        {
+            int state = Volatile.Read(ref _refState);
+            int refs = state & RefCountMask;
+            return (state & DisposedBit) != 0 ? refs : Math.Max(0, refs - 1);
+        }
+    }
+
+    internal bool HasActiveLeases => ActiveLeaseCount > 0;
+
     /// <summary>
     /// 新しい共有メモリバッファを作成する。名前からファイルパスまたはPOSIX共有メモリを決定する。
     /// </summary>

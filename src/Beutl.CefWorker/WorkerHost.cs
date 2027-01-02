@@ -9,13 +9,27 @@ using Beutl.Html;
 namespace Beutl.CefWorker;
 
 /// <summary>Answers the host's requests: opens pages, renders their frames, and closes them.</summary>
-internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThread)
+internal sealed class WorkerHost
 {
+    private readonly IpcConnection? _connection;
+    private readonly SynchronizationContext _mainThread;
+
     // Written on the CEF thread, read on any.
     private readonly ConcurrentDictionary<int, PageEntry> _pages = new();
     private int _nextPageId;
 
-    private sealed class PageEntry(PageSession session, SharedMemoryBuffer buffer, long frameBytes)
+    public WorkerHost(IpcConnection connection, CefMainThread mainThread)
+        : this((IpcConnection?)connection, (SynchronizationContext)mainThread)
+    {
+    }
+
+    internal WorkerHost(IpcConnection? connection, SynchronizationContext mainThread)
+    {
+        _connection = connection;
+        _mainThread = mainThread;
+    }
+
+    internal sealed class PageEntry(PageSession session, SharedMemoryBuffer buffer, long frameBytes)
     {
         public PageSession Session { get; } = session;
 
@@ -39,7 +53,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             IpcMessage? message;
             try
             {
-                message = await connection.ReceiveAsync(ct);
+                message = await _connection!.ReceiveAsync(ct);
             }
             catch (IOException)
             {
@@ -75,7 +89,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         {
             response = message.Type switch
             {
-                MessageType.OpenHtmlPage => await mainThread.InvokeAsync(() => OpenPageAsync(message, ct)),
+                MessageType.OpenHtmlPage => await _mainThread.InvokeAsync(() => OpenPageAsync(message, ct)),
                 MessageType.RenderHtmlFrame => await RenderFrameAsync(message, ct),
                 MessageType.QueryHtmlPage => await QueryPageAsync(message, ct),
                 MessageType.MeasureHtmlClips => await MeasureClipsAsync(message, ct),
@@ -97,7 +111,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     {
         try
         {
-            await connection.SendAsync(response, ct);
+            await _connection!.SendAsync(response, ct);
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
         {
@@ -213,7 +227,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                     backdrop = new PageBackdrop(pointer + (nint)backdropOffset, request.BackdropWidth, request.BackdropHeight, entry.Buffer, backdropOffset);
                 }
 
-                frame = await mainThread.InvokeAsync(
+                frame = await _mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
                         request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes),
                         request.RequirePixels, backdrop, request.Since, pageCt));
@@ -251,7 +265,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             ?? throw new InvalidOperationException("Missing payload for MeasureHtmlClips.");
         return await WithPageAsync(request.PageId, async (entry, pageCt) =>
         {
-            PageMeasureResult result = await mainThread.InvokeAsync(
+            PageMeasureResult result = await _mainThread.InvokeAsync(
                 () => entry.Session.MeasureClipsAsync(request.Time, request.VariablesJson, request.ClipIds, pageCt));
             return IpcMessage.Create(message.Id, MessageType.MeasureHtmlClipsResult, new HtmlMeasureClipsResponse
             {
@@ -309,7 +323,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         // Asking a page puts it at a time, as drawing it does, so the two take turns.
         return await WithPageAsync(request.PageId, async (entry, pageCt) =>
         {
-            IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(
+            IReadOnlyList<PageClipFact> facts = await _mainThread.InvokeAsync(
                 () => entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, pageCt));
             return IpcMessage.Create(message.Id, MessageType.QueryHtmlPageResult, new HtmlQueryPageResponse
             {
@@ -321,8 +335,15 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         }, ct);
     }
 
+    internal PageEntry AddPageForTest(int pageId, PageSession session, SharedMemoryBuffer buffer, long frameBytes)
+    {
+        var entry = new PageEntry(session, buffer, frameBytes);
+        _pages[pageId] = entry;
+        return entry;
+    }
+
     // Gives the page its turn. The table is read on the caller's thread; what draws or asks the page goes to the CEF thread.
-    private async Task<IpcMessage> WithPageAsync(int pageId, Func<PageEntry, CancellationToken, Task<IpcMessage>> work, CancellationToken ct)
+    internal async Task<IpcMessage> WithPageAsync(int pageId, Func<PageEntry, CancellationToken, Task<IpcMessage>> work, CancellationToken ct)
     {
         PageEntry entry = _pages.TryGetValue(pageId, out PageEntry? found)
             ? found
@@ -367,7 +388,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     // Pins the buffer for the frame being drawn; the caller releases it.
     private static unsafe nint Lease(SharedMemoryBuffer buffer) => (nint)buffer.AcquirePointer();
 
-    private async Task<IpcMessage> ClosePageAsync(IpcMessage message)
+    internal async Task<IpcMessage> ClosePageAsync(IpcMessage message)
     {
         HtmlClosePageRequest request = message.GetPayload<HtmlClosePageRequest>()
             ?? throw new InvalidOperationException("Missing payload for CloseHtmlPage.");
@@ -390,7 +411,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         }
     }
 
-    private async Task CloseEntryAsync(PageEntry entry)
+    internal async Task CloseEntryAsync(PageEntry entry)
     {
         entry.Closed = true;
         try
@@ -404,7 +425,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         await entry.Gate.WaitAsync();
         try
         {
-            await mainThread.InvokeAsync(async () =>
+            await _mainThread.InvokeAsync(async () =>
             {
                 await entry.Session.CloseAsync();
                 return 0;

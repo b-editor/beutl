@@ -1,6 +1,9 @@
 ﻿extern alias CefWorker;
 
+using Beutl.FFmpegIpc.Protocol;
+using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.SharedMemory;
+using CefWorker::Beutl.CefWorker;
 using CefWorker::Beutl.CefWorker.Hosting;
 using CefWorker::Beutl.CefWorker.Interop;
 
@@ -33,6 +36,8 @@ public class CefWorkerSafetyTests
             // Simulate RenderFrameAsync finishing and ClosePageAsync disposing the buffer while the page still reads.
             buffer.ReleasePointer();
             buffer.Dispose();
+            Assert.That(buffer.HasActiveLeases, Is.True);
+            Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(1));
 
             var actual = new byte[length];
             int total = 0;
@@ -51,6 +56,8 @@ public class CefWorkerSafetyTests
             Assert.That(actual, Is.EqualTo(expected));
             // Final read reaches EOF and releases the handler's lease.
             Assert.That(handler.ReadBytes(actual), Is.EqualTo(0));
+            Assert.That(buffer.HasActiveLeases, Is.False);
+            Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(0));
             handler.Release();
         }
         finally
@@ -66,17 +73,138 @@ public class CefWorkerSafetyTests
         string name = "beutl-test-release-" + Guid.NewGuid().ToString("N");
         var buffer = SharedMemoryBuffer.Create(name, length);
         byte* raw = buffer.AcquirePointer();
+        Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(1));
+
         var backdrop = new PageBackdrop((nint)raw, 2, 2, buffer, 0);
         var handler = new FileResourceHandler(backdrop);
         handler.OpenFile();
+        Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(2));
 
         buffer.ReleasePointer();
         buffer.Dispose();
 
-        // Releasing the final CEF ref without reading to EOF or calling Cancel must still release the lease.
-        handler.Release();
+        // Disposing the buffer alone must leave the handler's lease pinning the mapping.
+        Assert.That(buffer.HasActiveLeases, Is.True);
+        Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(1));
 
-        Assert.That(buffer.TryAcquireLease(out _), Is.False);
+        // Non-final release must not dispose the handler or drop the lease early.
+        cef_resource_handler_t* extra = handler.Share();
+        handler.Release();
+        Assert.That(buffer.HasActiveLeases, Is.True);
+        Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(1));
+
+        // Final CEF release without reading to EOF or calling Cancel must dispose the handler and release the last lease.
+        CefObjects.Release(extra);
+        Assert.That(buffer.HasActiveLeases, Is.False);
+        Assert.That(buffer.ActiveLeaseCount, Is.EqualTo(0));
+
+        // Verify ReleaseThunk directly invokes IDisposable.Dispose() only on the final release.
+        var disposableHandler = new DisposableTestHandler();
+        cef_base_ref_counted_t* extraBase = disposableHandler.Share();
+        disposableHandler.Release();
+        Assert.That(disposableHandler.DisposeCount, Is.EqualTo(0));
+
+        CefObjects.Release(extraBase);
+        Assert.That(disposableHandler.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task CloseEntryAsync_does_not_stall_behind_hung_RemoveBackdropAsync()
+    {
+        const int length = 64;
+        string name = "beutl-test-close-backdrop-" + Guid.NewGuid().ToString("N");
+        var buffer = SharedMemoryBuffer.Create(name, length);
+        var removeSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var options = new PageOptions(
+            Path.GetTempPath(),
+            "index.html",
+            Width: 4,
+            Height: 4,
+            DeviceScaleFactor: 1f,
+            VariablesJson: null,
+            ReadyTimeout: TestLimits.Hang,
+            FrameTimeout: TestLimits.Hang * 2);
+        var session = new PageSession(options)
+        {
+            SendDevToolsMessageOverride = _ =>
+            {
+                removeSent.TrySetResult();
+                return true;
+            },
+        };
+
+        var host = new WorkerHost(connection: null, mainThread: new SynchronizationContext());
+        host.AddPageForTest(1, session, buffer, length);
+
+        Task<IpcMessage> renderTask = host.WithPageAsync(
+            1,
+            async (entry, pageCt) =>
+            {
+                await entry.Session.RemoveBackdropAsync(pageCt);
+                return IpcMessage.CreateSimple(1, MessageType.RenderHtmlFrameResult);
+            },
+            CancellationToken.None);
+
+        await removeSent.Task.WaitAsync(TestLimits.Hang);
+
+        Task<IpcMessage> closeTask = host.ClosePageAsync(
+            IpcMessage.Create(2, MessageType.CloseHtmlPage, new HtmlClosePageRequest { PageId = 1 }));
+
+        await closeTask.WaitAsync(TestLimits.Hang);
+        await renderTask.WaitAsync(TestLimits.Hang);
+
+        Assert.That(session.PendingDevToolsCallCount, Is.EqualTo(0));
+        Assert.That(buffer.HasActiveLeases, Is.False);
+        Assert.That(CanAcquireLease(buffer), Is.False);
+    }
+
+    private static unsafe bool CanAcquireLease(SharedMemoryBuffer buffer)
+    {
+        if (!buffer.TryAcquireLease(out _))
+        {
+            return false;
+        }
+
+        buffer.ReleaseLease();
+        return true;
+    }
+
+    [Test]
+    public async Task RemoveBackdropAsync_skips_devtools_call_when_already_canceled()
+    {
+        int sentCount = 0;
+        var options = new PageOptions(
+            Path.GetTempPath(),
+            "index.html",
+            Width: 4,
+            Height: 4,
+            DeviceScaleFactor: 1f,
+            VariablesJson: null,
+            ReadyTimeout: TestLimits.Hang,
+            FrameTimeout: TestLimits.Hang * 2);
+        var session = new PageSession(options)
+        {
+            SendDevToolsMessageOverride = _ =>
+            {
+                Interlocked.Increment(ref sentCount);
+                return true;
+            },
+        };
+
+        try
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await session.RemoveBackdropAsync(cts.Token);
+
+            Assert.That(sentCount, Is.EqualTo(0));
+            Assert.That(session.PendingDevToolsCallCount, Is.EqualTo(0));
+        }
+        finally
+        {
+            await session.CloseAsync();
+        }
     }
 
     [Test]
@@ -100,6 +228,17 @@ public class CefWorkerSafetyTests
             render.Release();
             devTools.Release();
         }
+    }
+
+    private sealed unsafe class DisposableTestHandler : CefHandler<cef_base_ref_counted_t>, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+
+        protected override void Fill(cef_base_ref_counted_t* native)
+        {
+        }
+
+        public void Dispose() => DisposeCount++;
     }
 
     private sealed class ThrowingPageEvents : IPageEvents
