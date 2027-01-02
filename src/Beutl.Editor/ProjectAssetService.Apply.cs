@@ -92,7 +92,7 @@ internal sealed partial class ProjectAssetService
                     try
                     {
                         var media = new MissingMedia(link.Kind!.Value, link.Uri, null, [], null);
-                        if (await _validator.ValidateAsync(media, link.Destination, token) is ModelSource model)
+                        if (await _validator.ValidateAsync(media, paths.ToOpenedRoot(link.Destination), token) is ModelSource model)
                         {
                             var expected = item.Files.Skip(1).Select(file => FilePathComparison.ResolveCanonicalPath(file.Destination))
                                 .ToHashSet(StringComparer.Ordinal);
@@ -129,7 +129,7 @@ internal sealed partial class ProjectAssetService
                         token.ThrowIfCancellationRequested();
                         if (use.Source.Uri != use.Uri) throw new ProjectAssetPlanChangedException();
                         changed.Push((use, (use.Source as ModelSource)?.CaptureState()));
-                        ResourceRelocationService.RelinkFileSource(use.Source, UriHelper.CreateFromPath(path), models.GetValueOrDefault(path));
+                        ResourceRelocationService.RelinkFileSource(use.Source, UriHelper.CreateFromPath(paths.ToOpenedRoot(path)), models.GetValueOrDefault(path));
                     }
                 }
 
