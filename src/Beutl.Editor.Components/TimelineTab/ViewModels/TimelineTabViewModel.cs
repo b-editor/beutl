@@ -34,6 +34,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     // Where Shift+click measures a range from: the clip the selection last moved to with a plain click.
     private Element? _rangeAnchor;
     private MediaTime? _clickedFrame;
+    private bool _duplicateAtClick;
     private bool _isDisposed;
     private bool _updatingToolMode;
     private bool _addingLayerHeaders;
@@ -540,6 +541,33 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         => SelectedElements.Count > 0
             && _selection.GetTargetElements(Scene).Any(element => ElementDuplicateService.IsEligibleSource(Scene, element));
 
+    // Runs through the command, so that usage tracking counts it as it counts the shortcut.
+    internal void DuplicateSelectedElementsAtClick()
+    {
+        _duplicateAtClick = true;
+        try
+        {
+            Duplicate.Execute();
+        }
+        finally
+        {
+            _duplicateAtClick = false;
+        }
+    }
+
+    // A shortcut or a button has no click to place the copies at: they keep their time on the next free layers.
+    private DuplicateOutcome DuplicateBesideSources(IElementDuplicateService service, Element[] sources)
+    {
+        Element[] eligible = [.. sources.Where(element => ElementDuplicateService.IsEligibleSource(Scene, element))];
+        if (eligible.Length == 0) return DuplicateOutcome.Failed;
+
+        (TimeRange range, _, _) = DuplicateHelper.ComputePlacementRange(eligible);
+        if (ElementPlacementHelper.FindLayerBesideSources(Scene, eligible) is not { } layer)
+            return DuplicateOutcome.Failed;
+
+        return service.DuplicateAtClickedPosition(Scene, eligible, range.Start, layer, null);
+    }
+
     private void DuplicateSelectedElements()
     {
         if (SelectedElements.Count == 0) return;
@@ -554,8 +582,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         try
         {
-            DuplicateOutcome outcome = EditorContext.GetRequiredService<IElementDuplicateService>()
-                .DuplicateAtClickedPosition(Scene, sources, ClickedFrame, CalculateClickedLayer(), null);
+            IElementDuplicateService service = EditorContext.GetRequiredService<IElementDuplicateService>();
+            DuplicateOutcome outcome = _duplicateAtClick
+                ? service.DuplicateAtClickedPosition(Scene, sources, ClickedFrame, CalculateClickedLayer(), null)
+                : DuplicateBesideSources(service, sources);
             if (outcome.Success)
             {
                 ScrollTo.Execute((outcome.ScrollToRange, outcome.ScrollToZIndex));
@@ -613,8 +643,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             (MediaTime start, int layer) = _clickedFrame is { } frame
                 ? (frame, CalculateClickedLayer())
                 : PlayheadPlacement.Find(EditorContext, Scene);
-            ElementPasteOutcome outcome = await EditorContext.GetRequiredService<IElementClipboardService>()
-                .PasteAsync(Scene, start, layer);
+            IElementClipboardService clipboard = EditorContext.GetRequiredService<IElementClipboardService>();
+            ElementPasteOutcome outcome = _clickedFrame is null
+                ? await clipboard.PasteSkippingLocksAsync(Scene, start, layer)
+                : await clipboard.PasteAsync(Scene, start, layer);
 
             if (outcome.Pasted && outcome.ScrollTo.Duration > MediaTime.Zero)
             {

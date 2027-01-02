@@ -768,6 +768,68 @@ public sealed partial class FFmpegReader : MediaReader
         return ConvertVideoFrame(videoFrame);
     }
 
+    // Keeps one search well within the time the host waits for an answer.
+    internal TimeSpan VideoEndSearchBudget { get; set; } = TimeSpan.FromSeconds(2);
+
+    // Decodes on from `frame` without seeking until the demuxer and the decoder have nothing left, and returns the
+    // frame number where the video ends. Returns `limit` once the video is known to reach it. When the budget runs
+    // out first, `pending` is set and the result is the frame to go on from. Null when no frame decodes at `frame`.
+    internal long? FindVideoEnd(int frame, long limit, out bool pending)
+    {
+        pending = false;
+        if (_videoStream == null || _videoDecoder == null || _shownVideoFrame == null)
+            return null;
+
+        long started = Stopwatch.GetTimestamp();
+        bool deinterlaced = _deinterlace.Mode != DeinterlaceMode.Off;
+        if (deinterlaced && VideoInfo.NumFrames > 0)
+            frame = (int)Math.Min(frame, VideoInfo.NumFrames - 1);
+
+        ReadVideoCore(frame, allowKeyframe: false)?.Unref();
+
+        if (deinterlaced)
+        {
+            if (!IsUsableVideoFrame(_filteredShownFrame) || _filteredNextReady is null)
+                return null;
+
+            while (_filteredNextReady == true)
+            {
+                if (_filteredNextNumber >= limit)
+                    return limit;
+                if (_filteredShownNumber > frame && Stopwatch.GetElapsedTime(started) >= VideoEndSearchBudget)
+                {
+                    pending = true;
+                    return _filteredShownNumber;
+                }
+
+                (_filteredShownFrame, _filteredNextFrame) = (_filteredNextFrame, _filteredShownFrame);
+                _filteredShownNumber = _filteredNextNumber;
+                _filteredShownEnd = _filteredNextEnd;
+                GrabFilteredFrame();
+            }
+
+            return VideoInfo.NumFrames > 0 ? Math.Min(_filteredShownEnd, VideoInfo.NumFrames) : _filteredShownEnd;
+        }
+
+        if (!IsUsableVideoFrame(_shownVideoFrame))
+            return null;
+
+        while (!_videoEnded)
+        {
+            if (_videoNowFrame >= limit)
+                return limit;
+            if (_shownFrameNumber > frame && Stopwatch.GetElapsedTime(started) >= VideoEndSearchBudget)
+            {
+                pending = true;
+                return _shownFrameNumber;
+            }
+
+            AdvanceVideo();
+        }
+
+        return _videoNowFrame;
+    }
+
     private MediaFrame? ConvertVideoFrame(MediaFrame videoFrame)
     {
         // AVFilterグラフを初期化（入力パラメータ変更時のみ再構築）

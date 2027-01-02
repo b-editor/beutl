@@ -1974,13 +1974,13 @@
     <value>Następna klatka kluczowa</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Przechodzi do następnej klatki kluczowej w zaznaczonym elemencie (lub w całej scenie, jeśli nic nie zaznaczono).</value>
+    <value>Przechodzi do następnej klatki kluczowej w zaznaczonym elemencie (lub w całej scenie, jeśli nic nie zaznaczono). Gdy wskaźnik znajduje się nad właściwością z klatkami kluczowymi lub edytowana jest jej liczba, brane są pod uwagę tylko jej klatki kluczowe.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Poprzednia klatka kluczowa</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Przechodzi do poprzedniej klatki kluczowej w zaznaczonym elemencie (lub w całej scenie, jeśli nic nie zaznaczono).</value>
+    <value>Przechodzi do poprzedniej klatki kluczowej w zaznaczonym elemencie (lub w całej scenie, jeśli nic nie zaznaczono). Gdy wskaźnik znajduje się nad właściwością z klatkami kluczowymi lub edytowana jest jej liczba, brane są pod uwagę tylko jej klatki kluczowe.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Brak klatki kluczowej, do której można przejść.</value>

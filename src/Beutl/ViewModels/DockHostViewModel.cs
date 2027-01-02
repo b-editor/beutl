@@ -482,6 +482,8 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
         return true;
     }
 
+    bool IToolDockHost.IsEditorOpen => !_editViewModel.IsDisposingOrDisposed;
+
     IDisposable IToolDockHost.KeepOpen(IToolContext tool)
     {
         if (FindDockable(tool) is not { } kept)

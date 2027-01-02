@@ -4,6 +4,7 @@ using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor.Services;
@@ -399,6 +400,51 @@ public class GroupContentEditTests
         Assert.That(timeline.ToString(), Is.EqualTo("g@0+1 1-6, a@1 0-2"));
         marker.Time.Value = Seconds(5);
         Assert.That((timeline["g"].Start.Value, timeline["a"].Start.Value), Is.EqualTo((Seconds(5), Seconds(4))), "it comes back with the marker");
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AGroupStoppedBeforeZeroKeepsItsFollowOffsetWhenTheSceneIsRead(bool embedded)
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 5-10, a@1 4-6");
+        timeline.Scene.Markers.Add(new SceneMarker(Seconds(5), "hit"));
+        timeline["g"].FollowMarker.Value = "hit";
+        timeline.Scene.Markers[0].Time.Value = Seconds(0);
+
+        Scene loaded;
+        if (embedded)
+        {
+            var json = CoreSerializer.SerializeToJsonObject(timeline.Scene, new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
+            loaded = (Scene)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene));
+        }
+        else
+        {
+            CoreSerializer.StoreToUri(timeline.Scene, timeline.Scene.Uri!);
+            loaded = CoreSerializer.RestoreFromUri<Scene>(timeline.Scene.Uri!);
+        }
+
+        Element group = loaded.Children.Single(element => element.Name.Value == "g");
+        Element content = loaded.Children.Single(element => element.Name.Value == "a");
+        Assert.That((group.Start.Value, group.FollowOffset.Value), Is.EqualTo((Seconds(1), MediaTime.Zero)));
+        loaded.Markers[0].Time.Value = Seconds(5);
+        Assert.That((group.Start.Value, content.Start.Value), Is.EqualTo((Seconds(5), Seconds(4))));
+    }
+
+    [Test]
+    public void AGroupMovedElsewhereIsMeasuredFromWhereItWasSaved()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 5-10, a@1 4-6");
+        timeline.Scene.Markers.Add(new SceneMarker(Seconds(5), "hit"));
+        timeline["g"].FollowMarker.Value = "hit";
+        timeline.Scene.Markers[0].Time.Value = Seconds(0);
+        var json = CoreSerializer.SerializeToJsonObject(timeline.Scene, new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
+        json["Elements"]![0]!["FollowOffset"] = CoreSerializer.SerializeToJsonObject(new Element { FollowOffset = { Value = Seconds(-2) } })["FollowOffset"]!.DeepClone();
+        // The content is no longer at zero, so it did not stop the group there.
+        json["Elements"]![1]!["Start"] = CoreSerializer.SerializeToJsonObject(new Element { Start = { Value = Seconds(0.5) } })["Start"]!.DeepClone();
+
+        var loaded = (Scene)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene));
+
+        Assert.That(loaded.Children[0].FollowOffset.Value, Is.EqualTo(Seconds(1)));
     }
 
     [TestCase(0, 5, "x@0 0-9, y@1 0-9, g@2+2 0-5, a@3 0-5, b@4 0-5")]

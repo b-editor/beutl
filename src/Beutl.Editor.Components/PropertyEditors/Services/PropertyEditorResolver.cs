@@ -11,7 +11,8 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
 {
     // Properties are those the editor edits.
     internal sealed record ResolvedEditor(
-        PropertyEditorRegistration Registration, INotificationService? Notifications, IReadOnlyList<IPropertyAdapter> Properties);
+        PropertyEditorRegistration Registration, INotificationService? Notifications, IReadOnlyList<IPropertyAdapter> Properties,
+        PropertyEditorSurface? Surface = null);
 
     private sealed class ExtensionIndex
     {
@@ -250,7 +251,7 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
 
             if (best is { } chosen)
             {
-                IPropertyEditorContext? context = Create(chosen.Registration, chosen.Taken);
+                IPropertyEditorContext? context = Create(chosen.Registration, chosen.Taken, surface);
                 if (context is not null && (accept is null || accept(context)))
                 {
                     add(context);
@@ -310,12 +311,13 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         return false;
     }
 
-    private IPropertyEditorContext? Create(PropertyEditorRegistration registration, IPropertyAdapter[] properties)
+    private IPropertyEditorContext? Create(
+        PropertyEditorRegistration registration, IPropertyAdapter[] properties, PropertyEditorSurface? surface = null)
     {
         IPropertyEditorContext? context = ExtensionGuard.Call(registration.Owner, notifications, () => registration.CreateContext(properties));
         if (context is null) return null;
 
-        s_registrations.AddOrUpdate(context, new(registration, notifications, properties));
+        s_registrations.AddOrUpdate(context, new(registration, notifications, properties, surface));
         if (context is PropertyEditorViewModel { Extension: null } viewModel)
             viewModel.Extension = registration.Owner;
 

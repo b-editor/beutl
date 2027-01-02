@@ -1991,6 +1991,17 @@ public sealed class SchemaGenerationTests
         return shader!;
     }
 
+    [TestCase("TimelineLayer")]
+    [TestCase("Layer")]
+    [TestCase("layers")]
+    public void Schema_exposes_the_entries_of_scene_layers(string type)
+    {
+        TypeDescriptor layer = new SchemaGenerator(_library).Generate(typeFilter: type, includeExamples: false).Types.Single();
+
+        Assert.That(layer.Type, Is.EqualTo(typeof(TimelineLayer).FullName));
+        Assert.That(layer.BaseFields.Select(f => f.Name), Is.SupersetOf(new[] { "ZIndex", "Name", "IsLocked" }));
+    }
+
     [Test]
     public void Schema_exposes_scene_and_element_markers()
     {

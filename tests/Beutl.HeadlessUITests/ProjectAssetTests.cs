@@ -262,7 +262,7 @@ public sealed class ProjectAssetTests
         {
             Assert.That(model.Children.Single(), Is.SameAs(editedChild));
             Assert.That(model.Children.Single().Name.Value, Is.EqualTo("Edited triangle"));
-            Assert.That(source.Dependencies, Is.All.StartsWith(paths.Resources + Path.DirectorySeparatorChar));
+            Assert.That(source.Dependencies, Is.All.StartsWith(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources") + Path.DirectorySeparatorChar));
             Assert.That(File.Exists(original), Is.True);
         });
         Assert.That((await Assets.PreviewAsync(project, CancellationToken.None)).Unused, Is.Empty);
@@ -382,6 +382,54 @@ public sealed class ProjectAssetTests
             Assert.That(sawOtherDisabledDuringDelete, Is.True);
             Assert.That(otherBinding.IsAlive, Is.True);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task Collection_works_in_a_project_opened_through_a_link()
+    {
+        (Project created, _, _) = await TestShell.OpenNewSceneAsync("AssetLinkedRoot", width: 64, height: 64);
+        var canonical = new ProjectAssetPaths(created);
+        string parent = Path.GetDirectoryName(canonical.Root)!;
+        string linked = Path.Combine(parent, "linked");
+        try
+        {
+            Directory.CreateSymbolicLink(linked, canonical.Root);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Ignore($"Symbolic links are not available: {ex.Message}");
+        }
+
+        EditViewModel editor = await TestShell.ReopenAsync(Path.Combine(linked, Path.GetFileName(canonical.ProjectFile)));
+        Project project = TestShell.Project.CurrentProject.Value!;
+        var paths = new ProjectAssetPaths(project);
+        Assert.That(Path.GetDirectoryName(project.Uri!.LocalPath), Is.EqualTo(linked));
+        string inside = MakeImage(Path.Combine(linked, "resources", "inside.png"), SKColors.Red);
+        string outside = MakeImage(Path.Combine(parent, "outside.png"), SKColors.Blue);
+        AddImage(editor.Scene, inside);
+        ImageSource collected = AddImage(editor.Scene, outside);
+
+        Directory.CreateSymbolicLink(Path.Combine(canonical.Root, "inner"), paths.Resources);
+        Assert.Multiple(() =>
+        {
+            Assert.That(paths.IsWritable(project.Uri.LocalPath), Is.True);
+            Assert.That(paths.IsWritable(Path.Combine(linked, "inner", "inside.png")), Is.False);
+            Assert.That(paths.IsWritable(outside), Is.False);
+        });
+
+        ProjectAssetService.Inspection inspection = await Assets.InspectAsync(project, CancellationToken.None);
+        Assert.That(inspection.ReferencedInsideProject.Single().IsInsideProject, Is.True);
+        ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
+        Assert.That(preview.External.Single().Path, Is.EqualTo(outside));
+        await Assets.ApplyAsync(project, preview, ProjectAssetAction.Collect, preview.External, CancellationToken.None);
+
+        // The reference stays in the spelling of the documents, so that it is saved relative to them.
+        Assert.That(collected.Uri, Is.EqualTo(UriHelper.CreateFromPath(Path.Combine(linked, "resources", "outside.png"))));
+        Project saved = CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(canonical.ProjectFile));
+        Assert.That(ReadSceneMedia(saved, editor.Scene),
+            Is.EqualTo(new[] { UriHelper.CreateFromPath(Path.Combine(paths.Resources, "outside.png")) }));
+
+        Assert.That((await Assets.PreviewAsync(project, CancellationToken.None)).External, Is.Empty);
     }
 
     [AvaloniaTest]

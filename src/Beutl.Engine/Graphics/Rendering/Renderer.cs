@@ -7,6 +7,7 @@ using Beutl.Graphics.Shaders;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Threading;
+using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
@@ -114,7 +115,8 @@ public class Renderer : IRenderer
     {
     }
 
-    // Test seam: only tests pass a surface or a dispatcher, so they can render on a CPU target.
+    // Test seam: only tests pass a surface, a dispatcher or pool options, so they can render on a CPU target and under a
+    // memory limit that a small frame exceeds.
     internal Renderer(
         int width,
         int height,
@@ -123,7 +125,8 @@ public class Renderer : IRenderer
         float maxWorkingScale,
         RenderTarget? surface,
         Dispatcher? dispatcher = null,
-        RenderCacheOptions? cacheOptions = null)
+        RenderCacheOptions? cacheOptions = null,
+        RenderTargetPoolOptions? frameTargetPoolOptions = null)
     {
         _cacheOptions = cacheOptions ?? RenderCacheOptions.Default;
         _dispatcher = dispatcher ?? RenderThread.Dispatcher;
@@ -148,7 +151,8 @@ public class Renderer : IRenderer
         _completeTarget = new CompleteTargetRenderNode(_frameClear, []);
         _frameRenderer = CreateEntryRenderer(
             _completeTarget,
-            RenderRequestPurpose.Frame);
+            RenderRequestPurpose.Frame,
+            targetPoolOptions: frameTargetPoolOptions);
         try
         {
             (_immediateCanvas, _surface) = _dispatcher.Invoke(() =>
@@ -362,7 +366,7 @@ public class Renderer : IRenderer
             PrepareEntries(frame, pendingEntries);
 
             _completeTarget.UpdateRoots(pendingEntries.Select(static entry => (RenderNode)entry.Node));
-            diagnostics = _frameRenderer.RenderWithDiagnostics(_immediateCanvas, null, frame.CancellationToken);
+            diagnostics = RenderRoots(frame.CancellationToken);
         }
         finally
         {
@@ -380,6 +384,45 @@ public class Renderer : IRenderer
         }
 
         return diagnostics;
+    }
+
+    // The working densities a frame is drawn at, relative to the output's or to a lower ceiling, when its targets do not fit
+    // in memory together.
+    // Each takes about half the memory of the one before it.
+    private static readonly float[] s_reducedDensities = [1f, 0.7f, 0.5f, 0.35f, 0.25f, 0.18f, 0.125f];
+
+    /// <summary>
+    /// Renders the frame, and draws a delivery frame whose targets exceed the request's memory limit again with coarser
+    /// intermediates.
+    /// </summary>
+    /// <remarks>
+    /// An effect that needs all of its input, such as an outline, gets it whole however far it reaches past the frame, and
+    /// several such inputs can be too much together. A preview leaves that work out; a delivery would fail the export over a
+    /// few frames, so they are drawn softer instead. A frame that does not fit at the lowest density still fails.
+    /// </remarks>
+    private PreviewRenderDiagnostics RenderRoots(CancellationToken cancellationToken)
+    {
+        RenderNodeRenderRequest? request = null;
+        // Under a ceiling no higher than the output's density, the first attempt is already the first of these.
+        float highest = MathF.Min(MaxWorkingScale, OutputScale);
+        for (int next = MaxWorkingScale > OutputScale ? 0 : 1; ; next++)
+        {
+            try
+            {
+                return _frameRenderer.RenderWithDiagnostics(_immediateCanvas, request, cancellationToken);
+            }
+            catch (Exception ex) when (Intent == RenderIntent.Delivery
+                                       && next < s_reducedDensities.Length
+                                       && ExceptionHelpers.Find<RenderTargetAllocationException>(ex)
+                                           is { IsBudgetRefusal: true, MaxDimension: null })
+            {
+                float density = highest * s_reducedDensities[next];
+                s_logger.LogWarning(ex,
+                    "The frame at {Time} exceeds the memory limit of its render targets. Drawing it again with a working scale of at most {Density}.",
+                    Time, density);
+                request = _frameRenderer.DefaultRequest with { MaxWorkingScale = density };
+            }
+        }
     }
 
     private void PrepareEntries(CompositionFrame frame, List<Entry> destination)
@@ -455,7 +498,8 @@ public class Renderer : IRenderer
         RenderNode node,
         RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary,
         RenderCacheOptions? cacheOptions = null,
-        Rect? targetDomain = null)
+        Rect? targetDomain = null,
+        RenderTargetPoolOptions? targetPoolOptions = null)
         => new(
             node,
             new RenderNodeRenderRequest
@@ -466,7 +510,10 @@ public class Renderer : IRenderer
                 MaxWorkingScale = MaxWorkingScale,
                 CacheOptions = cacheOptions ?? CacheOptions,
                 Purpose = purpose,
-            });
+            },
+            targetFactory: null,
+            programCaches: null,
+            targetPoolOptions: targetPoolOptions);
 
     private void AddDetachedHandler(Drawable drawable)
     {

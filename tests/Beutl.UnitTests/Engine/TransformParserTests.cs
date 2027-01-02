@@ -33,4 +33,25 @@ public class TransformParserTests
 
         Assert.That(actual, Is.EqualTo(expected));
     }
+
+    [Test]
+    public void ParseExponentNotation()
+    {
+        var affine = new Matrix(1.13E-13f, -2.5E-7f, 3E+12f, 1f, -4E+10f, 5f);
+        var perspective = new Matrix(1f, 0f, 1E-6f, 0f, 1f, 0f, 2f, 3f, 1f);
+
+        Assert.That(affine.ToString(), Does.Contain("E-"));
+        Assert.That(Matrix.Parse(affine.ToString()), Is.EqualTo(affine));
+        Assert.That(Matrix.Parse(perspective.ToString()), Is.EqualTo(perspective));
+        Assert.That(Matrix.Parse("translate(1.5e2px, -2E-1px)"), Is.EqualTo(Matrix.CreateTranslation(150f, -0.2f)));
+        Assert.That(Matrix.Parse("rotate(9e+1deg)"), Is.EqualTo(Matrix.Parse("rotate(90deg)")));
+    }
+
+    [TestCase("scale(1e)")]
+    [TestCase("scale(1e+)")]
+    [TestCase("scale(e2)")]
+    public void RejectIncompleteExponent(string data)
+    {
+        Assert.Throws<FormatException>(() => Matrix.Parse(data));
+    }
 }

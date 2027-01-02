@@ -1,6 +1,7 @@
 ﻿using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.Editor.Components.AgentTab;
 
@@ -14,16 +15,19 @@ internal sealed class AgentQueuedMessage(
 {
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
     public IEditorContext? Editor { get; set; } = editor;
-    public object? Scene { get; } = editor is null ? null : SceneOf(editor);
+    public object? Scene { get; private set; } = editor is null ? null : SceneOf(editor);
+    // A rename has closed the editor of its scene. It is sent in an editor of that scene only, for as long as the scene is there.
+    public bool KeepsScene { get; private set; }
     private string[] _providerSkills = providerSkills;
     public AgentProviderDescriptor Provider { get; private set; } = provider;
     public string Text { get; } = text;
     public string Preview { get; } = text.Split(['\r', '\n'], 2)[0];
     public bool IncludeSceneContext { get; } = includeSceneContext;
-    public IReadOnlyList<AgentAttachedFile> Attachments { get; } =
+    private IReadOnlyList<AgentUserAttachment> _attachments = attachments;
+    public IReadOnlyList<AgentAttachedFile> Attachments { get; private set; } =
         attachments.Select(attachment => attachment.ToFile()).ToArray();
-    public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
-    public IReadOnlyList<AgentReviewNote>? Notes { get; } = notes;
+    public IReadOnlyList<AgentContextMention>? Mentions { get; private set; } = mentions;
+    public IReadOnlyList<AgentReviewNote>? Notes { get; private set; } = notes;
     // When the message is sent by itself: once a usage limit has reset. Until then the queue passes it over.
     public DateTimeOffset? SendAt
     {
@@ -54,10 +58,19 @@ internal sealed class AgentQueuedMessage(
     public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider, Guid? turnId = null)
         => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true, TurnId = turnId };
 
+    // One that goes on in scene, whose editor a rename has closed.
+    public static AgentQueuedMessage ContinuationIn(object scene, AgentProviderDescriptor provider)
+    {
+        AgentQueuedMessage continuation = Continuation(null, provider);
+        continuation.Scene = scene;
+        continuation.KeepScene();
+        return continuation;
+    }
+
     public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)
     {
         ProviderSkills = _providerSkills.Length > 0 ? _providerSkills : null,
-        Attachments = attachments.Count > 0 ? attachments : null,
+        Attachments = _attachments.Count > 0 ? _attachments : null,
         IncludeSceneContext = IncludeSceneContext,
         Mentions = Mentions,
         Notes = Notes,
@@ -85,4 +98,32 @@ internal sealed class AgentQueuedMessage(
 
     // A reload creates a new Scene, so the scene is known by its file while it has one.
     internal static object? SceneOf(IEditorContext editor) => editor.Object is Scene scene ? scene.Uri ?? (object)scene : null;
+
+    // The same scene once its file has moved. map gives the new path of a moved file, or null.
+    internal static object? MovedScene(object? scene, Func<string, string?> map)
+        => scene is Uri { IsAbsoluteUri: true, IsFile: true } file && map(file.LocalPath) is { } moved ? UriHelper.CreateFromPath(moved) : scene;
+
+    // Follows its scene and the files that it names.
+    internal void MoveScene(Func<string, string?> map)
+    {
+        Scene = MovedScene(Scene, map);
+        var moved = new AgentMovedFiles();
+        moved.Add(map);
+        _attachments = moved.Move(_attachments)!;
+        Attachments = [.. _attachments.Select(attachment => attachment.ToFile())];
+        Mentions = moved.Move(Mentions);
+        Notes = moved.Move(Notes);
+    }
+
+    // Its editor has closed with the project, which opens again.
+    internal void KeepScene()
+    {
+        if (Scene is null)
+            return;
+        KeepsScene = true;
+        Editor = null;
+    }
+
+    // The scene is gone, so the message goes where any other one would.
+    internal void ReleaseScene() => KeepsScene = false;
 }

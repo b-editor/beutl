@@ -32,10 +32,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // read from, as a file beside it would make the scene load the element twice once saved.
     internal bool KeepsIncomingElementFiles { get; init; }
 
+    // Set when the document was read from the scene's files: a port then loses the value or animation that its entry lacks.
+    internal bool ReadsPortsWhole { get; init; }
+
     public void Apply(CoreObject root, JsonObject document)
     {
         _documentBaseUri = ResolveBaseUri(root);
         // Compared with the document as DocumentAdapter.Read wrote it; its times read on the scene's frame grid.
+        using (ReadsPortsWhole ? WholePortRead.Enter() : null)
         using (MediaTimeJsonConverter.WriteTimeSpanStrings())
         using (ResolveFrameRate(root, document) is { } rate
                    ? MediaTimeJsonConverter.ReadOnFrameGrid(rate)
@@ -251,12 +255,19 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             excluded.Add(nameof(Scene.Duration));
         }
 
+        var size = new JsonObject();
+        foreach (string name in (string[])[nameof(Scene.FrameSize), "Width", "Height"])
+        {
+            if (desired.TryGetPropertyValue(name, out JsonNode? sizeNode)) size[name] = sizeNode?.DeepClone();
+        }
+
+        SceneFrameSize.Reconcile(size, scene.FrameSize.Value);
         ApplyRegisteredProperties(scene, desired, excluded);
 
-        int width = desired.TryGetPropertyValue("Width", out JsonNode? widthNode)
+        int width = size.TryGetPropertyValue("Width", out JsonNode? widthNode)
             ? widthNode!.GetValue<int>()
             : scene.FrameSize.Value.Width;
-        int height = desired.TryGetPropertyValue("Height", out JsonNode? heightNode)
+        int height = size.TryGetPropertyValue("Height", out JsonNode? heightNode)
             ? heightNode!.GetValue<int>()
             : scene.FrameSize.Value.Height;
         scene.FrameSize.Value = new PixelSize(width, height);
@@ -724,6 +735,12 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 foreach (NodeMember port in graph.Nodes.SelectMany(node => node.EnumerateMembers()).OfType<NodeMember>())
                     members.AfterDeserialized(port);
                 scope.AfterDeserialized(graph);
+            }
+
+            // Nested ports follow now, in this edit, and not at the next read.
+            if (ReadsPortsWhole)
+            {
+                foreach (GraphNode node in graph.Nodes) node.SynchronizeNestedPortsNow();
             }
         }
 

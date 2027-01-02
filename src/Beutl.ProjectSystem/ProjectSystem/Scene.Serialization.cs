@@ -245,7 +245,7 @@ public partial class Scene
             }
             else
             {
-                Children.Replace(context.GetValue<Element[]>("Elements")!);
+                ReadElements(() => Children.Replace(context.GetValue<Element[]>("Elements")!));
             }
         }
         else
@@ -331,7 +331,7 @@ public partial class Scene
             Children.Remove(item);
         }
 
-        Children.AddRange(urisAdd.AsParallel().Select(Recovery.RestoreElement));
+        ReadElements(() => Children.AddRange(urisAdd.AsParallel().Select(Recovery.RestoreElement)));
         Recovery.Reconcile();
 
         activity?.SetTag("addCount", urisAdd.Length);

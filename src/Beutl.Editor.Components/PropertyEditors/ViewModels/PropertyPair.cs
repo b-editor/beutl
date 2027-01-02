@@ -18,14 +18,14 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 // The two or three properties that CombinedEditorAttribute joins, as the property panel, the inline view and the graph
 // editor see them. Each property keeps its own value and keyframes. While they have the same keyframe times and easings
-// and share one expression or have none they stand as one, unless the user separated them: Animation then gives the
-// keyframes of their one value, which is only a view of the properties and is never saved.
+// and share one expression or have none they stand as one, unless the user separated them or their attribute starts them
+// apart: Animation then gives the keyframes of their one value, which is only a view of the properties and is never saved.
 internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPropertyAdapter
 {
     private static readonly ConditionalWeakTable<IProperty, object> s_pairs = [];
     private static readonly object s_noPair = new();
 
-    private bool _restoredSeparation;
+    private bool _hasChosenSeparation;
 
     protected PropertyPair(IReadOnlyList<IAnimatablePropertyAdapter> adapters, string displayName, string expressionExample)
     {
@@ -33,6 +33,8 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
         Adapters = adapters;
         DisplayName = displayName;
         ExpressionExample = expressionExample;
+        IsSeparatedByDefault = !IgnoresDefaultSeparationForTests
+            && Properties[0].GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is { IsSeparatedByDefault: true };
     }
 
     public static PropertyPair? Find(IPropertyAdapter adapter) => adapter as PropertyPair ?? Find(adapter.GetEngineProperty());
@@ -90,12 +92,42 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     public string ExpressionExample { get; }
 
-    // The user separated the properties.
+    // For tests of joined rows that use objects whose properties start apart.
+    internal static bool IgnoresDefaultSeparationForTests { get; set; }
+
+    // What CombinedEditorAttribute says of the properties until the user chooses.
+    public bool IsSeparatedByDefault { get; }
+
+    // Whether KeepsSeparated follows what the attribute says, as nobody has chosen it yet.
+    public bool FollowsDefaultSeparation => IsSeparatedByDefault && !_hasChosenSeparation;
+
+    // The user separated the properties, or nobody chose and they start apart.
     public ReactivePropertySlim<bool> KeepsSeparated { get; } = new();
+
+    // How many editors that no control shows run the commands of a joined row of another element on these properties.
+    // They get the joined keyframes whenever the properties can stand as one, and IsSeparated stays as it is shown.
+    private int _commandJoins;
+
+    protected bool JoinsForCommand => _commandJoins > 0;
+
+    public void JoinForCommand(bool joins)
+    {
+        _commandJoins += joins ? 1 : -1;
+        BeginEdit();
+        EndEdit();
+    }
+
+    // Animation as an editor that joins for commands sees it.
+    public abstract IReadOnlyReactiveProperty<IKeyFrameAnimation?> CommandAnimation { get; }
+
+    // Expression as an editor that joins for commands sees it.
+    public abstract IExpression? CommandExpression { get; }
+
+    public abstract IObservable<IExpression?> ObserveCommandExpression { get; }
 
     public void SetKeepsSeparated(bool keepsSeparated)
     {
-        _restoredSeparation = true;
+        _hasChosenSeparation = true;
         KeepsSeparated.Value = keepsSeparated;
     }
 
@@ -126,7 +158,7 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
     // The panel's saved state of the properties, which must not undo a choice made since by an editor that is still open.
     public void RestoreSeparation(bool keepsSeparated)
     {
-        if (!_restoredSeparation)
+        if (!_hasChosenSeparation)
             SetKeepsSeparated(keepsSeparated);
     }
 
@@ -206,6 +238,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     private readonly ReactivePropertySlim<bool> _canStandAsOne = new();
     private readonly ReactivePropertySlim<bool> _isSeparated = new();
     private readonly ReactivePropertySlim<IKeyFrameAnimation?> _animation = new();
+    private readonly ReactivePropertySlim<IKeyFrameAnimation?> _commandAnimation = new();
     private readonly SerialDisposable _followedSubscription = new();
     private PropertyPair? _followedPair;
     private int _editDepth;
@@ -259,6 +292,13 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     }
 
     public override IObservable<IKeyFrameAnimation?> ObserveAnimation => _animation;
+
+    public override IReadOnlyReactiveProperty<IKeyFrameAnimation?> CommandAnimation => _commandAnimation;
+
+    public override IExpression? CommandExpression => _canStandAsOne.Value ? _properties[0].Expression : null;
+
+    public override IObservable<IExpression?> ObserveCommandExpression
+        => NullWhile(_canStandAsOne.Select(canStand => !canStand), ((IExpressionPropertyAdapter)_properties[0]).ObserveExpression);
 
     public override IExpression? Expression
     {
@@ -343,7 +383,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         if (_syncing || _editDepth > 0) return;
 
         // Undo can take the keyframes off every property before the joined ones go.
-        if (Dispatcher.UIThread.CheckAccess() && _animation.Value != null && CanStand() && Animations() is { } animations)
+        if (Dispatcher.UIThread.CheckAccess() && _commandAnimation.Value != null && CanStand() && Animations() is { } animations)
             ReadFromProperties(animations);
 
         ScheduleUpdate();
@@ -372,10 +412,26 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
             _followedSubscription.Disposable = followed?.IsSeparated.Skip(1).Subscribe(_ => ScheduleUpdate());
         }
 
+        if (FollowsDefaultSeparation)
+        {
+            // What already acts as one was joined by someone, so it starts as one.
+            bool startsApart = followed == null && !ShareOneExpression()
+                && Properties[0].GetOwnerObject() is not IHierarchical { HierarchicalParent: SceneInputContent };
+            _syncing = true;
+            try
+            {
+                KeepsSeparated.Value = startsApart;
+            }
+            finally
+            {
+                _syncing = false;
+            }
+        }
+
         bool canStand = CanStand();
         bool separated = KeepsSeparated.Value || !canStand;
         _canStandAsOne.Value = canStand;
-        KeyFrameAnimation<T>[]? animations = separated ? null : Animations();
+        KeyFrameAnimation<T>[]? animations = !separated || (JoinsForCommand && canStand) ? Animations() : null;
         if (animations != null)
             ReadFromProperties(animations);
         else
@@ -384,8 +440,9 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         // Whoever shows the joined keyframes hears of the rows of the properties first, and of the joined keyframes before
         // the one row.
         if (separated) _isSeparated.Value = true;
-        _animation.Value = animations != null ? _joined : null;
+        _animation.Value = animations != null && !separated ? _joined : null;
         _isSeparated.Value = separated;
+        _commandAnimation.Value = animations != null ? _joined : null;
     }
 
     // Each property has what the first has: keyframes at the same times with the same easings and clock, or none.
@@ -638,7 +695,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         if (_syncing || sender is not Easing source) return;
 
         // The graph editor moves a control point of the easing a joined key has, which is the first property's.
-        if (_animation.Value != null)
+        if (_commandAnimation.Value != null)
         {
             foreach (KeyFrame<T>[] link in _links.Values)
             {

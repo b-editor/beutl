@@ -153,7 +153,7 @@ public partial class CubeFile : IEquatable<CubeFile>
                 throw new InvalidDataException("The LUT does not contain the declared number of entries.");
             if (!line.StartsWith('#'))
             {
-                string[] values = line.Split(' ');
+                string[] values = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 if (values.Length != 3) continue;
 
                 if (float.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float r) &&
@@ -254,16 +254,16 @@ public partial class CubeFile : IEquatable<CubeFile>
         return new(r, g, b);
     }
 
-    [GeneratedRegex("^LUT_(?<dim>.*?)_SIZE (?<size>.*?)$")]
+    [GeneratedRegex("^\\s*LUT_(?<dim>.*?)_SIZE\\s+(?<size>.*?)\\s*$")]
     private static partial Regex LUTSizeRegex();
 
-    [GeneratedRegex("^TITLE \"(?<text>.*?)\"$")]
+    [GeneratedRegex("^\\s*TITLE\\s+\"(?<text>.*?)\"\\s*$")]
     private static partial Regex TitleRegex();
 
-    [GeneratedRegex("^DOMAIN_MIN (?<red>.*?) (?<green>.*?) (?<blue>.*?)$")]
+    [GeneratedRegex("^\\s*DOMAIN_MIN\\s+(?<red>\\S+)\\s+(?<green>\\S+)\\s+(?<blue>.*?)\\s*$")]
     private static partial Regex DomainMinRegex();
 
-    [GeneratedRegex("^DOMAIN_MAX (?<red>.*?) (?<green>.*?) (?<blue>.*?)$")]
+    [GeneratedRegex("^\\s*DOMAIN_MAX\\s+(?<red>\\S+)\\s+(?<green>\\S+)\\s+(?<blue>.*?)\\s*$")]
     private static partial Regex DomainMaxRegex();
 
     public bool Equals(CubeFile? other)

@@ -1,6 +1,8 @@
 ﻿using System.Reactive.Subjects;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.JsonConverters;
@@ -121,6 +123,12 @@ public partial class EditViewModel : IContextCommandStateNotifier
 
     internal void SeekToAdjacentKeyFrame(bool forward)
     {
+        if (this.GetService<FieldKeyFrameNavigation>()?.FindPointed() is { } field)
+        {
+            SeekToAdjacentKeyFrame(field, forward);
+            return;
+        }
+
         MediaTime current = _editorClock.CurrentTime.Value;
 
         CoreObject? sel = _editorSelection.SelectedObject.Value;
@@ -136,8 +144,14 @@ public partial class EditViewModel : IContextCommandStateNotifier
             ? new[] { scope }
             : Scene.Children.ToArray();
 
-        MediaTime? target = KeyFrameNavigationHelper.FindAdjacentKeyFrame(roots, current, forward);
+        SeekToKeyFrame(KeyFrameNavigationHelper.FindAdjacentKeyFrame(roots, current, forward), forward);
+    }
 
+    private void SeekToAdjacentKeyFrame(PropertyEditorViewModel field, bool forward)
+        => SeekToKeyFrame(field.FindAdjacentKeyFrame(forward), forward);
+
+    private void SeekToKeyFrame(MediaTime? target, bool forward)
+    {
         if (target == null)
         {
             this.GetRequiredService<INotificationService>().ShowInformation(

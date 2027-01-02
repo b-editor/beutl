@@ -98,7 +98,11 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
                 throw new InvalidOperationException(Strings.Transcript_CannotRestore);
             // The cut moved them the other way, so that they stayed with the picture and the sound.
             foreach (Element element in linked)
+            {
                 ElementStructureService.ShiftLocalKeyFrames(element, possible);
+                foreach (ElementMarker marker in element.Markers)
+                    marker.Time.Value += possible;
+            }
 
             CutAgain(scene, after, start, stillOut);
         }, name);
