@@ -530,6 +530,26 @@ public sealed class FrameInterpolationServiceTests
         }
     }
 
+    [Test]
+    public void Another_size_asked_for_while_the_preview_is_to_draw_again_gets_ready()
+    {
+        var time = new FakeTimeProvider();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ => new Live(), time);
+        live.Changed += () => changes.Release();
+        // The user has moved on before the preview was drawn again.
+        live.AsksToDrawAgain += () => FindOfWidth(live, 64);
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+
+        for (int i = 0; i < 15; i++)
+            time.Advance(TimeSpan.FromSeconds(2));
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 64), Is.Not.Null);
+    }
+
     [TestCase(1)]
     [TestCase(5)]
     public void A_size_left_out_after_moving_on_gets_ready_once_the_others_rest(int seconds)

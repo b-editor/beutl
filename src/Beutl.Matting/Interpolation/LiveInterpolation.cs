@@ -328,14 +328,10 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         long now = _time.GetTimestamp();
         if (_leftOut != size)
         {
-            // One at a time, where several are left out.
-            if (_leftOut != null && _isAsking)
-                return;
             _leftOut = size;
             _leftOutSince = _draws;
             foreach (Entry entry in _sizes)
                 entry.WasBetween = false;
-            _isAsking = false;
         }
 
         if (_isAsking && _leftOutDraw < _askedAt)
