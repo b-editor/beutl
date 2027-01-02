@@ -45,6 +45,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     private model?: string;
     private effort?: string;
     private skillNames = new Map<string, string>();
+    private published?: ComposerSuggestion[];
     private limits: UsageLimit[] = [];
     // Whether the session has a title, or it is being looked for.
     private hasTitle = false;
@@ -97,7 +98,13 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
         }, "Claude Code did not report its models.");
     }
 
+    // Whether the session has told its commands, those of the project among them.
+    get hasSuggestions(): boolean {
+        return this.published !== undefined;
+    }
+
     async listSuggestions(): Promise<ComposerSuggestion[]> {
+        if (this.published) return this.published;
         return await this.discover(async messages => suggestions(await messages.supportedCommands()),
             "Claude Code did not report its capabilities.");
     }
@@ -134,7 +141,11 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             if (!abortController.signal.aborted)
                 await new Promise<void>(resolve => abortController.signal.addEventListener("abort", () => resolve(), { once: true }));
         }
-        const messages = this.startAlone(idlePrompt(), options => ({ ...options, abortController }));
+        // The settings of a project can run commands, and nobody has sent the agent anything yet.
+        const messages = this.startAlone(idlePrompt(), options => ({
+            ...options, abortController,
+            settingSources: ["user"], settings: { disableAllHooks: true }, settingsDelivery: "initialize",
+        }));
         try {
             return await withTimeout(read(messages), 5000, timeoutMessage);
         } finally {
@@ -265,6 +276,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     }
 
     private publishSuggestions(entries: ComposerSuggestion[]): void {
+        this.published = entries;
         this.skillNames = new Map(entries.filter(entry => entry.kind === "skill").map(entry => [entry.name.toLowerCase(), entry.name]));
         this.host.publishSuggestions(entries);
     }

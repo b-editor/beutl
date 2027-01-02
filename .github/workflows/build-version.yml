@@ -27,6 +27,9 @@ on:
         description: "Version Revision"
         value: ${{ jobs.determine-version.outputs.revision }}
 
+permissions:
+  contents: read
+
 jobs:
   determine-version:
     runs-on: ubuntu-latest
@@ -43,6 +46,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6.1.0

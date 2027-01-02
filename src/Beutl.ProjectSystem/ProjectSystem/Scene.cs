@@ -79,7 +79,12 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
             // split or a pasted clip, stays there and follows from there; one whose start was never set goes to its anchor.
             // A scene reads its beat grid and markers before its Elements, so a saved start is measured from them.
             if (item.TakeMoveOutsideScene())
-                UpdateElementFollowOffset(item);
+            {
+                if (_readFollowers is not null && (item.FollowMarker.Value is not null || item.FollowBeat.Value is not null))
+                    _readFollowers.Add(item);
+                else
+                    UpdateElementFollowOffset(item);
+            }
             else
                 UpdateElementFollowStart(item);
         };
@@ -349,11 +354,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
         MediaTime delta = start - element.Start.Value;
         if (delta == MediaTime.Zero) return;
 
-        // What is in a group goes along, but for what follows a marker or a beat itself, with all that is in that.
-        HashSet<Element> contents = IncludeGroupContents([element]);
-        contents.Remove(element);
-        contents.ExceptWith(IncludeGroupContents(
-            [.. contents.Where(item => item.FollowMarker.Value is not null || item.FollowBeat.Value is not null)]));
+        HashSet<Element> contents = FindContentsFollowing(element);
         // The group stops where the first of it would start before zero.
         foreach (Element item in contents)
         {
@@ -373,6 +374,47 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
 
         foreach (Element item in contents)
             item.Start.Value += delta;
+    }
+
+    // What is in a group goes along, but for what follows a marker or a beat itself, with all that is in that.
+    private HashSet<Element> FindContentsFollowing(Element element)
+    {
+        HashSet<Element> contents = IncludeGroupContents([element]);
+        contents.Remove(element);
+        contents.ExceptWith(IncludeGroupContents(
+            [.. contents.Where(item => item.FollowMarker.Value is not null || item.FollowBeat.Value is not null)]));
+        return contents;
+    }
+
+    // The followers read with the scene, measured once all of its elements are there.
+    private List<Element>? _readFollowers;
+
+    private void ReadElements(Action read)
+    {
+        List<Element> followers = _readFollowers = [];
+        try
+        {
+            read();
+        }
+        finally
+        {
+            _readFollowers = null;
+            foreach (Element element in followers)
+            {
+                if (ReferenceEquals(element.HierarchicalParent, this) && !IsStoppedByContents(element))
+                    UpdateElementFollowOffset(element);
+            }
+        }
+    }
+
+    // Whether a group was saved where its content stopped it from moving before zero. Its offset then still leads further back.
+    private bool IsStoppedByContents(Element element)
+    {
+        if (GroupElement.Of(element) is null || !TryGetFollowTime(element, out MediaTime time)) return false;
+
+        Int128 target = Int128.Clamp((Int128)time.Flicks + element.FollowOffset.Value.Flicks, 0, long.MaxValue);
+        return target < element.Start.Value.Flicks
+            && FindContentsFollowing(element).Any(static item => item.Start.Value == MediaTime.Zero);
     }
 
     internal void UpdateElementFollowOffset(Element element)

@@ -2,21 +2,46 @@
 
 namespace Beutl.Editor;
 
-internal sealed class ProjectAssetPaths(Project project)
+internal sealed class ProjectAssetPaths
 {
-    internal string ProjectFile { get; } = FilePathComparison.ResolveCanonicalPath(project.Uri!.LocalPath);
+    private readonly Project _project;
+    // The folder as the project was opened, when that is another way to it, such as through a link.
+    private readonly string? _openedRoot;
+
+    internal ProjectAssetPaths(Project project)
+    {
+        _project = project;
+        ProjectFile = FilePathComparison.ResolveCanonicalPath(project.Uri!.LocalPath);
+        string opened = Path.GetDirectoryName(Path.GetFullPath(project.Uri.LocalPath))!;
+        if (!string.Equals(opened, Root, StringComparison.Ordinal)
+            && string.Equals(FilePathComparison.ResolveCanonicalPath(opened), Root, StringComparison.Ordinal))
+            _openedRoot = opened;
+    }
+
+    internal string ProjectFile { get; }
     internal string Root => Path.GetDirectoryName(ProjectFile)!;
     internal string Resources => Path.Combine(Root, "resources");
-    internal string Trash => Path.Combine(Root, EditorConstants.BeutlFolder, "asset-trash", project.Id.Value.ToString("N"));
+    internal string Trash => Path.Combine(Root, EditorConstants.BeutlFolder, "asset-trash", _project.Id.Value.ToString("N"));
 
-    internal bool IsInside(string path) => IsBelow(Root, path);
+    internal bool IsInside(string path) => IsBelow(Root, FromOpenedRoot(path));
+
+    // The same place below the folder as the project was opened, so that documents refer to it relatively.
+    internal string ToOpenedRoot(string path)
+        => _openedRoot != null && IsBelow(Root, path) ? Path.Combine(_openedRoot, Path.GetRelativePath(Root, path)) : path;
+
+    // Only the way to the folder is replaced: links below it stay in the path and are found there.
+    private string FromOpenedRoot(string path)
+        => _openedRoot != null && !IsBelow(Root, path) && IsBelow(_openedRoot, path)
+            ? Path.Combine(Root, Path.GetRelativePath(_openedRoot, path)) : path;
 
     internal bool IsSharedMedia(string path)
-        => project.SharedMediaFolders.TryGetFolder(path, out _, out _);
+        => _project.SharedMediaFolders.TryGetFolder(path, out _, out _);
 
     internal bool IsWritable(string path)
     {
-        if (!IsInside(path) || !FilePathComparison.IsSameOrDescendantCanonicalPath(Root, FilePathComparison.ResolveCanonicalPath(path)))
+        string given = path;
+        path = FromOpenedRoot(path);
+        if (!IsBelow(Root, path) || !FilePathComparison.IsSameOrDescendantCanonicalPath(Root, FilePathComparison.ResolveCanonicalPath(given)))
             return false;
         string relative = Path.GetRelativePath(Root, path);
         string current = Root;

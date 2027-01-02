@@ -32,7 +32,8 @@ internal static class MediaImport
 
             (MediaTime start, int layer) = PlayheadPlacement.Find(editor, scene);
             await SceneFileDrop.AddAsync(
-                editor, scene, paths, start, layer, target, captionChooser, editor.FindToolTab<TimelineTabViewModel>());
+                editor, scene, paths, start, layer, target, captionChooser, editor.FindToolTab<TimelineTabViewModel>(),
+                place: PlayheadPlacement.SkipLockedLayers);
         }
         catch (Exception ex)
         {

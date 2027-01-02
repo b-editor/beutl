@@ -254,6 +254,55 @@ public sealed partial class SettingsSyncOutputPresetsTests
         });
     }
 
+    [Test]
+    public async Task A_preset_of_an_earlier_version_keeps_its_format_on_another_PC()
+    {
+        PresetProcess first = Launch("PC-1",
+            Entry("Master", "master", destinationFile: @"C:\first\master.MOV"),
+            Entry("High Quality", "former", destinationFile: "/first/high.mov"));
+        OutputPresetItem master = first.Find("Master");
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        PresetProcess second = Launch("PC-2");
+        await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
+        OutputPresetItem arrived = second.Find("Master");
+        int puts = Puts();
+        await first.SyncAsync();
+        await second.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OutputPresetService.GetFileExtension(arrived), Is.EqualTo(".mov"));
+            Assert.That(arrived.Json.ContainsKey("DestinationFile"), Is.False);
+            Assert.That(OutputPresetService.IsBuiltIn(second.Find("High Quality")), Is.True, "A former default stays hidden.");
+            Assert.That(first.Find("Master"), Is.SameAs(master));
+            Assert.That(second.Find("Master"), Is.SameAs(arrived));
+            Assert.That(Puts(), Is.EqualTo(puts));
+            Assert.That(first.Outbox.Concat(second.Outbox), Is.Empty);
+        });
+    }
+
+    // An earlier version uploaded it without its format.
+    [Test]
+    public async Task A_preset_uploaded_without_its_format_is_left_alone()
+    {
+        PresetProcess first = Launch("PC-1", Entry("Master", "master", destinationFile: "/first/master.mov"));
+        await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        _server.Update(Account, OutputPresets, content => content["presets"]!["preset/Master"]!["Json"]!.AsObject().Remove("FileExtension"));
+        OutputPresetItem master = first.Find("Master");
+        int puts = Puts();
+
+        await first.SyncAsync();
+        await first.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Find("Master"), Is.SameAs(master));
+            Assert.That(OutputPresetService.GetFileExtension(master), Is.EqualTo(".mov"));
+            Assert.That(Puts(), Is.EqualTo(puts));
+            Assert.That(first.Outbox, Is.Empty);
+        });
+    }
+
     // Names are not unique in this store, as after "Convert to preset" twice. The first preset of a name is the synced
     // one. A later one stays as it is until it becomes the first, which makes it the synced one.
     [Test]

@@ -267,6 +267,117 @@ public class SpeedNodeTests
             "Animated drain must use the terminal speed on average instead of future automation.");
     }
 
+    // Refuses a request far longer than a block needs, which a misread speed would make.
+    private sealed class GuardedInputNode(int sampleRate) : AudioNode
+    {
+        public long Read { get; private set; }
+
+        public float Offset { get; init; }
+
+        public override AudioBuffer Process(AudioProcessContext context)
+        {
+            int count = context.GetSampleCount();
+            Assert.That(count, Is.LessThanOrEqualTo(sampleRate * 2), "one request read too much of the source");
+            Read += count;
+            AudioBuffer buffer = Inputs[0].Process(context);
+            Span<float> data = buffer.GetChannelData(0);
+            for (int i = 0; i < data.Length; i++)
+                data[i] += Offset;
+            return buffer;
+        }
+    }
+
+    private static SpeedNode CreateGuarded(IProperty<float> speed, int sampleRate, out GuardedInputNode guard, float offset = 0f)
+    {
+        guard = new GuardedInputNode(sampleRate) { Offset = offset };
+        guard.AddInput(new RampInputNode(sampleRate));
+        var node = new SpeedNode { Speed = speed };
+        node.AddInput(guard);
+        return node;
+    }
+
+    [TestCase(0f)]
+    [TestCase(-50f)]
+    [TestCase(0.01f)]
+    public void ProcessStaticSpeed_AtOrNearZero_IsSilent(float percent)
+    {
+        const int sr = 8000;
+        using SpeedNode node = CreateGuarded(StaticSpeed(percent), sr, out GuardedInputNode guard);
+
+        Assert.That(RenderChunks(node, sr, channel: 0, 1.0, 2.0), Is.All.EqualTo(0f));
+        Assert.That(guard.Read, Is.Zero);
+    }
+
+    [Test]
+    public void ProcessStaticSpeed_JustAcrossTheSilenceThreshold_ResumesAtTheNewSpeed()
+    {
+        const int sr = 8000;
+        IProperty<float> speed = StaticSpeed(0.099f);
+        using SpeedNode node = CreateGuarded(speed, sr, out GuardedInputNode guard);
+        Assert.That(RenderChunks(node, sr, channel: 0, 100.0), Is.All.EqualTo(0f));
+
+        speed.Value = 0.101f;
+        List<float> resumed = RenderChunks(node, sr, channel: 0, 101.0);
+
+        using SpeedNode other = CreateGuarded(StaticSpeed(0.101f), sr, out GuardedInputNode otherGuard);
+        Assert.That(resumed, Is.EqualTo(RenderChunks(other, sr, channel: 0, 101.0)));
+        Assert.That(guard.Read, Is.EqualTo(otherGuard.Read));
+    }
+
+    [TestCase(0f, 100f, 600)]
+    [TestCase(100f, 0f, 600)]
+    [TestCase(0f, 0.5f, 750)]
+    [TestCase(0.5f, 0f, 520)]
+    public void ProcessAnimatedSpeed_StepAcrossTheSilenceThreshold_TakesEffectAtItsSample(float from, float to, int step)
+    {
+        const int sr = 8000;
+        IExpressionProperty<float> speed = Ramp("Speed", from, to, (double)step / sr);
+        foreach (IKeyFrame keyFrame in speed.GetKeyFrameAnimation()!.KeyFrames)
+            keyFrame.Easing.Value = new HoldEasing();
+        using SpeedNode node = CreateGuarded(speed, sr, out _, offset: 1f);
+
+        List<float> played = RenderChunks(node, sr, channel: 0, 0.0);
+
+        List<float> silent = from == 0f ? played[..step] : played[step..];
+        List<float> audible = from == 0f ? played[step..] : played[..step];
+        Assert.That(silent, Is.All.EqualTo(0f));
+        Assert.That(audible, Is.All.GreaterThan(0f));
+    }
+
+    // -100 % to 100 % over 2 s stands still for the first second and then covers half a second.
+    [Test]
+    public void ProcessAnimatedSpeed_BelowZero_HoldsTheSourceAndResumesWhereASeekDoes()
+    {
+        const int sr = 8000;
+        using SpeedNode node = CreateGuarded(Ramp("Speed", -100f, 100f, 2.0), sr, out GuardedInputNode guard);
+
+        List<float> played = RenderChunks(node, sr, channel: 0, 0.0, 1.0, 2.0);
+
+        Assert.That(played.Take(sr), Is.All.EqualTo(0f));
+        Assert.That(guard.Read, Is.LessThan(sr * 1.6));
+        // At 2.5 s the source is at 1 s.
+        Assert.That(played[sr * 5 / 2], Is.EqualTo(sr * 0.01f).Within(0.5f));
+
+        using SpeedNode other = CreateGuarded(Ramp("Speed", -100f, 100f, 2.0), sr, out _);
+        List<float> seeked = RenderChunks(other, sr, channel: 0, 2.0);
+        Assert.That(seeked[sr / 2], Is.EqualTo(played[sr * 5 / 2]).Within(0.5f));
+    }
+
+    [Test]
+    public void ProcessAnimatedSpeed_OvershootingBelowZero_ReadsNoMoreThanItPlays()
+    {
+        const int sr = 8000;
+        IExpressionProperty<float> speed = Ramp("Speed", 0f, 100f, 2.0);
+        speed.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value = new BackEaseIn();
+        using SpeedNode node = CreateGuarded(speed, sr, out GuardedInputNode guard);
+
+        List<float> played = RenderChunks(node, sr, channel: 0, 0.0, 1.0, 2.0);
+
+        Assert.That(guard.Read, Is.LessThan(sr * 2.5));
+        Assert.That(played, Is.All.Matches<float>(float.IsFinite));
+        Assert.That(played[^1], Is.GreaterThan(0f));
+    }
+
     // Deterministic finite stereo source: a ramp for the first _length samples, silence beyond. Models
     // SourceNode zero-filling past end-of-source.
     private sealed class FiniteRampInputNode : AudioNode

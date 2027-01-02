@@ -22,6 +22,7 @@ internal sealed class AgentUiSurfaceServices(
 {
     public AgentUiSurfaceChoices Choices { get; } = choices;
     public string? ProjectDirectory { get; } = projectDirectory;
+    public AgentMovedFiles? MovedFiles { get; init; }
     public string? SurfaceTitle { get; } = surfaceTitle;
     public Rational FrameRate => frameRate();
 

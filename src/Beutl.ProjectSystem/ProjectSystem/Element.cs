@@ -248,6 +248,12 @@ public partial class Element : Hierarchical, INotifyEdited, ICutClip
         Objects.Remove(obj);
     }
 
+    // For a copy put where it was asked to go, also when that is the start it already had, such as zero.
+    internal void KeepStartOnJoining()
+    {
+        if (HierarchicalParent is not Scene) _movedOutsideScene = true;
+    }
+
     // Whether Start moved since the Element was last in a scene. Reading it clears it.
     internal bool TakeMoveOutsideScene()
     {

@@ -1,5 +1,8 @@
 ﻿using System.Numerics;
+using System.Text;
+using Beutl.Composition;
 using Beutl.Graphics;
+using Beutl.Media.Source;
 
 namespace Beutl.UnitTests.Engine;
 
@@ -242,5 +245,57 @@ public class CubeFileTests
             Assert.That(cube.Min, Is.EqualTo(Vector3.Zero));
             Assert.That(cube.Max, Is.EqualTo(new Vector3(1f, 1f, 1f)));
         });
+    }
+
+    [TestCase("\t", "")]
+    [TestCase("  ", "")]
+    [TestCase(" ", " ")]
+    [TestCase(" \t ", "\t")]
+    public void FromStream_AcceptsAnyWhitespaceBetweenValues(string separator, string padding)
+    {
+        string Row(params string[] values) => padding + string.Join(separator, values) + padding;
+        string content = string.Join("\r\n",
+            Row("TITLE", "\"Two words\""),
+            Row("LUT_1D_SIZE", "2"),
+            Row("DOMAIN_MIN", "-1", "-1", "-1"),
+            Row("DOMAIN_MAX", "2", "3", "4"),
+            padding,
+            Row("0", "0.5", "1"),
+            Row("1", "0.5", "0"));
+        using var ms = new MemoryStream(Encoding.UTF8.GetBytes(content));
+
+        CubeFile cube = CubeFile.FromStream(ms);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cube.Title, Is.EqualTo("Two words"));
+            Assert.That(cube.Min, Is.EqualTo(new Vector3(-1)));
+            Assert.That(cube.Max, Is.EqualTo(new Vector3(2, 3, 4)));
+            Assert.That(cube.Data, Is.EqualTo(new[] { new Vector3(0, 0.5f, 1), new Vector3(1, 0.5f, 0) }));
+        });
+    }
+
+    [Test]
+    public void CubeSource_BumpsTheVersionWhenTheNextFileCannotBeRead()
+    {
+        var source = new CubeSource();
+        source.ReadFrom(DataUri("LUT_1D_SIZE 2\n0 0 0\n1 1 1\n"));
+        using CubeSource.Resource resource = source.ToResource(CompositionContext.Default);
+        Assert.That(resource.Cube, Is.Not.Null);
+        int version = resource.Version;
+
+        source.ReadFrom(DataUri("not a cube"));
+        bool versionBumped = false;
+        resource.Reconcile(source, CompositionContext.Default, ref versionBumped);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resource.Cube, Is.Null);
+            Assert.That(versionBumped, Is.True);
+            Assert.That(resource.Version, Is.GreaterThan(version));
+        });
+
+        static Uri DataUri(string text)
+            => new("data:text/plain;base64," + Convert.ToBase64String(Encoding.ASCII.GetBytes(text)));
     }
 }

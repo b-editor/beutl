@@ -59,7 +59,11 @@ internal static class LightingShaderSource
             if (light.type == LIGHT_SPOT) {
                 float theta = dot(L, normalize(-light.direction));
                 float epsilon = light.innerCutoff - light.outerCutoff;
-                spotEffect = clamp((theta - light.outerCutoff) / epsilon, 0.0, 1.0);
+                // An inner cone as wide as the outer one or wider gives a hard edge at the outer cone,
+                // which the shadow covers too.
+                spotEffect = epsilon > 0.0
+                    ? clamp((theta - light.outerCutoff) / epsilon, 0.0, 1.0)
+                    : (theta > light.outerCutoff ? 1.0 : 0.0);
                 if (spotEffect <= 0.0) {
                     return LightSample(vec3(0.0), vec3(0.0));
                 }

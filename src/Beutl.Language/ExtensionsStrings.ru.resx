@@ -147,6 +147,12 @@
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Автоматическое обновление расширений завершено</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Обновления расширений готовы</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Перезапустите Beutl, чтобы применить загруженные обновления расширений ({0}). Иначе они будут применены при следующем запуске.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>«{0}» успешно удалён.</value>
   </data>

@@ -14,18 +14,18 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // that resolves without leaving the machine and is a decodable image within the attachment size limit.
 internal static class AgentUiImageSource
 {
-    public static string? Resolve(string? image, string? projectDirectory)
+    public static string? Resolve(string? image, string? projectDirectory, AgentMovedFiles? movedFiles = null)
         => AgentMarkdownLocalPath.Decode(image, allowAbsolutePath: true, allowQueryOrFragment: true) is { } destination
-            && AgentMarkdownLocalPath.Resolve(destination, projectDirectory) is { IsDirectory: false, FullPath: var path }
+            && AgentMarkdownLocalPath.Resolve(destination, projectDirectory, movedFiles) is { IsDirectory: false, FullPath: var path }
             && AgentMarkdownLocalPath.IsLocalImageFile(path)
                 ? path : null;
 
     // Never throws: a missing, remote, oversized, or undecodable image returns (null, null).
-    public static (string? Path, Bitmap? Bitmap) Load(string? image, string? projectDirectory, int maxWidth, int maxHeight)
+    public static (string? Path, Bitmap? Bitmap) Load(string? image, string? projectDirectory, int maxWidth, int maxHeight, AgentMovedFiles? movedFiles = null)
     {
         try
         {
-            return Resolve(image, projectDirectory) is { } path
+            return Resolve(image, projectDirectory, movedFiles) is { } path
                 && AgentImagePreview.DecodeFile(path, maxWidth, maxHeight) is { } bitmap
                     ? (path, bitmap) : (null, null);
         }
@@ -38,10 +38,10 @@ internal static class AgentUiImageSource
     // Decodes the images off the UI thread, then applies them on it, or disposes them if ct was cancelled meanwhile.
     public static async Task LoadAsync(
         IReadOnlyList<string?> images, string? projectDirectory, int maxWidth, int maxHeight, CancellationToken ct,
-        Action<(string? Path, Bitmap? Bitmap)[]> apply)
+        Action<(string? Path, Bitmap? Bitmap)[]> apply, AgentMovedFiles? movedFiles = null)
     {
         (string? Path, Bitmap? Bitmap)[] loaded = await Task.Run(() => images
-            .Select(image => Load(image, projectDirectory, maxWidth, maxHeight))
+            .Select(image => Load(image, projectDirectory, maxWidth, maxHeight, movedFiles))
             .ToArray());
         await Dispatcher.UIThread.InvokeAsync(() =>
         {

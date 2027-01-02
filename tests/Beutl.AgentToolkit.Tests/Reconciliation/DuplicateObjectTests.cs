@@ -214,6 +214,56 @@ public sealed class DuplicateObjectTests
         Assert.That(new[] { element, copy }.Select(item => item.GetMatteSourceZIndex(scene, MediaTime.Zero)), Is.All.EqualTo(matte.ZIndex.Value));
     }
 
+    [TestCase(MatteSourceKind.Above, true)]
+    [TestCase(MatteSourceKind.Below, false)]
+    [TestCase(MatteSourceKind.Above, false)]
+    public void Duplicate_object_keeps_a_matte_source_that_starts_later(MatteSourceKind kind, bool onOriginal)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = AddMatteRow(scene, 2, 0, 1);
+        Element consumer = onOriginal ? element : AddMatteRow(scene, kind == MatteSourceKind.Above ? 4 : 1, 0, 4);
+        // The original is nearer than the source, so for another element the source counts only after it.
+        Element source = AddMatteRow(scene, kind == MatteSourceKind.Above ? 0 : 6, onOriginal ? 0.25 : 1, onOriginal ? 0.75 : 3);
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = kind;
+        Element[] before = [.. scene.Children];
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(element.Objects.Single().Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Element kept = onOriginal ? scene.Children.Except(before).Single() : consumer;
+        Assert.That(kept.GetMatteSourceZIndex(scene, source.Start.Value), Is.EqualTo(source.ZIndex.Value));
+    }
+
+    [Test]
+    public void Duplicate_object_keeps_the_matte_source_that_covers_most_of_the_time()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = AddMatteRow(scene, 4, 0, 4);
+        AddMatteRow(scene, 2, 0, 1);
+        Element longer = AddMatteRow(scene, 0, 1, 3);
+        element.MatteMode.Value = MatteMode.Alpha;
+        element.MatteSourceKind.Value = MatteSourceKind.Above;
+        Element[] before = [.. scene.Children];
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(element.Objects.Single().Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Element copy = scene.Children.Except(before).Single();
+        Assert.That(copy.GetMatteSourceZIndex(scene, MediaTime.FromSeconds(2)), Is.EqualTo(longer.ZIndex.Value));
+    }
+
+    private static Element AddMatteRow(Scene scene, int row, double start, double length)
+    {
+        Element element = TestWorkspace.AddElement(
+            scene, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), $"{Guid.NewGuid():N}.belm");
+        element.ZIndex.Value = row;
+        element.AddObject(new RectShape());
+        return element;
+    }
+
     [Test]
     public void Duplicate_object_wrap_in_group_rejects_a_direct_flow_operator()
     {

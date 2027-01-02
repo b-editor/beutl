@@ -226,7 +226,10 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         menu.OpenFrom(editor);
         Control field = isInPlace ? control : FollowLinks(context, control, surface);
         if (editor is VectorEditorBase vector && context is PropertyEditorViewModel numbers)
+        {
             FitNumbers(field, vector, numbers);
+            if (surface == PropertyEditorSurface.Field) vector.FieldAccessory = ComponentsButton.Create(numbers, vector, isApart: false);
+        }
         ShareRow(field, editor, context);
         return field;
     }
@@ -265,11 +268,20 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         editor.IsPoint = !numbers.IsSize;
         int all = (1 << editor.Letters.Length) - 1;
         bool areSame = false;
+        bool isPartPending = false;
         // One number cannot say that only the width of several elements is the same.
         viewModel.Own(numbers.AreSame.CombineLatest(viewModel.DifferingComponents).Subscribe(sizes =>
         {
             areSame = sizes.First && ((sizes.Second & all) == 0 || (sizes.Second & all) == all);
-            Part();
+            // After the change, as properties that are written one after another differ in between.
+            if (!isOne.Value || areSame || isPartPending) return;
+
+            isPartPending = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                isPartPending = false;
+                Part();
+            });
         }));
         isOne.Value = numbers.StartsAsOne && areSame;
         viewModel.Own(isOne.Skip(1).Subscribe(one =>
@@ -304,8 +316,9 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             : null);
     }
 
+    // A field that joins the properties of a pair starts its row as the first of them does.
     private static bool StartsPair(IPropertyEditorContext context)
-        => (context as PropertyEditorViewModel)?.PropertyAdapter.GetEngineProperty() is { } property
+        => (context as PropertyEditorViewModel)?.EditedProperties[0].GetEngineProperty() is { } property
            && property.GetOwnerObject() is { } owner
            && CombinedEditorAttribute.FindMembers(owner, property) is [var first, ..]
            && ReferenceEquals(first, property);

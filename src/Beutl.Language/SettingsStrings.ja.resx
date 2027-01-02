@@ -1325,7 +1325,7 @@
     <value>更新のタイミング</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>自動更新は、次回起動時にプロジェクトを開く前に適用します。</value>
+    <value>自動更新は、Beutlの起動時にプロジェクトを開く前に適用します。</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>通知のみ</value>
