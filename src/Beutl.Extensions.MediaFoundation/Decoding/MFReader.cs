@@ -45,6 +45,9 @@ public class MFReader : MediaReader
     private int _disposed;
     private int _resourcesDisposed;
 
+    // Test hook invoked right before explicit disposal waits on the dispatcher.
+    internal Action? OnDisposeWaitingForDispatcher { get; set; }
+
     public MFReader(string file, MediaOptions options, MFDecodingExtension extension)
         : this(file, options, extension, CreateVideoDecoder, CreateAudioReader, dispatcher: MFThread.Dispatcher)
     {
@@ -331,16 +334,24 @@ public class MFReader : MediaReader
             return;
         }
 
-        if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        if (!disposing)
+        {
+            // Never block the GC finalizer thread waiting on MFThread.
+            DispatchFinalizerDisposal(dispatcher);
+            return;
+        }
+
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
         {
             DisposeResources();
             return;
         }
 
-        if (!disposing)
+        if (dispatcher.HasShutdownStarted)
         {
-            // Never block the GC finalizer thread waiting on MFThread.
-            dispatcher.Dispatch(DisposeResources);
+            OnDisposeWaitingForDispatcher?.Invoke();
+            WaitForDispatcherShutdown(dispatcher);
+            DisposeResources();
             return;
         }
 
@@ -360,20 +371,113 @@ public class MFReader : MediaReader
         {
             if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
             {
+                OnDisposeWaitingForDispatcher?.Invoke();
+                WaitForDispatcherShutdown(dispatcher);
                 DisposeResources();
                 return;
             }
 
+            OnDisposeWaitingForDispatcher?.Invoke();
             dispatcher.Invoke(DisposeResources, ct: shutdownCts.Token);
         }
         catch (OperationCanceledException)
         {
-            // MFThread began shutting down before the queued disposal ran.
+            // MFThread began shutting down before the queued disposal completed.
+            // Wait for any in-flight dispatcher operation to finish before disposing off-thread.
+            WaitForDispatcherShutdown(dispatcher);
+            DisposeResources();
+        }
+        catch (AggregateException ex) when (ex.InnerExceptions.All(static inner => inner is OperationCanceledException))
+        {
+            WaitForDispatcherShutdown(dispatcher);
             DisposeResources();
         }
         finally
         {
             dispatcher.ShutdownStarted -= onShutdown;
+        }
+    }
+
+    private void DispatchFinalizerDisposal(Dispatcher dispatcher)
+    {
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        {
+            DisposeResources();
+            return;
+        }
+
+        EventHandler? shutdownHandler = null;
+        void RunOnce()
+        {
+            EventHandler? handler = Interlocked.Exchange(ref shutdownHandler, null);
+            if (handler is not null)
+            {
+                dispatcher.ShutdownFinished -= handler;
+            }
+
+            DisposeResources();
+        }
+
+        EventHandler handler = (_, _) => RunOnce();
+        Volatile.Write(ref shutdownHandler, handler);
+        dispatcher.ShutdownFinished += handler;
+
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        {
+            RunOnce();
+            return;
+        }
+
+        if (dispatcher.HasShutdownStarted)
+        {
+            // An operation may still be running on the dispatcher thread; let ShutdownFinished
+            // run cleanup once it exits instead of blocking the finalizer thread or racing.
+            return;
+        }
+
+        try
+        {
+            dispatcher.Dispatch(RunOnce, ct: CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not dispatch finalizer-driven Media Foundation resource cleanup.");
+            if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+            {
+                RunOnce();
+            }
+        }
+    }
+
+    private static void WaitForDispatcherShutdown(Dispatcher dispatcher)
+    {
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+            return;
+
+        using var shutdownFinished = new ManualResetEventSlim(false);
+        EventHandler onShutdownFinished = (_, _) =>
+        {
+            try
+            {
+                shutdownFinished.Set();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        };
+
+        dispatcher.ShutdownFinished += onShutdownFinished;
+        try
+        {
+            while (!dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive)
+            {
+                if (shutdownFinished.Wait(TimeSpan.FromMilliseconds(50)))
+                    break;
+            }
+        }
+        finally
+        {
+            dispatcher.ShutdownFinished -= onShutdownFinished;
         }
     }
 

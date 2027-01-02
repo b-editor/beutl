@@ -504,4 +504,46 @@ final class PixelConvertTests: XCTestCase {
             }
         }
     }
+
+    func testScaleValidatesBoundsAndScalesPixels() throws {
+        var src = [UInt8](repeating: 0x42, count: 4 * 2 * 4)
+        var dst = [UInt8](repeating: 0xCC, count: 8 * 2 * 4)
+
+        try src.withUnsafeMutableBytes { srcPtr in
+            try dst.withUnsafeMutableBytes { dstPtr in
+                // Narrow destination rowBytes must fail even when total capacity is ample.
+                XCTAssertThrowsError(try PixelConvert.scale(
+                    src: srcPtr.baseAddress!, width: 4, height: 2, srcRowBytes: 16,
+                    dst: dstPtr.baseAddress!, dstWidth: 8, dstHeight: 2, dstRowBytes: 28,
+                    dstCapacityBytes: dstPtr.count, bytesPerPixel: 4)) { error in
+                    guard case BeutlAVFError.bufferTooSmall(let required, let actual) = error else {
+                        XCTFail("Expected bufferTooSmall, got \(error)"); return
+                    }
+                    XCTAssertEqual(required, 32)
+                    XCTAssertEqual(actual, 28)
+                }
+
+                // Unsupported bytesPerPixel must fail.
+                XCTAssertThrowsError(try PixelConvert.scale(
+                    src: srcPtr.baseAddress!, width: 4, height: 2, srcRowBytes: 16,
+                    dst: dstPtr.baseAddress!, dstWidth: 8, dstHeight: 2, dstRowBytes: 32,
+                    dstCapacityBytes: dstPtr.count, bytesPerPixel: 3)) { error in
+                    guard case BeutlAVFError.invalidArgument = error else {
+                        XCTFail("Expected invalidArgument, got \(error)"); return
+                    }
+                }
+            }
+        }
+        XCTAssertTrue(dst.allSatisfy { $0 == 0xCC }, "Rejected scale must not modify destination buffer")
+
+        try src.withUnsafeMutableBytes { srcPtr in
+            try dst.withUnsafeMutableBytes { dstPtr in
+                try PixelConvert.scale(
+                    src: srcPtr.baseAddress!, width: 4, height: 2, srcRowBytes: 16,
+                    dst: dstPtr.baseAddress!, dstWidth: 8, dstHeight: 2, dstRowBytes: 32,
+                    dstCapacityBytes: dstPtr.count, bytesPerPixel: 4)
+            }
+        }
+        XCTAssertTrue(dst.allSatisfy { $0 == 0x42 })
+    }
 }

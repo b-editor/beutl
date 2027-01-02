@@ -106,6 +106,60 @@ public class SampleUtilitiesTests
                     p = pitch;
                 },
                 () => unlockCount++,
+                contiguousLength: destination.Length,
+                (nint)dstPtr,
+                destination.Length,
+                rowBytes);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(copied, Is.EqualTo(destination.Length));
+                Assert.That(unlockCount, Is.EqualTo(1));
+                Assert.That(destination, Is.EqualTo(expected));
+            });
+        }
+    }
+
+    [TestCase(4, TestName = "2DSize_TightPitch_CopiesRowsAndUnlocks")]
+    [TestCase(8, TestName = "2DSize_PaddedPositivePitch_CopiesRowsAndUnlocks")]
+    [TestCase(-8, TestName = "2DSize_BottomUpNegativePitch_CopiesRowsAndUnlocks")]
+    public unsafe void CopyLocked2DSize_ValidPitchAndLength_CopiesExpectedRowsAndUnlocks(int pitch)
+    {
+        const int rowBytes = 4;
+        const int rows = 3;
+        int stride = Math.Abs(pitch);
+        byte[] source = new byte[stride * rows];
+        byte[] expected = new byte[rowBytes * rows];
+
+        for (int y = 0; y < rows; y++)
+        {
+            int srcRowOffset = pitch > 0 ? y * stride : (rows - 1 - y) * stride;
+            for (int x = 0; x < rowBytes; x++)
+            {
+                byte value = (byte)(y * 16 + x + 1);
+                source[srcRowOffset + x] = value;
+                expected[y * rowBytes + x] = value;
+            }
+        }
+
+        byte[] destination = new byte[rowBytes * rows];
+        int unlockCount = 0;
+
+        fixed (byte* srcPtr = source)
+        fixed (byte* dstPtr = destination)
+        {
+            nint bufferStart = (nint)srcPtr;
+            nint scan0 = pitch > 0 ? bufferStart : (nint)(srcPtr + (rows - 1) * stride);
+            int copied = SampleUtilities.CopyLocked2D(
+                (out nint s0, out int p, out nint start, out int length) =>
+                {
+                    s0 = scan0;
+                    p = pitch;
+                    start = bufferStart;
+                    length = source.Length;
+                },
+                () => unlockCount++,
+                contiguousLength: destination.Length,
                 (nint)dstPtr,
                 destination.Length,
                 rowBytes);
@@ -143,6 +197,7 @@ public class SampleUtilitiesTests
                         p = pitch;
                     },
                     () => unlockCount++,
+                    contiguousLength: destination.Length,
                     dst,
                     destination.Length,
                     rowBytes));
@@ -151,6 +206,127 @@ public class SampleUtilitiesTests
             {
                 Assert.That(unlockCount, Is.EqualTo(1));
                 Assert.That(destination, Is.All.EqualTo((byte)0xBB));
+            });
+        }
+    }
+
+    [TestCase(4, 8, TestName = "2D_TightPitchWithTooFewRows_ThrowsAndUnlocks")]
+    [TestCase(8, 8, TestName = "2D_PaddedPitchWithTooFewRows_ThrowsAndUnlocks")]
+    [TestCase(-8, 8, TestName = "2D_BottomUpPitchWithTooFewRows_ThrowsAndUnlocks")]
+    [TestCase(4, -1, TestName = "2D_NegativeContiguousLength_ThrowsAndUnlocks")]
+    public unsafe void CopyLocked2D_ContiguousLengthSmallerThanCopySize_ThrowsInvalidDataAndAlwaysUnlocks(int pitch, int contiguousLength)
+    {
+        const int rowBytes = 4;
+        const int rows = 3;
+        int stride = Math.Abs(pitch);
+        byte[] source = new byte[stride * rows];
+        byte[] destination = Enumerable.Repeat((byte)0xCC, rowBytes * rows).ToArray();
+        int unlockCount = 0;
+
+        fixed (byte* srcPtr = source)
+        fixed (byte* dstPtr = destination)
+        {
+            nint scan0 = pitch > 0 ? (nint)srcPtr : (nint)(srcPtr + (rows - 1) * stride);
+            nint dst = (nint)dstPtr;
+            Assert.Throws<InvalidDataException>(() =>
+                SampleUtilities.CopyLocked2D(
+                    (out nint s0, out int p) =>
+                    {
+                        s0 = scan0;
+                        p = pitch;
+                    },
+                    () => unlockCount++,
+                    contiguousLength,
+                    dst,
+                    destination.Length,
+                    rowBytes));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(unlockCount, Is.EqualTo(1));
+                Assert.That(destination, Is.All.EqualTo((byte)0xCC));
+            });
+        }
+    }
+
+    [TestCase(8, 16, 12, 0, TestName = "2DSize_PositivePaddedPitchTooFewRows_ThrowsAndUnlocks")]
+    [TestCase(-8, 16, 12, 8, TestName = "2DSize_NegativePaddedPitchTooFewRows_ThrowsAndUnlocks")]
+    [TestCase(-8, 19, 12, 16, TestName = "2DSize_NegativePitchTopRowExtendsPastEnd_ThrowsAndUnlocks")]
+    [TestCase(8, 24, 8, 0, TestName = "2DSize_ContiguousLengthSmallerThanCopySize_ThrowsAndUnlocks")]
+    [TestCase(4, 12, 12, 16, TestName = "2DSize_Scan0PastBufferEnd_ThrowsAndUnlocks")]
+    [TestCase(4, -1, 12, 0, TestName = "2DSize_NegativeBufferLength_ThrowsAndUnlocks")]
+    public unsafe void CopyLocked2DSize_InsufficientLockedRangeOrLength_ThrowsInvalidDataAndAlwaysUnlocks(
+        int pitch,
+        int bufferLength,
+        int contiguousLength,
+        int scan0Offset)
+    {
+        const int rowBytes = 4;
+        const int rows = 3;
+        byte[] source = new byte[32];
+        byte[] destination = Enumerable.Repeat((byte)0xDD, rowBytes * rows).ToArray();
+        int unlockCount = 0;
+
+        fixed (byte* srcPtr = source)
+        fixed (byte* dstPtr = destination)
+        {
+            nint bufferStart = (nint)srcPtr;
+            nint scan0 = (nint)(srcPtr + scan0Offset);
+            nint dst = (nint)dstPtr;
+            Assert.Throws<InvalidDataException>(() =>
+                SampleUtilities.CopyLocked2D(
+                    (out nint s0, out int p, out nint start, out int length) =>
+                    {
+                        s0 = scan0;
+                        p = pitch;
+                        start = bufferStart;
+                        length = bufferLength;
+                    },
+                    () => unlockCount++,
+                    contiguousLength,
+                    dst,
+                    destination.Length,
+                    rowBytes));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(unlockCount, Is.EqualTo(1));
+                Assert.That(destination, Is.All.EqualTo((byte)0xDD));
+            });
+        }
+    }
+
+    [Test]
+    public unsafe void CopyLocked2DSize_NullBufferStart_ThrowsInvalidDataAndAlwaysUnlocks()
+    {
+        byte[] source = new byte[12];
+        byte[] destination = Enumerable.Repeat((byte)0xEE, 12).ToArray();
+        int unlockCount = 0;
+
+        fixed (byte* srcPtr = source)
+        fixed (byte* dstPtr = destination)
+        {
+            nint scan0 = (nint)srcPtr;
+            nint dst = (nint)dstPtr;
+            Assert.Throws<InvalidDataException>(() =>
+                SampleUtilities.CopyLocked2D(
+                    (out nint s0, out int p, out nint start, out int length) =>
+                    {
+                        s0 = scan0;
+                        p = 4;
+                        start = nint.Zero;
+                        length = source.Length;
+                    },
+                    () => unlockCount++,
+                    contiguousLength: destination.Length,
+                    dst,
+                    destination.Length,
+                    rowBytes: 4));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(unlockCount, Is.EqualTo(1));
+                Assert.That(destination, Is.All.EqualTo((byte)0xEE));
             });
         }
     }
@@ -167,12 +343,15 @@ public class SampleUtilitiesTests
         {
             nint scan0 = (nint)srcPtr;
             int copied = SampleUtilities.CopyLocked2D(
-                (out nint s0, out int p) =>
+                (out nint s0, out int p, out nint start, out int length) =>
                 {
                     s0 = scan0;
                     p = int.MinValue;
+                    start = scan0;
+                    length = source.Length;
                 },
                 () => unlockCount++,
+                contiguousLength: destination.Length,
                 (nint)dstPtr,
                 destination.Length,
                 rowBytes: 4);
@@ -182,6 +361,42 @@ public class SampleUtilitiesTests
                 Assert.That(copied, Is.EqualTo(4));
                 Assert.That(unlockCount, Is.EqualTo(1));
                 Assert.That(destination, Is.EqualTo(source));
+            });
+        }
+    }
+
+    [Test]
+    public unsafe void CopyLocked2DSize_IntMinValuePitchMultipleRows_ThrowsInvalidDataWithoutOverflow()
+    {
+        byte[] source = new byte[8];
+        byte[] destination = Enumerable.Repeat((byte)0x77, 8).ToArray();
+        int unlockCount = 0;
+
+        fixed (byte* srcPtr = source)
+        fixed (byte* dstPtr = destination)
+        {
+            nint bufferStart = (nint)srcPtr;
+            nint scan0 = (nint)(srcPtr + 4);
+            nint dst = (nint)dstPtr;
+            Assert.Throws<InvalidDataException>(() =>
+                SampleUtilities.CopyLocked2D(
+                    (out nint s0, out int p, out nint start, out int length) =>
+                    {
+                        s0 = scan0;
+                        p = int.MinValue;
+                        start = bufferStart;
+                        length = source.Length;
+                    },
+                    () => unlockCount++,
+                    contiguousLength: destination.Length,
+                    dst,
+                    destination.Length,
+                    rowBytes: 4));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(unlockCount, Is.EqualTo(1));
+                Assert.That(destination, Is.All.EqualTo((byte)0x77));
             });
         }
     }
