@@ -64,6 +64,7 @@ public static class TypeRegistration
             RegisterEasings();
             RegisterEngineObjects();
             RegisterElement();
+            RegisterTimelineLayer();
             RegisterMarkers();
             RegisterSceneInput();
             DescribeNodeGraphs();
@@ -212,6 +213,15 @@ public static class TypeRegistration
         Register<Element>(typeof(Element).FullName!);
         s_descriptions[typeof(Element)] =
             "A timeline clip. Use '$type': '[Beutl.ProjectSystem]:Element' only for new entries in Elements; put concrete drawable/effect/brush/transform objects under Objects using discriminators returned by get_schema. EnterTransition and ExitTransition take a ClipTransition from get_schema(category=transition). For structure, call get_examples(name: 'insert-new-element-skeleton').";
+    }
+
+    private static void RegisterTimelineLayer()
+    {
+        Register<TimelineLayer>(typeof(TimelineLayer).FullName!);
+        s_descriptions[typeof(TimelineLayer)] =
+            "The settings of one row of the timeline, an entry of Scene.Layers. ZIndex is the row, the same number as the ZIndex of the Elements on it, and Name is what the row is called. "
+            + "A row needs an entry only to have a name, a color, or to be locked, muted or soloed; keep one entry per ZIndex. "
+            + "Add one with the patch {\"Layers\":[{\"ZIndex\": 0, \"Name\": \"Titles\"}]}; $type may be left out. Change an existing entry by its Id, which read_document returns in Layers.";
     }
 
     private static void RegisterMarkers()

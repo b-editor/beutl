@@ -77,12 +77,13 @@ public abstract class ToolBase
         };
     }
 
-    protected static Element RequireElement(IEnumerable<Element> matches, Guid id)
+    protected static Element RequireElement(IEnumerable<Element> matches, Guid id, Scene? scene = null)
     {
         using IEnumerator<Element> candidates = matches.GetEnumerator();
         if (!candidates.MoveNext())
             throw new ReconcileException(new ToolError(ErrorCode.StaleHandle,
-                $"Element '{id}' was not found in the target scene.", id.ToString()));
+                $"Element '{id}' was not found in the target scene.", id.ToString(),
+                scene is null ? null : MisplacedId.Explain(scene, id)));
 
         Element element = candidates.Current;
         if (candidates.MoveNext())
@@ -104,7 +105,7 @@ public abstract class ToolBase
 
         Guid[] ids = elementIds.Select(ReadElementId).Distinct().ToArray();
         var byId = scene.Children.ToLookup(element => element.Id.Value);
-        return ids.Select(id => RequireElement(byId[id], id)).ToArray();
+        return ids.Select(id => RequireElement(byId[id], id, scene)).ToArray();
     }
 
     protected static string[] ElementIds(IEnumerable<Element> elements)

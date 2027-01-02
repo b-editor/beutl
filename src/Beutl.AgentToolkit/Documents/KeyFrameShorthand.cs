@@ -28,6 +28,21 @@ internal static class KeyFrameShorthand
         return animationJson.ContainsKey(PropertyName);
     }
 
+    // Animations.<Property> also takes the array of keyframes alone. It is put under $kf, so that it reads as that form does.
+    public static void WrapBareArrays(JsonObject animations)
+    {
+        foreach ((string name, JsonNode? node) in animations.ToArray())
+        {
+            if (node is JsonArray entries)
+            {
+                animations[name] = new JsonObject { [PropertyName] = entries.DeepClone() };
+            }
+        }
+    }
+
+    public static bool HasBareArray(JsonObject obj)
+        => obj["Animations"] is JsonObject animations && animations.Any(pair => pair.Value is JsonArray);
+
     public static JsonObject Expand(JsonObject animationJson, Type valueType)
     {
         ArgumentNullException.ThrowIfNull(animationJson);
