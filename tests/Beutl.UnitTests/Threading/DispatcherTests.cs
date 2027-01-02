@@ -359,6 +359,223 @@ public class DispatcherTests
         dispatcher.Shutdown();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task DispatchAsync_FaultedTask_ForwardsExceptionToUnhandledException(bool continueOnCapturedContext)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        var expected = new InvalidOperationException("Async dispatch failure");
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reported = new TaskCompletionSource<(Exception Exception, bool OnDispatcherThread)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            reported.TrySetResult((args.Exception, dispatcher.CheckAccess()));
+        };
+
+        try
+        {
+            dispatcher.Dispatch(async () =>
+            {
+                await gate.Task.ConfigureAwait(continueOnCapturedContext);
+                throw expected;
+            });
+
+            gate.TrySetResult();
+
+            (Exception actual, bool onDispatcherThread) = await reported.Task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.SameAs(expected));
+                Assert.That(onDispatcherThread, Is.True);
+            });
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    public async Task DispatchAsync_CanceledTask_DoesNotRaiseUnhandledException()
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reachedEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Exception? unhandled = null;
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            unhandled = args.Exception;
+            args.Handled = true;
+        };
+
+        try
+        {
+            dispatcher.Dispatch(async () =>
+            {
+                await gate.Task;
+                reachedEnd.TrySetResult();
+                throw new OperationCanceledException();
+            });
+
+            gate.TrySetResult();
+            await reachedEnd.Task.WaitAsync(TestLimits.Hang);
+
+            // Drain any follow-up high-priority exception report if one were posted.
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+
+            Assert.That(unhandled, Is.Null);
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    public async Task ScheduleAsync_FaultedTask_ForwardsExceptionToUnhandledException()
+    {
+        var timeProvider = new FakeTimeProvider();
+        var dispatcher = Dispatcher.Spawn(timeProvider);
+        dispatcher.Thread.IsBackground = true;
+        var expected = new InvalidOperationException("Async schedule failure");
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reported = new TaskCompletionSource<(Exception Exception, bool OnDispatcherThread)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            reported.TrySetResult((args.Exception, dispatcher.CheckAccess()));
+        };
+
+        try
+        {
+            var delay = TimeSpan.FromSeconds(5);
+            dispatcher.Schedule(delay, async () =>
+            {
+                await gate.Task.ConfigureAwait(false);
+                throw expected;
+            });
+
+            // Wait until the dispatcher has drained startup work, then advance the fake clock past the delay.
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+            timeProvider.Advance(delay);
+            gate.TrySetResult();
+
+            (Exception actual, bool onDispatcherThread) = await reported.Task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.SameAs(expected));
+                Assert.That(onDispatcherThread, Is.True);
+            });
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    public void Shutdown_CalledMultipleTimes_RaisesShutdownStartedOnce()
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        int shutdownStartedCount = 0;
+        dispatcher.ShutdownStarted += (_, _) =>
+        {
+            Interlocked.Increment(ref shutdownStartedCount);
+            // Re-entrant Shutdown() inside the event handler must also be ignored.
+            dispatcher.Shutdown();
+        };
+
+        dispatcher.Shutdown();
+        dispatcher.Shutdown();
+
+        Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        dispatcher.Shutdown();
+
+        Assert.That(shutdownStartedCount, Is.EqualTo(1));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task InvokeAsync_PendingWhenShutdownOccurs_CompletesAsCanceled(bool returnsValue)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        using var blockerStarted = new ManualResetEventSlim();
+        using var releaseBlocker = new ManualResetEventSlim();
+        bool queuedRan = false;
+
+        try
+        {
+            dispatcher.Dispatch(() =>
+            {
+                blockerStarted.Set();
+                releaseBlocker.Wait(TestLimits.Hang);
+            });
+
+            Assert.That(blockerStarted.Wait(TestLimits.Hang), Is.True);
+
+            Task pending = returnsValue
+                ? dispatcher.InvokeAsync(() => { queuedRan = true; return 42; })
+                : dispatcher.InvokeAsync(() => { queuedRan = true; });
+
+            dispatcher.Shutdown();
+
+            await Assert.ThrowsAsync<TaskCanceledException>(
+                async () => await pending.WaitAsync(TestLimits.Hang));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(pending.IsCanceled, Is.True);
+                Assert.That(queuedRan, Is.False);
+            });
+        }
+        finally
+        {
+            releaseBlocker.Set();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task InvokeAsync_AfterShutdown_ReturnsCanceledTask(bool returnsValue)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        dispatcher.Shutdown();
+        Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+
+        bool invoked = false;
+        Task task = returnsValue
+            ? dispatcher.InvokeAsync(() => { invoked = true; return 42; })
+            : dispatcher.InvokeAsync(() => { invoked = true; });
+
+        await Assert.ThrowsAsync<TaskCanceledException>(
+            async () => await task.WaitAsync(TestLimits.Hang));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(task.IsCanceled, Is.True);
+            Assert.That(invoked, Is.False);
+        });
+    }
+
     // Advances a fixed step per GetUtcNow() so a timer deterministically slips past between
     // the dispatcher's flush and wait clock reads.
     private sealed class AdvancingTimeProvider(DateTimeOffset start, TimeSpan step) : TimeProvider

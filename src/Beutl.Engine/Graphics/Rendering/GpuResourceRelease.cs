@@ -96,6 +96,11 @@ internal static class GpuResourceRelease
             // rethrows the original.
             if (((IAsyncResult)queued).AsyncWaitHandle.WaitOne(s_slice))
             {
+                if (queued.IsCanceled)
+                {
+                    break;
+                }
+
                 queued.GetAwaiter().GetResult();
                 return;
             }
@@ -131,9 +136,12 @@ internal static class GpuResourceRelease
             return;
         }
 
-        s_logger.LogDebug(
-            "GPU resource release is still queued after {Deadline}; leaving it to the render thread.",
-            s_deadline);
+        if (!queued.IsCanceled)
+        {
+            s_logger.LogDebug(
+                "GPU resource release is still queued after {Deadline}; leaving it to the render thread.",
+                s_deadline);
+        }
 
         // InvokeAsync runs the action inside a Task, so a failure lands there rather than in the
         // dispatcher's exception handler. With the caller gone nothing would observe it, and a
@@ -185,6 +193,15 @@ internal static class GpuResourceRelease
         {
             if (((IAsyncResult)queued).AsyncWaitHandle.WaitOne(s_slice))
             {
+                if (queued.IsCanceled && Volatile.Read(ref claim) == 0 && dispatcher.HasShutdownStarted)
+                {
+                    if (Interlocked.CompareExchange(ref claim, 2, 0) == 0)
+                    {
+                        Interlocked.Exchange(ref pendingOperation, null);
+                        throw new InvalidOperationException("The render dispatcher shut down before the operation started.");
+                    }
+                }
+
                 return queued.GetAwaiter().GetResult();
             }
 

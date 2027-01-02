@@ -11,13 +11,43 @@ internal sealed class OperationQueue
         new Queue<DispatcherOperation>(),
         new Queue<DispatcherOperation>()
     ];
+    private bool _closed;
 
     public void Enqueue(DispatcherOperation operation)
     {
+        TryEnqueue(operation);
+    }
+
+    public bool TryEnqueue(DispatcherOperation operation)
+    {
         lock (_lock)
         {
+            if (_closed)
+                return false;
+
             _queuedOperations[(int)operation.Priority].Enqueue(operation);
+            return true;
         }
+    }
+
+    public List<DispatcherOperation>? CloseAndDrain()
+    {
+        List<DispatcherOperation>? drained = null;
+        lock (_lock)
+        {
+            _closed = true;
+            for (DispatchPriority priority = DispatchPriority.High; priority >= DispatchPriority.Low; --priority)
+            {
+                Queue<DispatcherOperation> queue = _queuedOperations[(int)priority];
+                while (queue.Count > 0)
+                {
+                    drained ??= [];
+                    drained.Add(queue.Dequeue());
+                }
+            }
+        }
+
+        return drained;
     }
 
     public bool TryDequeue([NotNullWhen(true)] out DispatcherOperation? operation)

@@ -1,9 +1,12 @@
-﻿namespace Beutl.Threading;
+﻿using System.Runtime.ExceptionServices;
+
+namespace Beutl.Threading;
 
 internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimeProvider timeProvider) : SynchronizationContext
 {
     // Re-arm long waits until the deadline, keeping each timer within int.MaxValue milliseconds.
     private static readonly TimeSpan s_maxWaitDelay = TimeSpan.FromMilliseconds(int.MaxValue);
+    private static readonly Task s_shutdownCanceledTask = CreateShutdownCanceledTask();
 
     private readonly OperationQueue _operationQueue = new();
     private readonly TimerQueue _timerQueue = new(timeProvider);
@@ -19,7 +22,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
     private CancellationTokenSource? _waitToken;
 
     private volatile bool _hasShutdownFinished;
-    private volatile bool _hasShutdownStarted;
+    private int _shutdownStarted;
 
     public event EventHandler<DispatcherUnhandledExceptionEventArgs>? UnhandledException;
 
@@ -29,7 +32,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
 
     public bool HasShutdownFinished { get => _hasShutdownFinished; private set => _hasShutdownFinished = value; }
 
-    public bool HasShutdownStarted { get => _hasShutdownStarted; private set => _hasShutdownStarted = value; }
+    public bool HasShutdownStarted => Volatile.Read(ref _shutdownStarted) != 0;
 
     internal void Start()
     {
@@ -47,6 +50,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
             WaitForPendingOperations();
         }
 
+        DrainPendingOperations();
         HasShutdownFinished = true;
         ShutdownFinished?.Invoke(dispatcher, EventArgs.Empty);
     }
@@ -57,7 +61,9 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         // into the loop observes this shutdown instead of overwriting it.
         lock (this)
         {
-            HasShutdownStarted = true;
+            if (Interlocked.Exchange(ref _shutdownStarted, 1) != 0)
+                return;
+
             _running = false;
             if (_waitState == WaitStateMonitor)
             {
@@ -66,6 +72,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
             _waitToken?.Cancel();
         }
 
+        DrainPendingOperations();
         ShutdownStarted?.Invoke(dispatcher, EventArgs.Empty);
     }
 
@@ -202,29 +209,142 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
 
     internal Task Send(DispatchPriority priority, Action operation, CancellationToken ct)
     {
-        var task = new Task(operation, ct);
-        Post(priority, () => RunSynchronously(task), ct);
-        return task;
+        if (ct.IsCancellationRequested)
+            return Task.FromCanceled(ct);
+
+        if (HasShutdownStarted)
+            return s_shutdownCanceledTask;
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenRegistration registration = default;
+
+        void CancelOperation()
+        {
+            registration.Unregister();
+            if (ct.IsCancellationRequested)
+                tcs.TrySetCanceled(ct);
+            else
+                tcs.TrySetCanceled();
+        }
+
+        var dispatcherOp = new DispatcherOperation(() =>
+        {
+            try
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    tcs.TrySetCanceled(ct);
+                    return;
+                }
+
+                operation();
+                tcs.TrySetResult();
+            }
+            catch (OperationCanceledException oce) when (ct.IsCancellationRequested && oce.CancellationToken == ct)
+            {
+                tcs.TrySetCanceled(ct);
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+            finally
+            {
+                registration.Unregister();
+            }
+        }, priority, ct, CancelOperation);
+
+        if (ct.CanBeCanceled)
+        {
+            registration = ct.UnsafeRegister(static state => ((DispatcherOperation)state!).Cancel(), dispatcherOp);
+        }
+
+        if (!PostCore(dispatcherOp))
+        {
+            dispatcherOp.Cancel();
+        }
+
+        return tcs.Task;
     }
 
     internal Task<T> Send<T>(DispatchPriority priority, Func<T> operation, CancellationToken ct)
     {
-        var task = new Task<T>(operation, ct);
-        Post(priority, () => RunSynchronously(task), ct);
-        return task;
+        if (ct.IsCancellationRequested)
+            return Task.FromCanceled<T>(ct);
+
+        if (HasShutdownStarted)
+            return ShutdownCanceledTask<T>.Instance;
+
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenRegistration registration = default;
+
+        void CancelOperation()
+        {
+            registration.Unregister();
+            if (ct.IsCancellationRequested)
+                tcs.TrySetCanceled(ct);
+            else
+                tcs.TrySetCanceled();
+        }
+
+        var dispatcherOp = new DispatcherOperation(() =>
+        {
+            try
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    tcs.TrySetCanceled(ct);
+                    return;
+                }
+
+                T result = operation();
+                tcs.TrySetResult(result);
+            }
+            catch (OperationCanceledException oce) when (ct.IsCancellationRequested && oce.CancellationToken == ct)
+            {
+                tcs.TrySetCanceled(ct);
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+            finally
+            {
+                registration.Unregister();
+            }
+        }, priority, ct, CancelOperation);
+
+        if (ct.CanBeCanceled)
+        {
+            registration = ct.UnsafeRegister(static state => ((DispatcherOperation)state!).Cancel(), dispatcherOp);
+        }
+
+        if (!PostCore(dispatcherOp))
+        {
+            dispatcherOp.Cancel();
+        }
+
+        return tcs.Task;
     }
 
-    private static void RunSynchronously(Task task)
+    internal void ReportAsyncException(Exception exception)
     {
-        try
+        var op = new DispatcherOperation(
+            () => ExceptionDispatchInfo.Capture(exception).Throw(),
+            DispatchPriority.High,
+            CancellationToken.None,
+            onCancel: () => InvokeUnhandledException(exception));
+
+        if (!PostCore(op))
         {
-            task.RunSynchronously();
+            op.Cancel();
         }
-        catch (InvalidOperationException) when (task.IsCanceled)
-        {
-            // Cancellation can complete the task after DispatcherOperation checks the token.
-            // The returned task already carries the cancellation; the dispatcher has no failure.
-        }
+    }
+
+    private void InvokeUnhandledException(Exception exception)
+    {
+        var args = new DispatcherUnhandledExceptionEventArgs(exception);
+        UnhandledException?.Invoke(dispatcher, args);
     }
 
     public override void Post(SendOrPostCallback d, object? state)
@@ -234,20 +354,84 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
 
     internal void Post(DispatchPriority priority, Action operation, CancellationToken ct)
     {
-        _operationQueue.Enqueue(new(operation, priority, ct));
-        WakeDispatcher();
+        if (HasShutdownStarted)
+            return;
+
+        var op = new DispatcherOperation(operation, priority, ct);
+        if (!PostCore(op))
+        {
+            op.Cancel();
+        }
     }
 
     internal void Post(DispatcherOperation operation)
     {
-        _operationQueue.Enqueue(operation);
-        WakeDispatcher();
+        if (!PostCore(operation))
+        {
+            operation.Cancel();
+        }
     }
 
     internal void PostDelayed(DateTimeOffset dateTime, DispatchPriority priority, Action action, CancellationToken ct)
     {
-        _timerQueue.Enqueue(dateTime, priority, action, ct);
+        if (HasShutdownStarted)
+            return;
+
+        var op = new DispatcherOperation(action, priority, ct);
+        if (!_timerQueue.TryEnqueue(dateTime, op))
+        {
+            op.Cancel();
+            return;
+        }
+
         WakeDispatcher();
+    }
+
+    private bool PostCore(DispatcherOperation operation)
+    {
+        if (!_operationQueue.TryEnqueue(operation))
+            return false;
+
+        WakeDispatcher();
+        return true;
+    }
+
+    private void DrainPendingOperations()
+    {
+        if (_operationQueue.CloseAndDrain() is { } drained)
+        {
+            foreach (DispatcherOperation operation in drained)
+            {
+                operation.Cancel();
+            }
+        }
+
+        if (_timerQueue.CloseAndDrain() is { } drainedTimers)
+        {
+            foreach (DispatcherOperation operation in drainedTimers)
+            {
+                operation.Cancel();
+            }
+        }
+    }
+
+    private static Task CreateShutdownCanceledTask()
+    {
+        var tcs = new TaskCompletionSource();
+        tcs.SetCanceled();
+        return tcs.Task;
+    }
+
+    private static class ShutdownCanceledTask<T>
+    {
+        public static readonly Task<T> Instance = Create();
+
+        private static Task<T> Create()
+        {
+            var tcs = new TaskCompletionSource<T>();
+            tcs.SetCanceled();
+            return tcs.Task;
+        }
     }
 
     private void WakeDispatcher()
