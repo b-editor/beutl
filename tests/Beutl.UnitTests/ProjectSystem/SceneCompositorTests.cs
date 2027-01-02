@@ -481,6 +481,83 @@ public class SceneCompositorTests
         GC.KeepAlive(obj);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task EvaluationSession_FlowInputDetachedDuringToResource_RemainsAliveUntilNextUpdateOrDispose(bool disposeSession)
+    {
+        Scene scene = CreateScene(_basePath);
+        var application = new BeutlApplication { Projects = { new Project() } };
+        application.Projects[0].Items.Add(scene);
+        using var toResourceEntered = new ManualResetEventSlim();
+        using var allowToResourceContinue = new ManualResetEventSlim();
+        var flowInput = new BlockingToResourceObject(toResourceEntered, allowToResourceContinue);
+        var flowConsumer = new CapturingFlowConsumerDrawable();
+        Element element = CreateElement(_basePath, isEnabled: true, flowInput);
+        element.Objects.Add(flowConsumer);
+        scene.Children.Add(element);
+
+        CompositionContext? capturedContext = null;
+        var contextCapture = new EvaluationCaptureDrawable { OnEvaluate = context => capturedContext = context };
+        scene.Children.Add(CreateElement(_basePath, isEnabled: true, contextCapture));
+
+        using var compositor = new SceneCompositor(scene, RenderServices);
+        allowToResourceContinue.Set();
+        compositor.EvaluateGraphics(MediaTime.Zero);
+        Assert.That(capturedContext, Is.Not.Null);
+
+        allowToResourceContinue.Reset();
+        toResourceEntered.Reset();
+        flowInput.ResetBlock();
+
+        using CompositionEvaluationSession session = capturedContext!.CreateEvaluationSession();
+        session.Update(capturedContext, MediaTime.Zero);
+
+        Drawable.Resource? sampledResource = null;
+        bool changed = false;
+        var flowNode = new FlowNode(flowConsumer, [], flowConsumer);
+        Task reconcileTask = Task.Run(() => session.Reconcile(flowNode, ref sampledResource, ref changed));
+
+        Assert.That(toResourceEntered.Wait(TestLimits.Hang), Is.True);
+        try
+        {
+            element.Objects.Remove(flowInput);
+        }
+        finally
+        {
+            allowToResourceContinue.Set();
+        }
+
+        await reconcileTask.WaitAsync(TestLimits.Hang);
+        session.CompleteEvaluation();
+
+        try
+        {
+            Assert.That(sampledResource, Is.Not.Null);
+            EngineObject.Resource? borrowedInput = ((CapturingFlowConsumerDrawable.ConsumerResource)sampledResource!).CapturedInput;
+            Assert.That(borrowedInput, Is.Not.Null);
+            Assert.That(borrowedInput!.IsDisposed, Is.False,
+                "CompleteEvaluation must keep retained flow inputs alive for the current sample even if detached during ToResource.");
+
+            if (disposeSession)
+            {
+                sampledResource.Dispose();
+                sampledResource = null;
+                session.Dispose();
+            }
+            else
+            {
+                session.Update(capturedContext, MediaTime.FromSeconds(0.1));
+            }
+
+            Assert.That(borrowedInput.IsDisposed, Is.True,
+                "The detached flow input must still be released on the next session Update or session Dispose.");
+        }
+        finally
+        {
+            sampledResource?.Dispose();
+        }
+    }
+
     [Test]
     public void EvaluateGraphics_DisabledElement_IsExcluded()
     {
@@ -1380,6 +1457,8 @@ public class SceneCompositorTests
     {
         private int _blockFirst = 1;
 
+        public void ResetBlock() => Interlocked.Exchange(ref _blockFirst, 1);
+
         public override Resource ToResource(CompositionContext context)
         {
             if (Interlocked.Exchange(ref _blockFirst, 0) == 1)
@@ -1390,6 +1469,35 @@ public class SceneCompositorTests
             }
 
             return base.ToResource(context);
+        }
+    }
+
+    [Beutl.Engine.SuppressResourceClassGeneration]
+    private sealed class CapturingFlowConsumerDrawable : Drawable, IFlowOperator
+    {
+        public override Drawable.Resource ToResource(CompositionContext context)
+        {
+            var resource = new ConsumerResource();
+            bool versionBumped = true;
+            resource.Reconcile(this, context, ref versionBumped);
+            return resource;
+        }
+
+        public sealed class ConsumerResource : Drawable.Resource
+        {
+            public EngineObject.Resource? CapturedInput { get; private set; }
+
+            public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+            {
+                base.Reconcile(obj, context, ref versionBumped);
+                CapturedInput = context.Flow is { Count: > 0 } ? context.Flow[0] : null;
+            }
+
+            protected override Size MeasureCore(Size availableSize) => Size.Empty;
+
+            protected override void OnDraw(GraphicsContext2D context)
+            {
+            }
         }
     }
 

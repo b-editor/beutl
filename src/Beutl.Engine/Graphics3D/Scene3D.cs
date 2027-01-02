@@ -204,6 +204,8 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
 
         internal bool IsRendererDisposed => Volatile.Read(ref _rendererDisposed);
 
+        internal Action? OnRendererDisposeQueued { get; set; }
+
         // The last preview frame failed while executing and drew the placeholder instead of the scene.
         internal bool ShowsPlaceholder { get; set; }
 
@@ -252,7 +254,7 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
             {
                 // Exchange _renderer on the render thread so any in-flight Scene3DRenderNode execution
                 // finishes before teardown and cannot lazily recreate a replacement Renderer3D afterward.
-                GpuResourceRelease.Run(RenderThread.Dispatcher, DisposeRendererCore);
+                GpuResourceRelease.Run(RenderThread.Dispatcher, DisposeRendererCore, OnRendererDisposeQueued);
             }
             else
             {

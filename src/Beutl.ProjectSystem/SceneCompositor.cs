@@ -1345,12 +1345,28 @@ public sealed partial class SceneCompositor : ICompositor
         return entry;
     }
 
-    private List<EngineObject.Resource>? DrainDetachedResourcesLocked()
+    private List<EngineObject.Resource>? DrainDetachedResourcesLocked(HashSet<EngineObject.Resource>? retained = null)
     {
         List<EngineObject.Resource>? drained = null;
+        List<EngineObject.Resource>? deferred = null;
         while (_detachedResources.TryDequeue(out var resource))
         {
-            (drained ??= []).Add(resource);
+            if (retained is not null && retained.Contains(resource))
+            {
+                (deferred ??= []).Add(resource);
+            }
+            else
+            {
+                (drained ??= []).Add(resource);
+            }
+        }
+
+        if (deferred is not null)
+        {
+            foreach (EngineObject.Resource resource in deferred)
+            {
+                _detachedResources.Enqueue(resource);
+            }
         }
 
         return drained;
@@ -1435,7 +1451,7 @@ public sealed partial class SceneCompositor : ICompositor
                     return;
 
                 DrainCachesToDetachedLocked(retained);
-                toDispose = DrainDetachedResourcesLocked();
+                toDispose = DrainDetachedResourcesLocked(retained);
             }
             finally
             {

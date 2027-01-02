@@ -23,7 +23,7 @@ internal static class GpuResourceRelease
     /// for the operation already running, so it would still overlap a live frame. Runs exactly once
     /// across both paths.
     /// </remarks>
-    public static void Run(Dispatcher? dispatcher, Action release)
+    public static void Run(Dispatcher? dispatcher, Action release, Action? onQueued = null)
     {
         if (dispatcher is null || dispatcher.CheckAccess())
         {
@@ -89,6 +89,7 @@ internal static class GpuResourceRelease
         }
 
         Task queued = dispatcher.InvokeAsync(Once);
+        onQueued?.Invoke();
         for (TimeSpan waited = TimeSpan.Zero; waited < s_deadline; waited += s_slice)
         {
             // Waited through the handle, not Task.Wait: that wraps a failed release in an

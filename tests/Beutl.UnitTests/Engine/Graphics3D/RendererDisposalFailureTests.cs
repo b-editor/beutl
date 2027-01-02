@@ -65,9 +65,11 @@ public sealed class RendererDisposalFailureTests
         resource.Renderer = initialRenderer;
 
         using var renderEntered = new ManualResetEventSlim();
+        using var disposeQueued = new ManualResetEventSlim();
         using var allowRenderContinue = new ManualResetEventSlim();
         bool sawNonNullRendererDuringRender = false;
         Renderer3D? replacementRenderer = null;
+        resource.OnRendererDisposeQueued = disposeQueued.Set;
 
         // Hold the render thread while an off-thread Dispose() starts, simulating a recorded frame
         // running RenderCore concurrently with SceneRenderer.Dispose().
@@ -89,7 +91,7 @@ public sealed class RendererDisposalFailureTests
 
         Assert.That(renderEntered.Wait(TestLimits.Hang), Is.True);
         Task disposeTask = Task.Run(() => resource.Dispose());
-        Thread.Sleep(50); // short wait: let off-thread Dispose reach RenderThread.Dispatcher queue before releasing render
+        Assert.That(disposeQueued.Wait(TestLimits.Hang), Is.True, "Dispose must queue renderer cleanup on RenderThread.Dispatcher");
         Assert.That(disposeTask.IsCompleted, Is.False, "Dispose must wait for the in-flight render-thread frame before clearing _renderer");
 
         allowRenderContinue.Set();
