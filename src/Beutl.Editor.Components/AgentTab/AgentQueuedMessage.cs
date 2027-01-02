@@ -16,6 +16,8 @@ internal sealed class AgentQueuedMessage(
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
     public IEditorContext? Editor { get; set; } = editor;
     public object? Scene { get; private set; } = editor is null ? null : SceneOf(editor);
+    // A rename has closed the editor of its scene. It is sent in an editor of that scene only, for as long as the scene is there.
+    public bool KeepsScene { get; private set; }
     private string[] _providerSkills = providerSkills;
     public AgentProviderDescriptor Provider { get; private set; } = provider;
     public string Text { get; } = text;
@@ -55,6 +57,15 @@ internal sealed class AgentQueuedMessage(
     public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider, Guid? turnId = null)
         => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true, TurnId = turnId };
 
+    // One that goes on in scene, whose editor a rename has closed.
+    public static AgentQueuedMessage ContinuationIn(object scene, AgentProviderDescriptor provider)
+    {
+        AgentQueuedMessage continuation = Continuation(null, provider);
+        continuation.Scene = scene;
+        continuation.KeepScene();
+        return continuation;
+    }
+
     public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)
     {
         ProviderSkills = _providerSkills.Length > 0 ? _providerSkills : null,
@@ -92,4 +103,16 @@ internal sealed class AgentQueuedMessage(
         => scene is Uri { IsAbsoluteUri: true, IsFile: true } file && map(file.LocalPath) is { } moved ? UriHelper.CreateFromPath(moved) : scene;
 
     internal void MoveScene(Func<string, string?> map) => Scene = MovedScene(Scene, map);
+
+    // Its editor has closed with the project, which opens again.
+    internal void KeepScene()
+    {
+        if (Scene is null)
+            return;
+        KeepsScene = true;
+        Editor = null;
+    }
+
+    // The scene is gone, so the message goes where any other one would.
+    internal void ReleaseScene() => KeepsScene = false;
 }

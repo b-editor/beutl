@@ -216,6 +216,9 @@ public sealed class AgentHostProjectToolsTests
             await HeadlessTestHelpers.WaitUntilAsync(() => sceneRenamed is not null, TestLimits.Hang, "The scene was not renamed.");
             Assert.That(queued.Scene, Is.EqualTo(TestShell.Sessions.Find(renamed!)!.Project.Items.OfType<Scene>().Single().Uri),
                 "and to its own new name");
+            AgentProjectThreadSessions sessions = workspace.ThreadSessions.ForProject(renamed!);
+            Assert.That(sessions.IsReopening, Is.False);
+            Assert.That((sessions.EditorToSend(queued)?.Object as Scene)?.Uri, Is.EqualTo(queued.Scene), "and finds its editor there");
             waiting.RemoveQueuedMessage(queued);
             looked.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => renamed is not null && runtime.GetActiveThreads().Count == 0, TestLimits.Hang, "The turn did not end.");

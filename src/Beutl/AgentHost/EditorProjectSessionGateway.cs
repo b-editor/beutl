@@ -231,7 +231,7 @@ public sealed class EditorProjectSessionGateway(
             if (Path.GetFileNameWithoutExtension(file) == name) return AttachToOpenProject(project);
 
             var refusal = new RenameRefusal();
-            using var turns = new TurnsKeptThroughRename(editorService, file, requestProject);
+            using var turns = new TurnsKeptThroughRename(projectService, editorService, file, requestProject);
             string? renamed = await new ProjectDiskRename(projectService, editorService, refusal)
             {
                 PromptNewNameAsync = _ => Task.FromResult<string?>(name),
@@ -254,7 +254,7 @@ public sealed class EditorProjectSessionGateway(
             if (Path.GetFileNameWithoutExtension(sceneFile) == name) return (scene, AttachToOpenProject(project));
 
             var refusal = new RenameRefusal();
-            using var turns = new TurnsKeptThroughRename(editorService, file, requestProject);
+            using var turns = new TurnsKeptThroughRename(projectService, editorService, file, requestProject);
             string? renamed = await new SceneDiskRename(projectService, editorService, refusal)
             {
                 PromptNewNameAsync = _ => Task.FromResult<string?>(name),
@@ -275,18 +275,37 @@ public sealed class EditorProjectSessionGateway(
         private readonly AgentThreadSessionHub? _turns;
         private string _file;
 
-        public TurnsKeptThroughRename(EditorService editors, string file, string? requestProject)
+        public TurnsKeptThroughRename(ProjectService projects, EditorService editors, string file, string? requestProject)
         {
             (_editors, _file) = (editors, file);
             if (requestProject is not null && FilePathComparison.AreSameCanonicalPath(requestProject, file))
                 _turns = editors.AgentWorkspaceHost?.ThreadSessions;
-            _turns?.SetReopening(_file, true);
+            _turns?.SetReopening(_file, true, scene => FindSceneEditor(projects, editors, _file, scene));
+        }
+
+        // A scene's Agent tab can come back later than the project, or not at all.
+        private static (bool Exists, IEditorContext? Editor) FindSceneEditor(
+            ProjectService projects, EditorService editors, string file, Uri sceneFile)
+        {
+            if (projects.Sessions.Find(file)?.Project is not { } project)
+                return (true, null);
+            Scene? scene = project.Items.OfType<Scene>().FirstOrDefault(item => Equals(item.Uri, sceneFile))
+                ?? project.Items.OfType<Scene>().FirstOrDefault(item => item.Uri is { IsAbsoluteUri: true, IsFile: true }
+                    && sceneFile is { IsAbsoluteUri: true, IsFile: true }
+                    && FilePathComparison.AreSameCanonicalPath(item.Uri.LocalPath, sceneFile.LocalPath));
+            if (scene is null)
+                return (false, null);
+            if (projects.IsTransitionAffecting(project))
+                return (true, null);
+
+            return editors.GetOrCreateBackgroundTabItem(scene)?.Context.Value is EditViewModel { IsDisposingOrDisposed: false } editor
+                && ReferenceEquals(editor.Scene, scene)
+                ? (true, editor) : (true, null);
         }
 
         public void Follow(string file, string renamed)
         {
             if (_turns is null) return;
-            _turns.SetReopening(_file, false);
             _turns.FollowRename(file, renamed);
             _file = renamed;
             _turns.SetReopening(_file, true);
@@ -298,7 +317,7 @@ public sealed class EditorProjectSessionGateway(
         {
             if (_turns is null) return;
             _turns.SetReopening(_file, false);
-            // What could not be opened again is left after all.
+            // What could not be opened again is left after all, before a message that waited for it is sent.
             _editors.StopTurnsOfProjectsNotLoaded?.Invoke();
         }
     }

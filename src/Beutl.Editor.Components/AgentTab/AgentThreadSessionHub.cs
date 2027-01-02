@@ -82,11 +82,17 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
             project.MoveScenes(map);
     }
 
-    // Whether the project is closed for a moment while an agent renames it or one of its scenes.
-    public void SetReopening(string projectPath, bool reopening)
+    // Whether the project is closed for a moment while an agent renames it or one of its scenes. No turn starts meanwhile.
+    // findSceneEditor gives, once the project is open again, an editor of the scene with a file, with or without an Agent tab. Exists
+    // is false when the project has no such scene any more.
+    public void SetReopening(string projectPath, bool reopening, Func<Uri, (bool Exists, IEditorContext? Editor)>? findSceneEditor = null)
     {
-        if (_projects.TryGetValue(Normalize(projectPath), out var project))
-            project.IsReopening = reopening;
+        if (!_projects.TryGetValue(Normalize(projectPath), out var project))
+            return;
+        if (reopening)
+            project.BeginReopening(findSceneEditor);
+        else
+            project.EndReopening();
     }
 
     public bool IsUsageNoticeClosed(string key) => _closedUsageNotices.Contains(key);
@@ -252,14 +258,35 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }
 
-    public bool IsReopening { get; set; }
+    public bool IsReopening => _reopened is not null;
+    private TaskCompletionSource? _reopened;
+    private Func<Uri, (bool Exists, IEditorContext? Editor)>? _findSceneEditor;
+
+    // Completes when the project is open again, and its tabs are back.
+    public Task Reopened => _reopened?.Task ?? Task.CompletedTask;
+
+    public void BeginReopening(Func<Uri, (bool Exists, IEditorContext? Editor)>? findSceneEditor)
+    {
+        _findSceneEditor = findSceneEditor ?? _findSceneEditor;
+        _reopened ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        foreach (AgentThreadController controller in _controllers.Values)
+            controller.KeepScenes();
+    }
+
+    public void EndReopening()
+    {
+        TaskCompletionSource? reopened = _reopened;
+        _reopened = null;
+        ResolveQueuedEditors();
+        reopened?.TrySetResult();
+    }
 
     public void MoveTo(string renamed)
     {
         foreach (Guid threadId in _sessions.Keys)
             _sessionPaths.TryAdd(threadId, path);
         path = renamed;
-        // The editors of the old name have closed. A message waits for one of the new name, or goes on without one.
+        // The editors of the old name have closed. A message waits for the one of its scene under the new name.
         foreach (AgentThreadController controller in _controllers.Values)
             controller.ForgetEditors();
     }
@@ -267,7 +294,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public void MoveScenes(Func<string, string?> map)
     {
         foreach (AgentThreadController controller in _controllers.Values)
+        {
+            controller.KeepScenes();
             controller.MoveScenes(map);
+        }
     }
 
     public void TrackSession(IAgentRuntime runtime, Guid threadId)
@@ -386,15 +416,38 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public IEditorContext? NewestEditor => _editors.Count > 0 ? _editors[^1].Editor : null;
 
     // An open tab's editor of the scene (AgentQueuedMessage.SceneOf), or else of any.
-    public IEditorContext? EditorOf(object? scene)
-        => (scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor) ?? NewestEditor;
+    public IEditorContext? EditorOf(object? scene) => EditorOfScene(scene) ?? NewestEditor;
 
-    // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
+    private IEditorContext? EditorOfScene(object? scene)
+        => scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor;
+
+    // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab. That one
+    // gives way when a tab of the message's scene opens. A message that keeps its scene takes no other one's.
     public IEditorContext? ResolveEditor(AgentQueuedMessage message)
     {
-        if (_editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor)))
+        bool attached = _editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor));
+        if (attached && (message.Scene is null || Equals(AgentQueuedMessage.SceneOf(message.Editor!), message.Scene)))
             return message.Editor;
-        return EditorOf(message.Scene) ?? message.Editor;
+        if (EditorOfScene(message.Scene) is { } own)
+            return own;
+        if (message.KeepsScene)
+            return null;
+        return attached ? message.Editor : NewestEditor ?? message.Editor;
+    }
+
+    // The editor that a message is sent in. For one that keeps its scene, that is an editor of the scene also without an Agent tab.
+    // Throws when the scene is there and has no editor to give.
+    public IEditorContext? EditorToSend(AgentQueuedMessage message)
+    {
+        IEditorContext? editor = ResolveEditor(message);
+        if (editor is not null || !message.KeepsScene)
+            return editor;
+
+        (bool exists, IEditorContext? found) = message.Scene is Uri file && _findSceneEditor is { } find ? find(file) : (false, null);
+        if (exists)
+            return found ?? throw new InvalidOperationException(AgentStrings.EditorUnavailable);
+        message.ReleaseScene();
+        return ResolveEditor(message);
     }
 
     private void ResolveQueuedEditors()
@@ -657,6 +710,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public async Task ShutdownAsync()
     {
         FlushingDrafts?.Invoke();
+        EndReopening();
         await Task.WhenAll(_controllers.ToArray().Select(async entry =>
         {
             if (await entry.Value.ShutdownAsync() is { Count: > 0 } messages)
