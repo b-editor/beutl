@@ -48,6 +48,33 @@ public sealed class FrameStoreTests
     }
 
     [Test]
+    public async Task The_running_size_follows_writes_deletions_and_changes_of_range_and_version()
+    {
+        var limit = new BehaviorSubject<long>(long.MaxValue);
+        using FrameStore store = Open(limit);
+        FrameVersions versions = FrameVersions.Create();
+        var shape = new SceneFrames.Shape(32, 18, CacheFormat.Bgra8888);
+        long Measure(int start, int end) => store.Measure(Folder, versions, shape, start, end);
+        await WriteAsync(store, Name(versions[0], 0));
+        long first = store.TotalBytes;
+        Assert.That(Measure(0, 1), Is.EqualTo(first));
+        Assert.That(Measure(0, 2), Is.EqualTo(first));
+        await WriteAsync(store, Name(versions[1], 1));
+        long second = store.TotalBytes - first;
+        Assert.That(Measure(0, 2), Is.EqualTo(first + second));
+        await WriteAsync(store, Name(versions[2], 2));
+        Assert.That(Measure(0, 3), Is.EqualTo(store.TotalBytes));
+        Assert.That(Measure(1, 2), Is.EqualTo(second));
+        versions = versions.Change([(1, 2)]);
+        Assert.That(Measure(1, 2), Is.Zero);
+        Assert.That(Measure(0, 3), Is.EqualTo(store.TotalBytes - second));
+        store.Delete(Folder, name => name.Frame == 0);
+        Assert.That(Measure(0, 3), Is.EqualTo(store.TotalBytes - second));
+        limit.OnNext(1);
+        Assert.That(Measure(0, 3), Is.Zero);
+    }
+
+    [Test]
     public async Task The_frames_that_were_used_least_recently_go_first()
     {
         var limit = new BehaviorSubject<long>(long.MaxValue);

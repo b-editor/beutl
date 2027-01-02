@@ -33,6 +33,8 @@ internal sealed class FrameStore : IDisposable
     private readonly ILogger _logger = Log.CreateLogger<FrameStore>();
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Dictionary<StoredFrameName, Entry>> _folders = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MeasuredRange> _ranges = new(StringComparer.Ordinal);
+    private HashSet<string>? _clearedWhileLoading;
     private readonly BlockingCollection<Action> _work = [];
     private readonly Task _worker;
     private readonly CompositeDisposable _subscriptions = [];
@@ -128,6 +130,54 @@ internal sealed class FrameStore : IDisposable
         return false;
     }
 
+    // One running total per folder. A render advances the end of its range by one frame at
+    // a time. Writes and evictions behind it adjust that same total under the store lock.
+    internal long Measure(string folder, FrameVersions versions, SceneFrames.Shape shape, int start, int end)
+    {
+        lock (_lock)
+        {
+            if (!_folders.TryGetValue(folder, out var frames)) return 0;
+            if (!_ranges.TryGetValue(folder, out var range) || range.Versions != versions || range.Shape != shape
+                || range.Start != start || end < range.End || (long)end - range.End > frames.Count)
+            {
+                _ranges[folder] = range = new MeasuredRange(versions, shape, start, end);
+                foreach ((StoredFrameName name, Entry entry) in frames) range.Adjust(name, entry.Bytes);
+            }
+            else
+            {
+                for (int frame = range.End; frame < end; frame++)
+                {
+                    var name = new StoredFrameName(versions[frame], frame, shape.Width, shape.Height, shape.Format);
+                    if (frames.TryGetValue(name, out Entry? entry)) range.Bytes += entry.Bytes;
+                }
+                range.End = end;
+            }
+            return range.Bytes;
+        }
+    }
+
+    private sealed class MeasuredRange(FrameVersions versions, SceneFrames.Shape shape, int start, int end)
+    {
+        public FrameVersions Versions { get; } = versions;
+        public SceneFrames.Shape Shape { get; } = shape;
+        public int Start { get; } = start;
+        public int End { get; set; } = end;
+        public long Bytes { get; set; }
+
+        public void Adjust(StoredFrameName name, long delta)
+        {
+            if (Start <= name.Frame && name.Frame < End && Versions[name.Frame] == name.Version
+                && name.Width == Shape.Width && name.Height == Shape.Height && name.Format == Shape.Format)
+                Bytes += delta;
+        }
+    }
+
+    private void AdjustBytes(string folder, StoredFrameName name, long delta)
+    {
+        _total += delta;
+        if (_ranges.TryGetValue(folder, out var range)) range.Adjust(name, delta);
+    }
+
     // Takes a reference of its own. Returns before the frame is written, and from then on it can be read.
     public bool Write(string folder, in StoredFrameName name, CachePayload payload, PreviewRenderDiagnostics diagnostics)
     {
@@ -198,6 +248,13 @@ internal sealed class FrameStore : IDisposable
     {
         lock (_lock)
         {
+            if (which is null)
+            {
+                _ranges.Remove(folder);
+                _clearedWhileLoading?.Add(folder);
+                string state = Path.Combine(_root, folder, StateFileName);
+                Post(() => DeleteFile(state));
+            }
             if (!_folders.TryGetValue(folder, out Dictionary<StoredFrameName, Entry>? frames)) return;
 
             foreach (StoredFrameName name in which is null ? [.. frames.Keys] : frames.Keys.Where(which).ToArray())
@@ -290,6 +347,7 @@ internal sealed class FrameStore : IDisposable
             former = _root;
             RemoveAllUnderLock();
             _root = root;
+            _clearedWhileLoading = new(StringComparer.Ordinal);
         }
 
         Post(() =>
@@ -329,18 +387,27 @@ internal sealed class FrameStore : IDisposable
         }
 
         HasFreeSpace(root);
+        var discarded = new List<string>();
         lock (_lock)
         {
             if (!string.Equals(_root, root, StringComparison.Ordinal)) return;
             foreach ((string folder, StoredFrameName name, long bytes, DateTime lastUse) in found)
             {
+                if (_clearedWhileLoading?.Contains(folder) == true)
+                {
+                    discarded.Add(GetPath(root, folder, name));
+                    continue;
+                }
                 if (GetFolderUnderLock(folder).TryAdd(name, new Entry { Bytes = bytes, LastUse = lastUse, ToldUse = lastUse }))
-                    _total += bytes;
+                    AdjustBytes(folder, name, bytes);
             }
 
+            _clearedWhileLoading = null;
             EnforceUnderLock();
         }
 
+        // Finish the old files before any queued writes can reuse their names.
+        foreach (string path in discarded) DeleteFile(path);
         Changed?.Invoke();
     }
 
@@ -422,7 +489,7 @@ internal sealed class FrameStore : IDisposable
                     {
                         entry.Bytes = bytes;
                         entry.Payload = null;
-                        _total += bytes;
+                        AdjustBytes(folder, name, bytes);
                         isAnyGone = EnforceUnderLock();
                     }
                 }
@@ -506,7 +573,7 @@ internal sealed class FrameStore : IDisposable
         {
             if (!IsCurrentUnderLock(folder, name, entry)) return;
             _folders[folder].Remove(name);
-            _total -= entry.Bytes;
+            AdjustBytes(folder, name, -entry.Bytes);
         }
     }
 
@@ -521,7 +588,7 @@ internal sealed class FrameStore : IDisposable
     {
         if (!frames.Remove(name, out Entry? entry) || entry.Payload is not null) return;
 
-        _total -= entry.Bytes;
+        AdjustBytes(folder, name, -entry.Bytes);
         string path = GetPath(_root, folder, name);
         Post(() => DeleteFile(path));
     }
@@ -529,6 +596,7 @@ internal sealed class FrameStore : IDisposable
     private void RemoveAllUnderLock()
     {
         _folders.Clear();
+        _ranges.Clear();
         _total = 0;
         _generation++;
     }

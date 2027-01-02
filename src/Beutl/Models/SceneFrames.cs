@@ -22,6 +22,8 @@ internal sealed class SceneFrames(FrameStore store, string folder)
     private FrameVersions? _versions;
     private long _replacedBytes;
     private long _replacedCount;
+    private volatile bool _cleared;
+    public bool WasCleared => _cleared;
 
     // How the pixels of the frames are held, by which the stored ones are found.
     internal readonly record struct Shape(int Width, int Height, CacheFormat Format);
@@ -205,18 +207,7 @@ internal sealed class SceneFrames(FrameStore store, string folder)
     // Whether frames of so many bytes of memory fit on the disk beside those of the range from start up to the frame.
     public bool HasRoomFor(int start, int frame, long bytes, Shape shape)
     {
-        long taken = 0;
-        lock (_lock)
-        {
-            FrameVersions versions = _versions ?? _first;
-            Store.ForEach(folder, (name, size) =>
-            {
-                if (start <= name.Frame && name.Frame < frame && versions[name.Frame] == name.Version
-                    && name.Width == shape.Width && name.Height == shape.Height && name.Format == shape.Format)
-                    taken += Math.Max(size, 0);
-            });
-        }
-
+        long taken = Store.Measure(folder, Versions, shape, start, frame);
         return Store.HasRoomFor(taken + bytes);
     }
 
@@ -259,6 +250,8 @@ internal sealed class SceneFrames(FrameStore store, string folder)
     {
         lock (_lock)
         {
+            _cleared = true;
+            _versions = FrameVersions.Create();
             _states.Clear();
             ReleaseReplacedUnderLock(long.MaxValue, writes: false);
             Store.Delete(folder);
@@ -291,6 +284,7 @@ internal sealed class SceneFrames(FrameStore store, string folder)
             ? FrameVersions.FromRuns([.. runs.Select(ParseRun)]) : null;
         lock (_lock)
         {
+            if (_cleared) return null;
             if (versions is null)
             {
                 // Nothing can find them any more.
