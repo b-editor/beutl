@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Xaml.Interactivity;
+using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
 namespace Beutl.Editor.Components.FileBrowserTab.Views;
@@ -104,7 +105,7 @@ public class FileItemDragBehavior : Behavior<Control>
         IsPlaceDragInProgress = AssociatedObject.Classes.Contains("place");
         try
         {
-            DataTransfer data = await CreateDragDataAsync(storageProvider, _dragItem);
+            DataTransfer data = await CreateDragDataAsync(storageProvider, GetDraggedItems(GetViewModel(), _dragItem));
 
             // 外部アプリ（Finder/Explorer等）にMoveを要求させないため、ソース側ではCopyのみを許可する。
             // FileBrowserTab内部での移動は、ドロップハンドラ側で IsInternalDragInProgress を見て実施する。
@@ -119,15 +120,22 @@ public class FileItemDragBehavior : Behavior<Control>
         }
     }
 
-    private async Task<DataTransfer> CreateDragDataAsync(IStorageProvider storageProvider, FileSystemItemViewModel dragItem)
+    internal static async Task<DataTransfer> CreateDragDataAsync(IStorageProvider storageProvider, IEnumerable<FileSystemItemViewModel> items)
     {
         var data = new DataTransfer();
 
-        foreach (FileSystemItemViewModel item in GetDraggedItems(GetViewModel(), dragItem))
+        foreach (FileSystemItemViewModel item in items)
         {
             if (item.Entry.Scene != null)
             {
                 data.Add(DataTransferItem.Create(BeutlDataFormats.Scene, item.FullPath));
+                continue;
+            }
+
+            // Only a node graph takes it.
+            if (NodeTemplateFolder.IsTemplate(item.FullPath))
+            {
+                data.Add(DataTransferItem.Create(BeutlDataFormats.GroupNodeTemplate, item.FullPath));
                 continue;
             }
 

@@ -537,7 +537,7 @@
     <value>Henüz kendi şablonunuz yok</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Bir projeyi açıp Dosya &gt; Şablon olarak kaydet seçeneğini kullanarak buraya ekleyin.</value>
+    <value>Bir projeyi açıp Dosya &gt; Proje şablonu olarak kaydet seçeneğini kullanarak buraya ekleyin.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Eşleşen şablon yok.</value>
@@ -2622,6 +2622,9 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Şablon olarak kaydet</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Proje şablonu olarak kaydet</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Şablon olarak kaydet…</value>

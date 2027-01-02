@@ -155,7 +155,7 @@ public sealed partial class FileBrowserTabViewModel
     {
         if (Page.Value != FileBrowserPage.Folder) return;
 
-        if (Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(RootPath.Value)) is { Length: > 0 } parent)
+        if (NodeTemplateFolder.GetParent(RootPath.Value) is { Length: > 0 } parent)
             RootPath.Value = parent;
         else
             ShowPlaces();

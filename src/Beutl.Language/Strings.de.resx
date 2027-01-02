@@ -537,7 +537,7 @@
     <value>Noch keine eigenen Vorlagen</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Öffnen Sie ein Projekt und wählen Sie Datei &gt; Als Vorlage speichern, um es hier hinzuzufügen.</value>
+    <value>Öffnen Sie ein Projekt und wählen Sie Datei &gt; Als Projektvorlage speichern, um es hier hinzuzufügen.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Keine passenden Vorlagen.</value>
@@ -2622,6 +2622,9 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Als Vorlage speichern</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Als Projektvorlage speichern</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Als Vorlage speichern…</value>

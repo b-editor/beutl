@@ -249,7 +249,16 @@ public sealed partial class FileBrowserTabViewModel
     public async Task RenameItemAsync(FileSystemItemViewModel item, string newName)
     {
         if (!CanMutateItem(item)) return;
-        if (string.IsNullOrWhiteSpace(newName) || newName == item.FileName)
+        if (string.IsNullOrWhiteSpace(newName))
+            return;
+        // Without it the file would be no template any more.
+        if ((NodeTemplateFolder.IsTemplate(item.FullPath) || _thumbnails.IsObjectTemplateFile(item.FullPath))
+            && !newName.EndsWith(item.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            newName += item.Extension;
+        }
+
+        if (newName == item.FileName)
             return;
 
         string newPath = Path.Combine(Path.GetDirectoryName(item.FullPath)!, newName);

@@ -409,7 +409,7 @@
     <value>マイテンプレートはまだありません</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>プロジェクトを開いて［ファイル］→［テンプレートとして保存］を選ぶと、ここに並びます。</value>
+    <value>プロジェクトを開いて［ファイル］→［プロジェクトテンプレートとして保存］を選ぶと、ここに並びます。</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>一致するテンプレートはありません</value>
@@ -2617,6 +2617,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>テンプレートとして保存</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>プロジェクトテンプレートとして保存</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>テンプレートとして保存…</value>

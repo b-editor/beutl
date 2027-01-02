@@ -537,7 +537,7 @@
     <value>Nie masz jeszcze własnych szablonów</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Otwórz projekt i wybierz Plik &gt; Zapisz jako szablon, aby dodać go tutaj.</value>
+    <value>Otwórz projekt i wybierz Plik &gt; Zapisz jako szablon projektu, aby dodać go tutaj.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Brak pasujących szablonów.</value>
@@ -2622,6 +2622,9 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Zapisz jako szablon</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Zapisz jako szablon projektu</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Zapisz jako szablon…</value>

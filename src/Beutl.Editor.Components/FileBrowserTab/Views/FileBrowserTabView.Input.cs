@@ -161,7 +161,7 @@ public partial class FileBrowserTabView
                 e.Handled = true;
                 viewModel.Refresh();
                 break;
-            case Key.F2 when plain && !isPlace && entry?.Item is { } item && (item.IsDirectory || item.IsFile):
+            case Key.F2 when plain && !isPlace && entry?.Item is { CanChange: true } item:
                 e.Handled = true;
                 StartRename(item, entry);
                 break;
@@ -169,7 +169,7 @@ public partial class FileBrowserTabView
             case Key.Back when command && OperatingSystem.IsMacOS() && !isPlace:
                 // Kept from the timeline also when nothing is selected here.
                 e.Handled = true;
-                await viewModel.DeleteItemsAsync([.. viewModel.SelectedItems.Where(item => item.IsDirectory || item.IsFile)]);
+                await viewModel.DeleteItemsAsync([.. viewModel.SelectedItems.Where(item => item.CanChange)]);
                 break;
             case Key.Back when plain:
             case Key.Up when e.KeyModifiers == KeyModifiers.Alt || command && OperatingSystem.IsMacOS():

@@ -507,7 +507,7 @@
     <value>Aún no tienes plantillas propias</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Abre un proyecto y elige Archivo &gt; Guardar como plantilla para añadirlo aquí.</value>
+    <value>Abre un proyecto y elige Archivo &gt; Guardar como plantilla de proyecto para añadirlo aquí.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Ninguna plantilla coincide.</value>
@@ -2425,6 +2425,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Guardar como plantilla</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Guardar como plantilla de proyecto</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Guardar como plantilla…</value>

@@ -133,18 +133,23 @@ public partial class NodeGraphView : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (DataContext is NodeGraphViewModel { CanEdit.Value: true } viewModel
-            && e.DataTransfer.TryGetValue(BeutlDataFormats.GraphNode) is { } typeName
+        if (DataContext is not NodeGraphViewModel { CanEdit.Value: true } viewModel) return;
+
+        Point pointer = e.GetPosition(canvas);
+        if (e.DataTransfer.TryGetValues(BeutlDataFormats.GroupNodeTemplate) is { Length: > 0 } templates)
+            viewModel.AddTemplatesUnderPointer(templates, pointer);
+        else if (e.DataTransfer.TryGetValue(BeutlDataFormats.GraphNode) is { } typeName
             && TypeFormat.ToType(typeName) is { } item)
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
-            viewModel.AddNodeUnderPointer(item, e.GetPosition(canvas), libraryItemId);
+            viewModel.AddNodeUnderPointer(item, pointer, libraryItemId);
         }
     }
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-        if (e.DataTransfer.Contains(BeutlDataFormats.GraphNode) && DataContext is NodeGraphViewModel { CanEdit.Value: true })
+        if ((e.DataTransfer.Contains(BeutlDataFormats.GraphNode) || e.DataTransfer.Contains(BeutlDataFormats.GroupNodeTemplate))
+            && DataContext is NodeGraphViewModel { CanEdit.Value: true })
         {
             e.DragEffects = DragDropEffects.Copy;
         }

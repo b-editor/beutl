@@ -507,7 +507,7 @@
     <value>还没有自己的模板</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>打开项目并选择“文件”&gt;“另存为模板”，即可将其添加到此处。</value>
+    <value>打开项目并选择“文件”&gt;“另存为项目模板”，即可将其添加到此处。</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>没有匹配的模板。</value>
@@ -2425,6 +2425,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>另存为模板</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>另存为项目模板</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>另存为模板…</value>
