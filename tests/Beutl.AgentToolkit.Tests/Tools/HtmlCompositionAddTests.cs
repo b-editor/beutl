@@ -676,6 +676,24 @@ public sealed class HtmlCompositionAddTests
     }
 
     [Test]
+    public void A_locked_group_that_a_clip_would_land_in_refuses_the_edit_and_changes_nothing()
+    {
+        Element group = Place("group", PageLayer + 1, start: 0, length: 10);
+        _session.Invoke(() =>
+        {
+            group.AddObject(new DrawableGroup());
+            group.Objects.OfType<PortalObject>().Single().Count.Value = 4;
+            group.IsLocked.Value = true;
+        });
+        int steps = _session.History.UndoCount;
+
+        ToolResult<ApplyEditResponse> result = Add();
+
+        AssertNothingWasChanged(result, steps, ["group"]);
+        Assert.That(result.Error!.Message, Does.Contain("locked group").And.Contain("film.html"));
+    }
+
+    [Test]
     public void A_clip_whose_row_is_locked_only_where_it_does_not_play_is_placed_as_the_file_says()
     {
         LockLayer(PageLayer + 1);
