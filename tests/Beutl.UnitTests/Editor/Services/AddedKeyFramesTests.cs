@@ -60,6 +60,7 @@ public class AddedKeyFramesTests
         Check(new PixelPoint(0, 0), new PixelPoint(2, 3), new BounceEaseOut(), 11, 4);
         foreach (int last in new[] { 240, 241, 242, 600 })
             Check(0, 100, new BounceEaseOut(), last, 1);
+        Check(0, 1000, new SineEaseInOut(), 3000, 1000);
         Check(false, true, new SpringEasing(), 60, 1);
         Check(Color.FromArgb(0, 0, 0, 0), Colors.White, new SpringEasing(), 60, 1);
 
