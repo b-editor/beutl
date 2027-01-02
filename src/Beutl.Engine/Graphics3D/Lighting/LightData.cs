@@ -150,11 +150,6 @@ public struct LightData
     public static LightData FromSpot(SpotLight3D.Resource light)
     {
         var direction = NormalizeDirection(light.Direction);
-        float innerCutoff = MathF.Cos(light.InnerConeAngle * MathF.PI / 180f);
-        float outerCutoff = MathF.Cos(light.OuterConeAngle * MathF.PI / 180f);
-        // The shader divides by the difference. An inner cone as wide as the outer one or wider gives a hard edge at the
-        // outer cone, which the shadow covers too.
-        if (innerCutoff <= outerCutoff) innerCutoff = outerCutoff + 0.0001f;
 
         return new LightData
         {
@@ -167,8 +162,8 @@ public struct LightData
             ConstantAttenuation = light.ConstantAttenuation,
             LinearAttenuation = light.LinearAttenuation,
             QuadraticAttenuation = light.QuadraticAttenuation,
-            InnerCutoff = innerCutoff,
-            OuterCutoff = outerCutoff,
+            InnerCutoff = MathF.Cos(light.InnerConeAngle * MathF.PI / 180f),
+            OuterCutoff = MathF.Cos(light.OuterConeAngle * MathF.PI / 180f),
             ShadowIndex = -1
         };
     }
