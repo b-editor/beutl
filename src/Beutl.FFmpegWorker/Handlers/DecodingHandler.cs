@@ -58,7 +58,7 @@ internal sealed partial class DecodingHandler : IDisposable
             slotSize = FFmpegVideoSlotSizing.GetSlotSize(size.Width, size.Height, reader.IsHdr);
 
             long totalSize = slotSize * slotCount;
-            videoShmName = $"beutl-ffmpeg-video-{Environment.ProcessId}-{id}";
+            videoShmName = $"beutl-ffmpeg-video-{Environment.ProcessId}-{id}-{Guid.NewGuid():N}";
             var videoBuffer = SharedMemoryBuffer.Create(videoShmName, totalSize);
             try
             {
@@ -78,7 +78,7 @@ internal sealed partial class DecodingHandler : IDisposable
         if (reader.HasAudio)
         {
             long audioBufferSize = (long)reader.AudioInfo.SampleRate * reader.AudioInfo.ChannelLayout.ChannelCount * sizeof(float) + 64;
-            string audioShmName = $"beutl-ffmpeg-audio-{Environment.ProcessId}-{id}";
+            string audioShmName = $"beutl-ffmpeg-audio-{Environment.ProcessId}-{id}-{Guid.NewGuid():N}";
             state.AudioBuffer = SharedMemoryBuffer.Create(audioShmName, audioBufferSize);
         }
 

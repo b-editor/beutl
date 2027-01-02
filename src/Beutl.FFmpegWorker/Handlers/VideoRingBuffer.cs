@@ -30,6 +30,7 @@ internal sealed class VideoRingBuffer : IDisposable
     private int _lastRequestedFrame = -1;
     private int _prefetchStep;
     private bool _allowKeyframe;
+    private bool _hasUnannouncedResize;
 
     // 色空間キャッシュ
     private BitmapColorSpace? _lastColorSpace;
@@ -48,6 +49,9 @@ internal sealed class VideoRingBuffer : IDisposable
     private readonly Func<int> _nextShmGeneration;
 
     public SharedMemoryBuffer VideoBuffer { get; private set; }
+
+    // Test-only hook (null and inert in production): overrides SharedMemoryBuffer.Create on resize.
+    internal Func<string, long, SharedMemoryBuffer>? CreateSharedMemoryForTest { get; set; }
 
     public VideoRingBuffer(
         int slotCount, long slotSize, SharedMemoryBuffer videoBuffer,
@@ -150,7 +154,7 @@ internal sealed class VideoRingBuffer : IDisposable
         else
             _prefetchSignal.Set();
 
-        return new RingBufferReadResult
+        var result = new RingBufferReadResult
         {
             Success = true,
             SlotDataOffset = hitSlot * _slotSize,
@@ -160,6 +164,8 @@ internal sealed class VideoRingBuffer : IDisposable
             TransferFn = colorSpaceChanged ? _lastTransferFn : null,
             ToXyzD50 = colorSpaceChanged ? _lastToXyzD50 : null,
         };
+        AttachPendingResize(ref result);
+        return result;
     }
 
     private RingBufferReadResult HandleCacheMiss(int frame)
@@ -173,12 +179,13 @@ internal sealed class VideoRingBuffer : IDisposable
             return HandleCacheHit(hitSlot);
 
         // 共有メモリに直接デコード
-        string? newShmName = null;
-        var frameInfo = DecodeToSlot(frame, ref newShmName, out int writeSlot, out long offset);
+        var frameInfo = DecodeToSlot(frame, out int writeSlot, out long offset);
         if (frameInfo == null)
         {
             StartPrefetch();
-            return new RingBufferReadResult { Success = false, NewSharedMemoryName = newShmName };
+            var failed = new RingBufferReadResult { Success = false };
+            AttachPendingResize(ref failed);
+            return failed;
         }
 
         var fi = frameInfo.Value;
@@ -193,19 +200,30 @@ internal sealed class VideoRingBuffer : IDisposable
         // プリフェッチ開始
         StartPrefetch();
 
-        return new RingBufferReadResult
+        var result = new RingBufferReadResult
         {
             Success = true,
             SlotDataOffset = offset,
             Width = fi.Width,
             Height = fi.Height,
             BytesPerPixel = fi.BytesPerPixel,
-            NewSharedMemoryName = newShmName,
-            NewSlotSize = newShmName != null ? _slotSize : 0,
-            NewSlotCount = newShmName != null ? _slotCount : 0,
             TransferFn = colorSpaceChanged ? _lastTransferFn : null,
             ToXyzD50 = colorSpaceChanged ? _lastToXyzD50 : null,
         };
+        AttachPendingResize(ref result);
+        return result;
+    }
+
+    // Call with ReaderLock held.
+    private void AttachPendingResize(ref RingBufferReadResult result)
+    {
+        if (!_hasUnannouncedResize)
+            return;
+
+        result.NewSharedMemoryName = VideoBuffer.Name;
+        result.NewSlotSize = _slotSize;
+        result.NewSlotCount = _slotCount;
+        _hasUnannouncedResize = false;
     }
 
     // Call with ReaderLock held.
@@ -231,7 +249,7 @@ internal sealed class VideoRingBuffer : IDisposable
 
     // ReaderLock保持下で呼ぶこと。
     private unsafe VideoFrameInfo? DecodeToSlot(
-        int frame, ref string? newShmName, out int writeSlot, out long offset)
+        int frame, out int writeSlot, out long offset)
     {
         writeSlot = _nextWriteSlot;
         offset = writeSlot * _slotSize;
@@ -239,7 +257,7 @@ internal sealed class VideoRingBuffer : IDisposable
         byte* ptr = VideoBuffer.AcquirePointer();
         try
         {
-            var destination = new Span<byte>(ptr + offset, (int)_slotSize);
+            var destination = new Span<byte>(ptr + offset, checked((int)_slotSize));
 
             if (_reader.ReadVideo(frame, destination, out var frameInfo, _allowKeyframe))
                 return frameInfo;
@@ -247,21 +265,29 @@ internal sealed class VideoRingBuffer : IDisposable
             // バッファが小さい場合リサイズして再試行
             if (frameInfo.DataLength > _slotSize)
             {
-                VideoBuffer.ReleasePointer();
-                ptr = null;
-                VideoBuffer.Dispose();
-                _slotSize = frameInfo.DataLength + 64;
-                long totalSize = _slotSize * _slotCount;
+                long newSlotSize = checked((long)frameInfo.DataLength + 64);
+                int newSlotLength = checked((int)newSlotSize);
+                long totalSize = checked(newSlotSize * _slotCount);
                 int gen = _nextShmGeneration();
-                newShmName = $"beutl-ffmpeg-video-{Environment.ProcessId}-{_readerId}-{gen}";
-                VideoBuffer = SharedMemoryBuffer.Create(newShmName, totalSize);
+                string candidateShmName = $"beutl-ffmpeg-video-{Environment.ProcessId}-{_readerId}-{gen}-{Guid.NewGuid():N}";
+                SharedMemoryBuffer newBuffer = CreateSharedMemoryForTest is { } createForTest
+                    ? createForTest(candidateShmName, totalSize)
+                    : SharedMemoryBuffer.Create(candidateShmName, totalSize);
+
+                SharedMemoryBuffer oldBuffer = VideoBuffer;
+                oldBuffer.ReleasePointer();
+                ptr = null;
+                VideoBuffer = newBuffer;
+                _slotSize = newSlotSize;
+                _hasUnannouncedResize = true;
+                oldBuffer.Dispose();
                 InvalidateAllSlots();
 
                 writeSlot = 0;
                 offset = 0;
 
                 ptr = VideoBuffer.AcquirePointer();
-                destination = new Span<byte>(ptr + offset, (int)_slotSize);
+                destination = new Span<byte>(ptr + offset, newSlotLength);
 
                 if (_reader.ReadVideo(frame, destination, out frameInfo, _allowKeyframe))
                     return frameInfo;

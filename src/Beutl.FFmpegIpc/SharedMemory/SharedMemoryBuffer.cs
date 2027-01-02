@@ -58,11 +58,25 @@ public sealed class SharedMemoryBuffer : IDisposable
     /// </summary>
     public static SharedMemoryBuffer Create(string name, long capacity)
     {
+        ValidateName(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+
         if (OperatingSystem.IsWindows())
         {
-            var mmf = MemoryMappedFile.CreateNew(name, capacity, MemoryMappedFileAccess.ReadWrite, MemoryMappedFileOptions.None, HandleInheritability.None);
-            var accessor = mmf.CreateViewAccessor(0, capacity);
-            return new SharedMemoryBuffer(mmf, accessor, name, capacity, null, ownsBacking: true);
+            MemoryMappedFile mmf = MemoryMappedFile.CreateNew(
+                name, capacity, MemoryMappedFileAccess.ReadWrite, MemoryMappedFileOptions.None, HandleInheritability.None);
+            MemoryMappedViewAccessor? accessor = null;
+            try
+            {
+                accessor = mmf.CreateViewAccessor(0, capacity);
+                return new SharedMemoryBuffer(mmf, accessor, name, capacity, null, ownsBacking: true);
+            }
+            catch
+            {
+                accessor?.Dispose();
+                mmf.Dispose();
+                throw;
+            }
         }
 
         if (OperatingSystem.IsMacOS() && TryCreateMacOsPosixShm(name, capacity, out SharedMemoryBuffer? posixBuffer))
@@ -70,13 +84,54 @@ public sealed class SharedMemoryBuffer : IDisposable
             return posixBuffer;
         }
 
+        return CreateFileBacked(name, capacity);
+    }
+
+    internal static SharedMemoryBuffer CreateFileBacked(string name, long capacity)
+    {
+        ValidateName(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+
         string filePath = GetSharedMemoryPath(name);
-        var stream = new FileStream(filePath, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite);
-        stream.SetLength(capacity);
-        var fileMmf = MemoryMappedFile.CreateFromFile(stream, null, capacity, MemoryMappedFileAccess.ReadWrite,
-            HandleInheritability.None, leaveOpen: false);
-        var fileAccessor = fileMmf.CreateViewAccessor(0, capacity);
-        return new SharedMemoryBuffer(fileMmf, fileAccessor, name, capacity, filePath, ownsBacking: true);
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.ReadWrite,
+            Share = FileShare.ReadWrite,
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        FileStream? stream = new FileStream(filePath, options);
+        MemoryMappedFile? fileMmf = null;
+        MemoryMappedViewAccessor? fileAccessor = null;
+        try
+        {
+            stream.SetLength(capacity);
+            fileMmf = MemoryMappedFile.CreateFromFile(stream, null, capacity, MemoryMappedFileAccess.ReadWrite,
+                HandleInheritability.None, leaveOpen: false);
+            stream = null;
+            fileAccessor = fileMmf.CreateViewAccessor(0, capacity);
+            return new SharedMemoryBuffer(fileMmf, fileAccessor, name, capacity, filePath, ownsBacking: true);
+        }
+        catch
+        {
+            fileAccessor?.Dispose();
+            if (fileMmf is not null)
+                fileMmf.Dispose();
+            else
+                stream?.Dispose();
+
+            try { File.Delete(filePath); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Warning: Failed to delete shared memory file '{filePath}': {ex.Message}");
+            }
+
+            throw;
+        }
     }
 
     /// <summary>
@@ -84,11 +139,25 @@ public sealed class SharedMemoryBuffer : IDisposable
     /// </summary>
     public static SharedMemoryBuffer Open(string name, long capacity)
     {
+        ValidateName(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+
         if (OperatingSystem.IsWindows())
         {
-            var mmf = MemoryMappedFile.OpenExisting(name, MemoryMappedFileRights.ReadWrite, HandleInheritability.None);
-            var accessor = mmf.CreateViewAccessor(0, capacity);
-            return new SharedMemoryBuffer(mmf, accessor, name, capacity, null, ownsBacking: false);
+            MemoryMappedFile mmf = MemoryMappedFile.OpenExisting(
+                name, MemoryMappedFileRights.ReadWrite, HandleInheritability.None);
+            MemoryMappedViewAccessor? accessor = null;
+            try
+            {
+                accessor = mmf.CreateViewAccessor(0, capacity);
+                return new SharedMemoryBuffer(mmf, accessor, name, capacity, null, ownsBacking: false);
+            }
+            catch
+            {
+                accessor?.Dispose();
+                mmf.Dispose();
+                throw;
+            }
         }
 
         if (OperatingSystem.IsMacOS() && TryOpenMacOsPosixShm(name, capacity, out SharedMemoryBuffer? posixBuffer))
@@ -96,12 +165,36 @@ public sealed class SharedMemoryBuffer : IDisposable
             return posixBuffer;
         }
 
+        return OpenFileBacked(name, capacity);
+    }
+
+    internal static SharedMemoryBuffer OpenFileBacked(string name, long capacity)
+    {
+        ValidateName(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+
         string filePath = GetSharedMemoryPath(name);
-        var stream = new FileStream(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-        var fileMmf = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite,
-            HandleInheritability.None, leaveOpen: false);
-        var fileAccessor = fileMmf.CreateViewAccessor(0, capacity);
-        return new SharedMemoryBuffer(fileMmf, fileAccessor, name, capacity, filePath, ownsBacking: false);
+        FileStream? stream = new FileStream(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        MemoryMappedFile? fileMmf = null;
+        MemoryMappedViewAccessor? fileAccessor = null;
+        try
+        {
+            fileMmf = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite,
+                HandleInheritability.None, leaveOpen: false);
+            stream = null;
+            fileAccessor = fileMmf.CreateViewAccessor(0, capacity);
+            return new SharedMemoryBuffer(fileMmf, fileAccessor, name, capacity, filePath, ownsBacking: false);
+        }
+        catch
+        {
+            fileAccessor?.Dispose();
+            if (fileMmf is not null)
+                fileMmf.Dispose();
+            else
+                stream?.Dispose();
+
+            throw;
+        }
     }
 
     public unsafe byte* AcquirePointer()
@@ -146,15 +239,11 @@ public sealed class SharedMemoryBuffer : IDisposable
     /// </summary>
     internal static void TryRemoveBacking(string? name)
     {
-        if (string.IsNullOrEmpty(name) || OperatingSystem.IsWindows())
+        if (!IsValidName(name) || OperatingSystem.IsWindows())
             return;
 
         if (OperatingSystem.IsMacOS())
             _ = MacOsShm.ShmUnlink(ToMacOsPosixShmName(name));
-
-        // A name that is not a bare file name would reach outside the shared memory directory.
-        if (Path.GetFileName(name) != name)
-            return;
 
         string filePath = GetSharedMemoryPath(name);
         try { File.Delete(filePath); }
@@ -305,8 +394,10 @@ public sealed class SharedMemoryBuffer : IDisposable
             UnlinkBacking();
     }
 
-    private static string GetSharedMemoryPath(string name)
+    internal static string GetSharedMemoryPath(string name)
     {
+        ValidateName(name);
+
         // Linux: /dev/shm はRAMディスクで高速
         if (OperatingSystem.IsLinux() && Directory.Exists("/dev/shm"))
         {
@@ -315,6 +406,30 @@ public sealed class SharedMemoryBuffer : IDisposable
 
         // macOS (fallback) / Windows: 一時ディレクトリ
         return Path.Combine(Path.GetTempPath(), name);
+    }
+
+    private static bool IsValidName([NotNullWhen(true)] string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+
+        if (name is "." or ".."
+            || name.Contains("..", StringComparison.Ordinal)
+            || name.Contains('/')
+            || name.Contains('\\')
+            || name.Contains('\0'))
+        {
+            return false;
+        }
+
+        return Path.GetFileName(name) == name;
+    }
+
+    private static void ValidateName(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!IsValidName(name))
+            throw new ArgumentException($"Invalid shared memory name '{name}'.", nameof(name));
     }
 
     private static string ToMacOsPosixShmName(string name)
@@ -335,11 +450,10 @@ public sealed class SharedMemoryBuffer : IDisposable
         int fd = MacOsShm.ShmOpenCreate(posixName);
         if (fd < 0)
         {
-            // Clean up any stale object with the same hashed name and retry once.
-            _ = MacOsShm.ShmUnlink(posixName);
-            fd = MacOsShm.ShmOpenCreate(posixName);
-            if (fd < 0)
-                return false;
+            if (Marshal.GetLastPInvokeError() == MacOsShm.EExist)
+                throw new IOException($"Shared memory '{name}' already exists.");
+
+            return false;
         }
 
         try
@@ -399,6 +513,7 @@ public sealed class SharedMemoryBuffer : IDisposable
         private const int OCreat = 0x0200;
         private const int OExcl = 0x0800;
         private const int Mode0600 = 0x180;
+        public const int EExist = 17;
         public const int ProtReadWrite = 0x01 | 0x02;
         public const int MapShared = 0x0001;
         public static readonly nint MapFailed = -1;

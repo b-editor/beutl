@@ -589,6 +589,92 @@ public class FFmpegReaderProxyIdleTests
         Assert.That(suspendable.MemoryBytes, Is.EqualTo(opened), "a reopened reader starts with a fresh ring buffer");
     }
 
+    [Test]
+    public void ReadVideo_ResizeThenFailedDecode_UpdatesBufferAndRecoversOnNextRead()
+    {
+        OpenFileResponse response = _worker.OpenVideo(slotCount: 2);
+        using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
+        var suspendable = (IIdleSuspendableReader)reader;
+        long initialMemory = suspendable.MemoryBytes;
+        Assert.That(ReadFirstByte(reader, 0), Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 0)));
+
+        // Simulate VideoRingBuffer resizing to a larger 2-slot buffer and then failing the retry decode.
+        _worker.ResizeVideoOnNextRead(reader.ReaderId, 8, 8, failRead: true);
+        Assert.Multiple(() =>
+        {
+            Assert.That(reader.ReadVideo(1, out var failedImage), Is.False);
+            Assert.That(failedImage, Is.Null);
+        });
+
+        string resizedName = _worker.BufferName(reader.ReaderId);
+        long resizedSlotSize = _worker.SlotSizeOf(reader.ReaderId);
+        Assert.That(suspendable.MemoryBytes, Is.EqualTo(resizedSlotSize * 2).And.GreaterThan(initialMemory));
+        if (!OperatingSystem.IsWindows())
+            Assert.That(SharedMemoryBackingTests.NameExists(resizedName), Is.False);
+
+        // Next read succeeds with SharedMemoryName == null and writes into slot 1 (past the old buffer capacity).
+        _worker.NextVideoSlotIndex = 1;
+        Assert.That(reader.ReadVideo(2, out var recovered), Is.True);
+        using (recovered)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(recovered!.Value.Width, Is.EqualTo(8));
+                Assert.That(recovered.Value.Height, Is.EqualTo(8));
+                Assert.That(recovered.Value.GetPixelSpan()[0], Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 2)));
+            });
+        }
+    }
+
+    [TestCase(0, 4, 4, 0)]
+    [TestCase(-4, 4, 4, 0)]
+    [TestCase(4, 0, 4, 0)]
+    [TestCase(4, -4, 4, 0)]
+    [TestCase(4, 4, 0, 0)]
+    [TestCase(4, 4, 3, 0)]
+    [TestCase(4, 4, 16, 0)]
+    [TestCase(4, 4, 4, -1)]
+    [TestCase(0x40000000, 1, 4, 0)]
+    [TestCase(4, 4, 4, long.MaxValue - 16)]
+    [TestCase(4, 4, 4, 65)]
+    [TestCase(8, 8, 4, 0)]
+    public void ReadVideo_InvalidGeometryOrOutOfBounds_IsRejectedBeforeWrappingBitmap(
+        int width, int height, int bytesPerPixel, long slotDataOffset)
+    {
+        OpenFileResponse response = _worker.OpenVideo(slotCount: 1);
+        using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
+
+        _worker.ChangeVideoResponse = r =>
+        {
+            r.Width = width;
+            r.Height = height;
+            r.BytesPerPixel = bytesPerPixel;
+            r.SlotDataOffset = slotDataOffset;
+        };
+
+        Assert.That(() => reader.ReadVideo(0, out _), Throws.TypeOf<InvalidOperationException>());
+
+        _worker.ChangeVideoResponse = null;
+        Assert.That(ReadFirstByte(reader, 1), Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 1)));
+    }
+
+    [Test]
+    public void ReadVideo_Hdr8BytesPerPixel_Succeeds()
+    {
+        OpenFileResponse response = _worker.OpenVideo(slotCount: 1, bytesPerPixel: 8);
+        using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
+
+        Assert.That(reader.ReadVideo(0, out var image), Is.True);
+        using (image)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(image!.Value.ColorType, Is.EqualTo(Beutl.Media.BitmapColorType.Rgba16161616));
+                Assert.That(image.Value.GetPixelSpan()[0], Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 0)));
+            });
+        }
+    }
+
     // A close stuck behind a long decode must neither put a second decoder next to the old one nor drop the
     // frame: an export would save it without the clip.
     [Test]
@@ -942,7 +1028,9 @@ public class FFmpegReaderProxyIdleTests
         private readonly ConcurrentDictionary<int, SharedMemoryBuffer> _buffers = new();
         private readonly ConcurrentDictionary<int, bool> _closed = new();
         private readonly ConcurrentDictionary<int, bool> _recreateVideoBuffer = new();
+        private readonly ConcurrentDictionary<int, bool> _failNextVideoRead = new();
         private readonly ConcurrentDictionary<int, (int Width, int Height)> _videoSizes = new();
+        private readonly ConcurrentDictionary<int, (int SlotCount, long SlotSize, int BytesPerPixel)> _videoLayouts = new();
         private readonly ConcurrentDictionary<int, OpenFileResponse> _audioStreams = new();
         private readonly ConcurrentBag<SharedMemoryBuffer> _retiredBuffers = [];
         private readonly Task _loop;
@@ -977,6 +1065,10 @@ public class FFmpegReaderProxyIdleTests
 
         public int AudioEnd { get; set; } = int.MaxValue;
 
+        public int NextVideoSlotIndex { get; set; }
+
+        public Action<ReadVideoResponse>? ChangeVideoResponse { get; set; }
+
         public Action<ReadAudioResponse>? ChangeAudioResponse { get; set; }
 
         public static float SampleValue(int channel, int position) => (channel + 1) / 8f + position / 65536f;
@@ -989,6 +1081,7 @@ public class FFmpegReaderProxyIdleTests
             long slotSize = Width * Height * bytesPerPixel + 64;
             string name = $"beutl-fake-video-{Guid.NewGuid():N}";
             _buffers[id] = SharedMemoryBuffer.Create(name, slotSize * slotCount);
+            _videoLayouts[id] = (slotCount, slotSize, bytesPerPixel);
             return new OpenFileResponse
             {
                 ReaderId = id,
@@ -1031,10 +1124,12 @@ public class FFmpegReaderProxyIdleTests
         // Like the worker growing a ring buffer, the next read answers from a new mapping with a new name.
         public void RecreateVideoBufferOnNextRead(int readerId) => _recreateVideoBuffer[readerId] = true;
 
-        public void ResizeVideoOnNextRead(int readerId, int width, int height)
+        public void ResizeVideoOnNextRead(int readerId, int width, int height, bool failRead = false)
         {
             _videoSizes[readerId] = (width, height);
             _recreateVideoBuffer[readerId] = true;
+            if (failRead)
+                _failNextVideoRead[readerId] = true;
         }
 
         public bool IsClosed(int readerId) => _closed.ContainsKey(readerId);
@@ -1042,7 +1137,7 @@ public class FFmpegReaderProxyIdleTests
         // The name of the buffer the worker currently has for the reader.
         public string BufferName(int readerId) => _buffers[readerId].Name;
 
-        public long SlotSizeOf(int readerId) => _buffers[readerId].Capacity;
+        public long SlotSizeOf(int readerId) => _videoLayouts[readerId].SlotSize;
 
         public void WaitForClose(int readerId)
         {
@@ -1147,32 +1242,53 @@ public class FFmpegReaderProxyIdleTests
                 return IpcMessage.CreateError(request.Id, $"Unknown reader ID: {payload.ReaderId}");
 
             (int width, int height) = _videoSizes.GetValueOrDefault(payload.ReaderId, (Width, Height));
-            int length = width * height * BytesPerPixel;
+            (int slotCount, long slotSize, int bpp) = _videoLayouts[payload.ReaderId];
+            int length = width * height * bpp;
             string? newName = null;
             long? newSlotSize = null;
+            int? newSlotCount = null;
             if (_recreateVideoBuffer.TryRemove(payload.ReaderId, out _))
             {
                 newName = $"beutl-fake-video-{Guid.NewGuid():N}";
-                newSlotSize = Math.Max(buffer.Capacity * 2, length + 64L);
+                slotSize = Math.Max(slotSize * 2, length + 64L);
+                newSlotSize = slotSize;
+                newSlotCount = slotCount;
+                _videoLayouts[payload.ReaderId] = (slotCount, slotSize, bpp);
                 _retiredBuffers.Add(buffer);
-                buffer = _buffers[payload.ReaderId] = SharedMemoryBuffer.Create(newName, newSlotSize.Value);
+                buffer = _buffers[payload.ReaderId] = SharedMemoryBuffer.Create(newName, slotSize * slotCount);
             }
 
-            byte[] pixels = new byte[length];
-            Array.Fill(pixels, PixelValue(payload.ReaderId, payload.Frame));
-            buffer.Write(pixels);
+            if (_failNextVideoRead.TryRemove(payload.ReaderId, out _))
+            {
+                var failed = new ReadVideoResponse
+                {
+                    Success = false,
+                    SharedMemoryName = newName,
+                    RingBufferSlotSize = newSlotSize,
+                    RingBufferSlotCount = newSlotCount,
+                };
+                ChangeVideoResponse?.Invoke(failed);
+                return IpcMessage.Create(request.Id, MessageType.ReadVideoResult, failed);
+            }
 
-            return IpcMessage.Create(request.Id, MessageType.ReadVideoResult, new ReadVideoResponse
+            long slotOffset = NextVideoSlotIndex * slotSize;
+            byte[] fullBuffer = new byte[slotOffset + length];
+            Array.Fill(fullBuffer, PixelValue(payload.ReaderId, payload.Frame), (int)slotOffset, length);
+            buffer.Write(fullBuffer);
+
+            var response = new ReadVideoResponse
             {
                 Success = true,
                 Width = width,
                 Height = height,
-                BytesPerPixel = BytesPerPixel,
-                SlotDataOffset = 0,
+                BytesPerPixel = bpp,
+                SlotDataOffset = slotOffset,
                 SharedMemoryName = newName,
                 RingBufferSlotSize = newSlotSize,
-                RingBufferSlotCount = newName != null ? 1 : null,
-            });
+                RingBufferSlotCount = newSlotCount,
+            };
+            ChangeVideoResponse?.Invoke(response);
+            return IpcMessage.Create(request.Id, MessageType.ReadVideoResult, response);
         }
 
         private IpcMessage HandleReadAudio(IpcMessage request)
