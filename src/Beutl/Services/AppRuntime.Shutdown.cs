@@ -28,6 +28,8 @@ internal sealed partial class AppRuntime
     private int _relaunchDirectly;
     // 1 once an update installer has started during this shutdown, so a direct relaunch does not race it.
     private int _updateStarted;
+    // Who restarts Beutl when a scheduled update could, decided once for the installer and the hand-off.
+    private bool? _packageChangesAtHandoff;
 
     // Whether the package hand-off carries a restart on.
     public bool IsRestartRequested
@@ -137,14 +139,23 @@ internal sealed partial class AppRuntime
 
     private void StartUpdateOnQuit()
     {
+        // Who restarts Beutl depends on the package changes, which package work can still queue until it is idle.
+        // CompleteShutdownAsync starts this update then.
+        if (IsRestartRequested && IsDirectRelaunchRequested && Volatile.Read(ref _updateOnQuit) is { StartAndRelaunch: not null })
+            return;
+
+        StartUpdateOnQuit(hasPackageChanges: true);
+    }
+
+    private void StartUpdateOnQuit(bool hasPackageChanges)
+    {
         try
         {
             // Once only: a save that fails after this step can leave the close to be tried again.
             if (Interlocked.Exchange(ref _updateOnQuit, null) is { } update)
             {
                 // The hand-off leaves a direct relaunch to the installer. With package changes the package tools carry it on.
-                bool relaunches = IsRestartRequested && IsDirectRelaunchRequested
-                    && !HasPackageChanges(ApiApplication.GetResource<PackageChangesQueue>());
+                bool relaunches = IsRestartRequested && IsDirectRelaunchRequested && !hasPackageChanges;
                 ((relaunches ? update.StartAndRelaunch : null) ?? update.Start)();
                 Volatile.Write(ref _updateStarted, 1);
             }
@@ -206,6 +217,23 @@ internal sealed partial class AppRuntime
             _logger.LogError(ex, "Failed to wait for package operations during shutdown.");
         }
 
+        if (_startInstaller is null && Volatile.Read(ref _updateOnQuit) is not null)
+        {
+            // Without knowing, the package tools carry the restart on, which they do with or without changes.
+            bool hasPackageChanges = true;
+            try
+            {
+                hasPackageChanges = HasPackageChanges(ApiApplication.GetResource<PackageChangesQueue>());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to read the package changes during shutdown.");
+            }
+
+            _packageChangesAtHandoff = hasPackageChanges;
+            StartUpdateOnQuit(hasPackageChanges);
+        }
+
         try
         {
             _shutdownHandoff(ApiApplication);
@@ -235,7 +263,8 @@ internal sealed partial class AppRuntime
                 IsRestartRequested,
                 SessionId,
                 IsDirectRelaunchRequested,
-                updateStarted: Volatile.Read(ref _updateStarted) != 0) is { } startInfo)
+                updateStarted: Volatile.Read(ref _updateStarted) != 0,
+                decidedPackageChanges: _packageChangesAtHandoff) is { } startInfo)
         {
             using Process? _ = Process.Start(startInfo);
         }
@@ -252,9 +281,10 @@ internal sealed partial class AppRuntime
         string sessionId,
         bool relaunchDirectly = false,
         int? processId = null,
-        bool updateStarted = false)
+        bool updateStarted = false,
+        bool? decidedPackageChanges = null)
     {
-        bool hasPackageChanges = HasPackageChanges(queue);
+        bool hasPackageChanges = decidedPackageChanges ?? HasPackageChanges(queue);
         if (!restart && !hasPackageChanges)
         {
             return null;
