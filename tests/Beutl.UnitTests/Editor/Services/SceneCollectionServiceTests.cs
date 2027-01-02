@@ -289,6 +289,42 @@ public sealed class SceneCollectionServiceTests
         Assert.That(_service.Expand(Scene, placed).Elements.Select(element => element.Name.Value), Is.EquivalentTo(new[] { "グループ", "中" }));
     }
 
+    // The group begins where the placement does, and what is in it began before. It cannot be cut there, and is not to be lost.
+    [Test]
+    public void What_is_in_a_locked_group_that_begins_with_the_placement_stays()
+    {
+        Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 3, 4, 4);
+        group.Objects.Add(new DrawableGroup());
+        Element inside = Add("中", new RectShape(), 2, 5, 5);
+        Element placed = _service.Collect(Scene, [group, inside]).Placed.Single();
+        PlacedScene.Find(placed.Objects[0])!.Children.Single(element => element.Name.Value == "グループ").IsLocked.Value = true;
+        placed.Length.Value = Seconds(4);
+        ((SceneDrawable)placed.Objects[0]).OffsetPosition.Value = Seconds(1);
+        _harness.History.Commit("Setup");
+
+        IReadOnlyList<Element> expanded = _service.Expand(Scene, placed).Elements;
+
+        Assert.That(expanded.Select(element => element.Name.Value), Is.EquivalentTo(new[] { "グループ", "中" }));
+        Assert.That(Scene.Children, Is.EquivalentTo(expanded.Append(_video).Concat([_line, _name, _job])));
+    }
+
+    // What is in the locked group is locked itself and cannot be cut, so there are fewer parts than elements to cut.
+    [Test]
+    public void A_locked_element_that_cannot_be_cut_stays_locked()
+    {
+        Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 2, 3, 4);
+        group.Objects.Add(new DrawableGroup());
+        Element inside = Add("中", new RectShape(), 2, 5, 5);
+        Element placed = _service.Collect(Scene, [_line, group, inside]).Placed.Single();
+        foreach (Element child in PlacedScene.Find(placed.Objects[0])!.Children)
+            child.IsLocked.Value = child.Name.Value is "グループ" or "中";
+        placed.Length.Value = Seconds(3);
+        _harness.History.Commit("Setup");
+
+        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => (element.Name.Value, element.IsLocked.Value)),
+            Is.EquivalentTo(new[] { ("グループ", true), ("中", true), ("線", false) }));
+    }
+
     // #6758: as when it only serves as a matte. The sound is played on.
     [Test]
     public void What_a_placement_hides_in_the_output_stays_hidden()
