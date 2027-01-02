@@ -247,6 +247,12 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
             _adapter.Pair.RestoreSeparation(keepsSeparated);
             ShowSeparation();
         }
+        // Earlier versions saved true only for a row that the user separated.
+        else if (json.TryGetPropertyValueAsJsonValue(KeepsSeparatedKey, out bool wasSeparated) && wasSeparated)
+        {
+            _adapter.Pair.RestoreSeparation(true);
+            ShowSeparation();
+        }
     }
 
     public override void WriteToJson(JsonObject json)

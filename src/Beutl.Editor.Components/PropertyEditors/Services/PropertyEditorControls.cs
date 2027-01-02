@@ -316,8 +316,9 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             : null);
     }
 
+    // A field that joins the properties of a pair starts its row as the first of them does.
     private static bool StartsPair(IPropertyEditorContext context)
-        => (context as PropertyEditorViewModel)?.PropertyAdapter.GetEngineProperty() is { } property
+        => (context as PropertyEditorViewModel)?.EditedProperties[0].GetEngineProperty() is { } property
            && property.GetOwnerObject() is { } owner
            && CombinedEditorAttribute.FindMembers(owner, property) is [var first, ..]
            && ReferenceEquals(first, property);

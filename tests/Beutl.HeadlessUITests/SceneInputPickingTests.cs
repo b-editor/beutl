@@ -134,6 +134,29 @@ public sealed class SceneInputPickingTests
     }
 
     [AvaloniaTest]
+    public async Task A_separated_size_that_one_input_drives_offers_no_choice_for_each_side()
+    {
+        using PickingHost host = await PickingHost.OpenAsync(() => new RectShape());
+        var shape = (RectShape)host.SourceObject;
+        Assert.That(Offered(), Has.Member(shape.Width));
+        var pair = Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.Find(shape.Width)!;
+        pair.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Settle();
+        await ClickAddInputAsync(host);
+        await ClickRowAsync(host, shape.Width);
+        pair.SetKeepsSeparated(true);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(Offered(), Has.No.Member(shape.Width).And.No.Member(shape.Height));
+
+        IProperty[] Offered()
+        {
+            using var choices = new Beutl.Editor.Components.SceneInputs.ViewModels.SceneInputChoicesViewModel(host.Editor, host.SourceElement, shape);
+            return [.. choices.Frequent.Concat(choices.Others).SelectMany(choice => choice.Properties)];
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Opening_the_fill_section_keeps_picking_and_clicking_its_color_makes_an_input()
     {
         using PickingHost host = await PickingHost.OpenAsync(

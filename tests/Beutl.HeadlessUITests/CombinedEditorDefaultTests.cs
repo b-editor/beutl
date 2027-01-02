@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -94,8 +94,9 @@ public sealed class CombinedEditorDefaultTests
 
         PropertyPair pair = PropertyPair.Find(transform.X)!;
         Assert.That(pair.IsSeparated.Value, Is.False);
-        pair.SetKeepsSeparated(true);
-        Assert.That(pair.IsSeparated.Value, Is.True, "The user's choice holds.");
+        using PointRow row = Create(transform);
+        row.ReadFromJson(new JsonObject { ["KeepsSeparated"] = true });
+        Assert.That(pair.IsSeparated.Value, Is.True, "The user's choice holds, also one that an earlier version saved.");
     }
 
     [AvaloniaTest]
