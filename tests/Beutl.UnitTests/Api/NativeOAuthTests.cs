@@ -97,9 +97,15 @@ public class NativeOAuthTests
             Assert.That(claims.RootElement.TryGetProperty("ath", out _), Is.False);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"access_token":"new-access","refresh_token":"new-refresh","token_type":"DPoP","expires_in":900}""") };
         }));
-        using var client = new HttpClient(new NativeProofHandler(transport, () => null, new Uri("https://example.test"))) { BaseAddress = new Uri("https://example.test") };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "old-account-token");
+        var previousAccount = new AuthResponse
+        {
+            Token = "old-account-token",
+            RefreshToken = "old-refresh-token",
+            Expiration = DateTime.UtcNow.AddMinutes(5),
+        };
+        using var client = new HttpClient(new NativeProofHandler(transport, () => previousAccount, new Uri("https://example.test"))) { BaseAddress = new Uri("https://example.test") };
         var response = await NativeOAuthClient.ExchangeAsync(client, authorization, "code", CancellationToken.None);
+        Assert.That(client.DefaultRequestHeaders.Authorization, Is.Null);
         Assert.That(response.DpopPrivateKey, Is.EqualTo(authorization.PrivateKey));
         Assert.That(response.AuthorizationScheme, Is.EqualTo("DPoP"));
     }
@@ -270,7 +276,7 @@ public class NativeOAuthTests
         }));
         using var client = new HttpClient(new NativeProofHandler(transport, () => auth, new Uri("https://example.test")))
         { BaseAddress = new Uri("https://example.test") };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("DPoP", auth.Token);
+        Assert.That(client.DefaultRequestHeaders.Authorization, Is.Null);
         if (tokenType == "Bearer")
             await Assert.ThrowsAsync<InvalidOperationException>(() => NativeOAuthClient.RefreshAsync(client, auth, CancellationToken.None));
         else
@@ -845,8 +851,10 @@ public class NativeOAuthTests
     public async Task Refresh_DropsTheNewTokensWhenAnotherProcessSignsOutWhileTheyAreOnTheWay()
     {
         int tokenRequests = 0;
+        AuthenticationHeaderValue? lastAuthorization = null;
         using var transport = new HttpClient(new CallbackHandler(request =>
         {
+            lastAuthorization = request.Headers.Authorization;
             if (!IsTokenRequest(request))
                 return Task.FromResult(ProfileResponse());
             Interlocked.Increment(ref tokenRequests);
@@ -864,10 +872,12 @@ public class NativeOAuthTests
             {
                 await Assert.ThrowsAsync<AuthenticationRequiredException>(
                     async () => await user.RefreshAsync(CancellationToken.None, force: true));
+                using HttpResponseMessage check = await app.HttpClient.GetAsync("/api/v3/account/library");
 
                 Assert.That(tokenRequests, Is.EqualTo(1));
                 Assert.That(app.AuthenticatedUser.Value, Is.Null);
                 Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(lastAuthorization, Is.Null);
                 Assert.That(File.Exists(UserFile), Is.False);
             }
         }
@@ -1065,8 +1075,10 @@ public class NativeOAuthTests
     public async Task Restore_EndsSignedOutWithoutAnErrorWhenAnotherProcessSignsOutDuringARequest(bool expired)
     {
         int requests = 0;
+        AuthenticationHeaderValue? lastAuthorization = null;
         using var transport = new HttpClient(new CallbackHandler(request =>
         {
+            lastAuthorization = request.Headers.Authorization;
             Interlocked.Increment(ref requests);
             bool tokenRequest = IsTokenRequest(request);
             if (tokenRequest == expired)
@@ -1082,12 +1094,15 @@ public class NativeOAuthTests
             File.WriteAllText(UserFile, saved.ToJsonString());
 
             await app.RestoreUserAsync(null, CancellationToken.None);
+            int restoreRequests = requests;
+            using HttpResponseMessage check = await app.HttpClient.GetAsync("/api/v3/account/library");
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(requests, Is.EqualTo(1));
+                Assert.That(restoreRequests, Is.EqualTo(1));
                 Assert.That(app.AuthenticatedUser.Value, Is.Null);
                 Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(lastAuthorization, Is.Null);
                 Assert.That(File.Exists(UserFile), Is.False);
             }
         }
@@ -1217,10 +1232,12 @@ public class NativeOAuthTests
         var chip = new InMemoryKeyChip();
         ChipKeys.Default = new ChipKeys(chip);
         int requests = 0;
+        AuthenticationHeaderValue? sentAuthorization = null;
         try
         {
-            using var transport = new HttpClient(new CallbackHandler(_ =>
+            using var transport = new HttpClient(new CallbackHandler(request =>
             {
+                sentAuthorization = request.Headers.Authorization;
                 Interlocked.Increment(ref requests);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
             }));
@@ -1232,7 +1249,6 @@ public class NativeOAuthTests
                 DpopPrivateKey = NativeProofKey.Create(),
             };
             using var client = new HttpClient(new NativeProofHandler(transport, () => auth, new Uri("https://example.test")));
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("DPoP", auth.Token);
             int caller = Environment.CurrentManagedThreadId;
 
             using HttpResponseMessage response = await client.GetAsync("https://example.test/api/v3/user");
@@ -1242,6 +1258,8 @@ public class NativeOAuthTests
 
             Assert.Multiple(() =>
             {
+                Assert.That(client.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(sentAuthorization?.ToString(), Is.EqualTo("DPoP access"));
                 Assert.That(signedOn, Is.Not.EqualTo(caller));
                 Assert.That(requests, Is.EqualTo(1));
             });

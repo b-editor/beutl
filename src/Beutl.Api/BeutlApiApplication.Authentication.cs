@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Net.Http.Headers;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
@@ -24,14 +23,6 @@ public partial class BeutlApiApplication
             _authenticationSessionCts = user is null ? null : new CancellationTokenSource();
             _authenticationGeneration++;
             _authenticationAttemptVersion++;
-            if (user is null)
-            {
-                ClearAuthorization();
-            }
-            else
-            {
-                SetAuthorization(user.GetAuthenticationState().Response);
-            }
         }
 
         previousSession?.Cancel();
@@ -63,12 +54,6 @@ public partial class BeutlApiApplication
             _authenticatedUser.Value = user;
         }
     }
-
-    private void SetAuthorization(AuthResponse response)
-        => _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(response.AuthorizationScheme, response.Token);
-
-    private void ClearAuthorization()
-        => _httpClient.DefaultRequestHeaders.Authorization = null;
 
     // Callers hold _authenticationGate.
     private void ClearAuthenticatedUser_NoLock()
@@ -431,7 +416,6 @@ public partial class BeutlApiApplication
                 throw new AuthenticationRequiredException();
 
             user.CommitAuthenticationState(response, writeTime);
-            SetAuthorization(response);
         }
     }
 
