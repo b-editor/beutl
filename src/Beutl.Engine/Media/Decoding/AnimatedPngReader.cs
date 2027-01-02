@@ -78,6 +78,8 @@ public class AnimatedPngReader : MediaReader
 
     public override bool HasAudio => false;
 
+    internal int DecodedFrameCount { get; private set; }
+
     // A zero numerator plays the frame as fast as possible, timed here as 1 ms; a zero denominator means
     // hundredths of a second, as the APNG specification defines.
     private static Rational FrameDelay(fcTLChunk chunk)
@@ -157,31 +159,32 @@ public class AnimatedPngReader : MediaReader
     }
 
     // Composes the frames in order on a canvas that starts transparent, going on from the cached frame when it lies
-    // before this one.
+    // before this one and still shows in it.
     private FrameCache RenderFrame(int index)
     {
         if (index < 0 || index >= _frameCount)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        int first = 0;
-        SKBitmap? canvasBitmap = null;
-        if (_lastFrame is { } cached && cached.Index < index)
+        FrameCache? cached = _lastFrame is { } last && last.Index < index ? last : null;
+        int first = cached is null ? 0 : cached.Index + 1;
+        // A frame that replaces the whole canvas hides everything before it.
+        for (int i = index; i > 0 && i >= first; i--)
+        {
+            if (ReplacesCanvas(_apng.Frames[i].fcTLChunk!, i, index))
+            {
+                first = i;
+                cached = null;
+                break;
+            }
+        }
+
+        SKBitmap canvasBitmap;
+        if (cached is not null)
         {
             canvasBitmap = (cached.Previous ?? cached.Bitmap).Copy();
-            first = cached.Index + 1;
         }
         else
         {
-            // A frame that replaces the whole canvas hides everything before it.
-            for (int i = index; i > 0; i--)
-            {
-                if (ReplacesCanvas(_apng.Frames[i].fcTLChunk!, i, index))
-                {
-                    first = i;
-                    break;
-                }
-            }
-
             canvasBitmap = new SKBitmap(new SKImageInfo(VideoInfo.FrameSize.Width, VideoInfo.FrameSize.Height, SKColorType.Bgra8888));
             canvasBitmap.Erase(SKColors.Transparent);
         }
@@ -191,11 +194,8 @@ public class AnimatedPngReader : MediaReader
         {
             using var canvas = new SKCanvas(canvasBitmap);
             using var paint = new SKPaint();
-            if (first > 0 && _lastFrame is { } resumed && resumed.Index == first - 1
-                && DisposalOf(resumed.Index) == DisposeOps.APNGDisposeOpBackground)
-            {
-                ClearArea(canvas, _apng.Frames[resumed.Index].fcTLChunk!);
-            }
+            if (cached is not null && DisposalOf(cached.Index) == DisposeOps.APNGDisposeOpBackground)
+                ClearArea(canvas, _apng.Frames[cached.Index].fcTLChunk!);
 
             for (int i = first; i <= index; i++)
             {
@@ -215,6 +215,7 @@ public class AnimatedPngReader : MediaReader
                 using MemoryStream stream = info.GetStream();
                 using SKBitmap decoded = SKBitmap.Decode(stream)
                     ?? throw new InvalidDataException($"Failed to decode frame {i}.");
+                DecodedFrameCount++;
                 paint.BlendMode = fcTL.BlendOp == BlendOps.APNGBlendOpOver ? SKBlendMode.SrcOver : SKBlendMode.Src;
                 canvas.DrawBitmap(decoded, fcTL.XOffset, fcTL.YOffset, SKSamplingOptions.Default, paint);
 

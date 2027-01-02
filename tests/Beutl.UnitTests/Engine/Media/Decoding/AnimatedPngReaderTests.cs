@@ -108,6 +108,42 @@ public class AnimatedPngReaderTests
         AssertRow(reader, 1, default, s_green, default, default);
     }
 
+    [TestCase(Keep, Source)]
+    [TestCase(Clear, Over)]
+    public void Seeking_forward_skips_frames_that_a_later_one_hides(byte dispose, byte blend)
+    {
+        using AnimatedPngReader reader = Open(new Part(0, 4, s_red), new Part(0, 4, s_red), new Part(1, 1, s_red),
+            new Part(0, 4, s_green, dispose, blend), new Part(1, 1, s_blue, Blend: Over));
+
+        AssertRow(reader, 0, s_red, s_red, s_red, s_red);
+        SKColor under = dispose == Clear ? default : s_green;
+        AssertRow(reader, 4, under, s_blue, under, under);
+        Assert.That(reader.DecodedFrameCount, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void Seeking_forward_to_a_frame_that_replaces_the_canvas_decodes_only_it()
+    {
+        using AnimatedPngReader reader = Open([.. Enumerable.Repeat(new Part(0, 4, s_red), 9), new Part(0, 4, s_green)]);
+
+        ReadPixel(reader, 0, 0);
+        AssertRow(reader, 9, s_green, s_green, s_green, s_green);
+        Assert.That(reader.DecodedFrameCount, Is.EqualTo(2));
+    }
+
+    [TestCase(-1)]
+    [TestCase(0)]
+    [TestCase(3)]
+    public void A_restored_full_canvas_frame_does_not_hide_earlier_frames(int before)
+    {
+        using AnimatedPngReader reader = Open(new Part(0, 4, s_red), new Part(0, 4, s_green, Restore),
+            new Part(1, 1, s_blue, Blend: Over), new Part(0, 4, s_green));
+
+        if (before >= 0)
+            ReadPixel(reader, before, 0);
+        AssertRow(reader, 2, s_red, s_blue, s_red, s_red);
+    }
+
     private static void AssertRow(AnimatedPngReader reader, int frame, params SKColor[] expected)
     {
         Assert.That(reader.ReadVideo(frame, out Ref<Bitmap>? image), Is.True, $"frame {frame}");
