@@ -64,6 +64,15 @@ internal sealed partial class DecodingHandler
         }
     }
 
+    internal void UnlinkAllBackings()
+    {
+        foreach (var state in _readers.Values)
+        {
+            state.RingBuffer?.VideoBuffer?.UnlinkBacking();
+            state.AudioBuffer?.UnlinkBacking();
+        }
+    }
+
     // An operation in progress on a reader, which the reader's close waits for. State is null when the reader is
     // unknown or a close has begun.
     private readonly struct ReaderUse(ReaderState? state) : IDisposable

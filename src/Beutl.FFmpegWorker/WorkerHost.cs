@@ -389,9 +389,11 @@ internal sealed class WorkerHost(IpcConnection connection, TimeProvider? timePro
         bool drained = StopAndDrainParallelSync();
         if (!drained)
         {
-            // Parallel work may still be touching native handler state; let process teardown reclaim it instead of racing with Dispose.
+            // Parallel work may still be touching native handler state; let process teardown reclaim it instead of racing with Dispose,
+            // but unlink any remaining shared-memory backing names so unread reader buffers do not leak on Linux/macOS.
             WorkerLog.Warning(
                 $"Skipping handler disposal on shutdown: parallel work did not drain within {ParallelDrainTimeout.TotalMilliseconds:0} ms (in-flight: {InFlightParallelCountForTest}).");
+            _decodingHandler.UnlinkAllBackings();
             return;
         }
 

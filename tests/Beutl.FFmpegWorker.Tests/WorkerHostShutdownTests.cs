@@ -328,6 +328,88 @@ public sealed class WorkerHostShutdownTests
         }
     }
 
+    [Test]
+    public async Task Dispose_WhenDrainTimesOutWithActiveParallelWork_UnlinksUnreadReaderBackings()
+    {
+        FFmpegTestHelpers.RequireFFmpeg();
+        string fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "marker-bframes.mp4");
+        var time = new ManualTimeProvider();
+        (NamedPipeServerStream serverPipe, NamedPipeClientStream clientPipe) = ConnectPipePair("wh-ulk-");
+        using var _1 = serverPipe;
+        using var _2 = clientPipe;
+        using var serverConn = new IpcConnection(serverPipe);
+        using var clientConn = new IpcConnection(clientPipe);
+        using var host = new WorkerHost(serverConn, time);
+
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        Task runTask = host.RunAsync(CancellationToken.None);
+        try
+        {
+            // Open a reader without ever mapping or reading its buffers from the client side.
+            IpcMessage openAck = await clientConn.SendAndReceiveAsync(
+                IpcMessage.Create(1, MessageType.OpenFile, new OpenFileRequest
+                {
+                    FilePath = fixturePath,
+                    StreamsToLoad = (int)Beutl.Media.Decoding.MediaMode.AudioVideo,
+                    ThreadCount = 1,
+                }));
+            Assert.That(openAck.Type, Is.EqualTo(MessageType.OpenFileResult));
+            OpenFileResponse opened = openAck.RequirePayload<OpenFileResponse>(MessageType.OpenFileResult);
+            Assert.That(opened.VideoSharedMemoryName, Is.Not.Null.And.Not.Empty);
+
+            host.DispatchParallelOverride = msg =>
+            {
+                entered.Set();
+                release.Wait(TestLimits.Hang);
+                return IpcMessage.Create(msg.Id, MessageType.QueryCodecsResult, new QueryCodecsResponse { Codecs = [] });
+            };
+
+            await clientConn.SendAsync(
+                IpcMessage.Create(2, MessageType.QueryCodecs, new QueryCodecsRequest { MediaType = "video" }));
+            Assert.That(entered.Wait(TestLimits.Hang), Is.True);
+
+            await clientConn.SendAsync(IpcMessage.CreateSimple(3, MessageType.Shutdown));
+            await time.WaitForArmedTimerAsync(TestLimits.Hang);
+
+            time.Advance(host.ParallelDrainTimeout);
+            await runTask.WaitAsync(TestLimits.Hang);
+
+            await Task.Run(host.Dispose).WaitAsync(TestLimits.Hang);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.InFlightParallelCountForTest, Is.EqualTo(1));
+                Assert.That(host.HandlersDisposedForTest, Is.False);
+            });
+
+            if (!OperatingSystem.IsWindows())
+            {
+                long videoCapacity = opened.VideoRingBufferSlotSize * opened.VideoRingBufferSlotCount;
+                Assert.Throws<FileNotFoundException>(() =>
+                    SharedMemoryBuffer.Open(opened.VideoSharedMemoryName!, videoCapacity));
+
+                if (!string.IsNullOrEmpty(opened.AudioSharedMemoryName))
+                {
+                    Assert.Throws<FileNotFoundException>(() =>
+                        SharedMemoryBuffer.Open(opened.AudioSharedMemoryName, opened.AudioBufferSize));
+                }
+            }
+        }
+        finally
+        {
+            release.Set();
+            if (!runTask.IsCompleted)
+            {
+                clientPipe.Dispose();
+                await runTask.WaitAsync(TestLimits.Hang);
+            }
+            Assert.That(await TestLimits.UntilAsync(() => host.InFlightParallelCountForTest == 0), Is.True);
+            host.DisposeHandlersForTest();
+        }
+    }
+
     private static (NamedPipeServerStream Server, NamedPipeClientStream Client) ConnectPipePair(string prefix)
     {
         string pipeName = prefix + Guid.NewGuid().ToString("N")[..8];
