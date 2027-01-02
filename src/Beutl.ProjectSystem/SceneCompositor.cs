@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using Beutl.Collections.Pooled;
 using Beutl.Composition;
 using Beutl.Configuration;
@@ -20,6 +21,17 @@ public sealed partial class SceneCompositor : ICompositor
     private readonly ConditionalWeakTable<EngineObject, ResourceEntry> _resourceCache = new();
     private readonly ConcurrentQueue<EngineObject.Resource> _detachedResources = new();
     private readonly object _resourceCacheLock = new();
+    private int _activeEvaluations;
+    private int _pendingReleases;
+    private bool _disposing;
+    private bool _deferredDisposeRelease;
+    private bool _disposedCleanupStarted;
+    [ThreadStatic]
+    private static SceneCompositor? s_activeThreadCompositor;
+    [ThreadStatic]
+    private static int s_activeThreadDepth;
+    [ThreadStatic]
+    private static Dictionary<SceneCompositor, int>? s_overflowThreadDepths;
     // Sample sessions retain only resources used by their current evaluation. Ordinary frame caches
     // keep their existing lifetime; the session owns this set and releases unused entries afterward.
     private HashSet<EngineObject.Resource>? _usedSampleResources;
@@ -281,8 +293,8 @@ public sealed partial class SceneCompositor : ICompositor
     internal Drawable.Resource? EvaluateDrawable(
         Element element, Drawable drawable, MediaTime time, IReadOnlySet<EngineObject>? disabled, LeadingFilterEffect? leading)
     {
+        using EvaluationScope _ = EnterEvaluation(disposeDetached: true);
         BeginQueryGeneration();
-        DisposeDetachedResources();
         using var elements = new PooledList<Element>();
         using var objects = new PooledList<EngineObject>();
         using var flow = new PooledList<EngineObject.Resource>();
@@ -315,9 +327,9 @@ public sealed partial class SceneCompositor : ICompositor
     {
         CancellationToken token = conditions?.CancellationToken ?? cancellationToken;
         token.ThrowIfCancellationRequested();
+        using EvaluationScope _ = EnterEvaluation(disposeDetached: true);
         // A layer query evaluates the requester's frame, not one of this compositor's own.
         if (services is null) BeginQueryGeneration();
-        DisposeDetachedResources();
         using var currentElements = new PooledList<Element>();
         SortLayers(time, currentElements, CompositionTarget.Graphics);
 
@@ -391,8 +403,8 @@ public sealed partial class SceneCompositor : ICompositor
         TimeRange timeRange, CompositionContext? conditions, ObjectSubstitution? substitution = null)
     {
         conditions?.CancellationToken.ThrowIfCancellationRequested();
+        using EvaluationScope _ = EnterEvaluation(disposeDetached: true);
         BeginQueryGeneration();
-        DisposeDetachedResources();
         AudioEligibilitySnapshot eligibility = GetAudioEligibility();
 
         using var currentElements = new PooledList<Element>();
@@ -442,7 +454,7 @@ public sealed partial class SceneCompositor : ICompositor
     // portal inputs. Other tracks are available to portals but are not mixed as independent roots.
     internal CompositionFrame EvaluateElementAudio(Element element, TimeRange timeRange)
     {
-        DisposeDetachedResources();
+        using EvaluationScope _ = EnterEvaluation(disposeDetached: true);
         using var currentElements = new PooledList<Element>();
         SortLayers(timeRange, currentElements, CompositionTarget.Audio);
         using var objects = new PooledList<EngineObject>();
@@ -968,10 +980,160 @@ public sealed partial class SceneCompositor : ICompositor
         }
     }
 
-    private sealed class ResourceEntry(EngineObject.Resource resource, EventHandler<HierarchyAttachmentEventArgs> detached)
+    private sealed class ResourceEntry(EventHandler<HierarchyAttachmentEventArgs> detached)
     {
-        public EngineObject.Resource Resource { get; set; } = resource;
+        public EngineObject.Resource? Resource { get; set; }
         public EventHandler<HierarchyAttachmentEventArgs> Detached { get; } = detached;
+        public int InFlightCount { get; set; }
+        public bool IsDetached { get; set; }
+    }
+
+    internal bool IsDisposing
+    {
+        get
+        {
+            lock (_resourceCacheLock)
+            {
+                return _disposing;
+            }
+        }
+    }
+
+    internal bool HasCachedResourceEntry(EngineObject obj)
+    {
+        lock (_resourceCacheLock)
+        {
+            return _resourceCache.TryGetValue(obj, out _) || _matteResourceCache.TryGetValue(obj, out _);
+        }
+    }
+
+    private bool HasCachedMainResource(EngineObject obj)
+    {
+        lock (_resourceCacheLock)
+        {
+            return _resourceCache.TryGetValue(obj, out var entry) && entry.Resource is { IsDisposed: false };
+        }
+    }
+
+    private readonly struct EvaluationScope(SceneCompositor? compositor) : IDisposable
+    {
+        public void Dispose() => compositor?.ExitEvaluation();
+    }
+
+    private int GetCurrentThreadEvaluationDepth()
+    {
+        if (ReferenceEquals(s_activeThreadCompositor, this))
+            return s_activeThreadDepth;
+
+        return s_overflowThreadDepths is { } depths && depths.TryGetValue(this, out int depth) ? depth : 0;
+    }
+
+    private void IncrementCurrentThreadEvaluationDepth()
+    {
+        if (ReferenceEquals(s_activeThreadCompositor, this))
+        {
+            s_activeThreadDepth++;
+            return;
+        }
+
+        if (s_activeThreadCompositor is null && s_overflowThreadDepths is not { Count: > 0 })
+        {
+            s_activeThreadCompositor = this;
+            s_activeThreadDepth = 1;
+            return;
+        }
+
+        Dictionary<SceneCompositor, int> depths = s_overflowThreadDepths ??= new(ReferenceEqualityComparer.Instance);
+        depths[this] = depths.TryGetValue(this, out int depth) ? depth + 1 : 1;
+    }
+
+    private void DecrementCurrentThreadEvaluationDepth()
+    {
+        if (ReferenceEquals(s_activeThreadCompositor, this))
+        {
+            if (--s_activeThreadDepth == 0)
+                s_activeThreadCompositor = null;
+            return;
+        }
+
+        if (s_overflowThreadDepths is not { } depths || !depths.TryGetValue(this, out int depth))
+            return;
+
+        if (depth <= 1)
+            depths.Remove(this);
+        else
+            depths[this] = depth - 1;
+    }
+
+    private EvaluationScope EnterEvaluation(bool disposeDetached)
+    {
+        List<EngineObject.Resource>? toDispose = null;
+        int threadDepth = GetCurrentThreadEvaluationDepth();
+
+        lock (_resourceCacheLock)
+        {
+            if (threadDepth == 0)
+            {
+                while (_pendingReleases > 0 && !_disposing)
+                {
+                    Monitor.Wait(_resourceCacheLock);
+                }
+
+                ObjectDisposedException.ThrowIf(_disposing, this);
+
+                if (disposeDetached && _activeEvaluations == 0 && !_detachedResources.IsEmpty)
+                {
+                    toDispose = DrainDetachedResourcesLocked();
+                }
+            }
+
+            _activeEvaluations++;
+            IncrementCurrentThreadEvaluationDepth();
+        }
+
+        if (toDispose is not null)
+        {
+            try
+            {
+                DisposeResourceList(toDispose);
+            }
+            catch
+            {
+                ExitEvaluation();
+                throw;
+            }
+        }
+
+        return new EvaluationScope(this);
+    }
+
+    private void ExitEvaluation()
+    {
+        bool runDeferredDispose = false;
+        lock (_resourceCacheLock)
+        {
+            DecrementCurrentThreadEvaluationDepth();
+            _activeEvaluations--;
+            if (_activeEvaluations == 0)
+            {
+                if (_deferredDisposeRelease)
+                {
+                    _deferredDisposeRelease = false;
+                    runDeferredDispose = true;
+                }
+
+                Monitor.PulseAll(_resourceCacheLock);
+            }
+            else if (_disposing || _pendingReleases > 0)
+            {
+                Monitor.PulseAll(_resourceCacheLock);
+            }
+        }
+
+        if (runDeferredDispose)
+        {
+            CompleteDisposeCleanup();
+        }
     }
 
     private EngineObject.Resource GetOrCreateResource(EngineObject obj, CompositionContext context)
@@ -990,73 +1152,186 @@ public sealed partial class SceneCompositor : ICompositor
         }
     }
 
+    private bool IsCacheableObject(EngineObject obj)
+    {
+        if (obj is ClipTransitionPresenter or TrackMattePresenter)
+            return true;
+
+        IHierarchical? current = obj;
+        bool inScene = false;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, Scene))
+            {
+                inScene = true;
+                break;
+            }
+
+            current = current.HierarchicalParent;
+        }
+
+        if (!inScene)
+            return false;
+
+        if (((IHierarchical)Scene).HierarchicalRoot is { } sceneRoot)
+            return ReferenceEquals(((IHierarchical)obj).HierarchicalRoot, sceneRoot);
+
+        return true;
+    }
+
     private EngineObject.Resource GetOrCreateResourceCore(EngineObject obj, CompositionContext context)
     {
-        bool matte = context is CompositorContext { IsMatteSource: true };
-        var cache = matte ? _matteResourceCache : _resourceCache;
-        EngineObject.Resource? existing = null;
-        lock (_resourceCacheLock)
+        EvaluationScope localScope = GetCurrentThreadEvaluationDepth() == 0
+            ? EnterEvaluation(disposeDetached: false)
+            : default;
+        try
         {
-            if (cache.TryGetValue(obj, out var entry) && !entry.Resource.IsDisposed)
-            {
-                existing = entry.Resource;
-            }
-        }
+            bool matte = context is CompositorContext { IsMatteSource: true };
+            var cache = matte ? _matteResourceCache : _resourceCache;
+            EngineObject.Resource? existing = null;
+            ResourceEntry? pendingEntry = null;
 
-        if (existing is not null)
-        {
-            bool _ = false;
-            existing.Reconcile(obj, context, ref _);
-            return existing;
-        }
-
-        EngineObject.Resource created = obj.ToResource(context);
-        EngineObject.Resource? redundant = null;
-        lock (_resourceCacheLock)
-        {
-            if (cache.TryGetValue(obj, out var entry))
+            lock (_resourceCacheLock)
             {
-                if (entry.Resource.IsDisposed)
+                if (!_disposing)
                 {
-                    entry.Resource = created;
+                    if (cache.TryGetValue(obj, out var entry))
+                    {
+                        if (entry.Resource is { IsDisposed: false })
+                        {
+                            existing = entry.Resource;
+                        }
+                        else
+                        {
+                            pendingEntry = entry;
+                            pendingEntry.InFlightCount++;
+                        }
+                    }
+                    else if (IsCacheableObject(obj))
+                    {
+                        // Subscribe and insert a pending entry BEFORE obj.ToResource(context) so an edit-thread
+                        // detach during creation marks and removes it rather than racing with cache.Add afterward.
+                        pendingEntry = CreatePendingEntry(obj, matte);
+                        pendingEntry.InFlightCount = 1;
+                        cache.Add(obj, pendingEntry);
+                    }
+                }
+            }
+
+            if (existing is not null)
+            {
+                bool _ = false;
+                existing.Reconcile(obj, context, ref _);
+                return existing;
+            }
+
+            EngineObject.Resource created;
+            try
+            {
+                created = obj.ToResource(context);
+            }
+            catch
+            {
+                if (pendingEntry is not null)
+                {
+                    lock (_resourceCacheLock)
+                    {
+                        pendingEntry.InFlightCount--;
+                        RemoveUnusedPendingEntryLocked(cache, obj, pendingEntry);
+                    }
+                }
+
+                throw;
+            }
+
+            EngineObject.Resource? redundant = null;
+            lock (_resourceCacheLock)
+            {
+                if (pendingEntry is not null)
+                {
+                    pendingEntry.InFlightCount--;
+                    if (!_disposing
+                        && !pendingEntry.IsDetached
+                        && IsCacheableObject(obj)
+                        && cache.TryGetValue(obj, out var current)
+                        && ReferenceEquals(current, pendingEntry))
+                    {
+                        if (pendingEntry.Resource is null || pendingEntry.Resource.IsDisposed)
+                        {
+                            pendingEntry.Resource = created;
+                        }
+                        else
+                        {
+                            redundant = created;
+                            created = pendingEntry.Resource;
+                        }
+                    }
+                    else
+                    {
+                        RemoveUnusedPendingEntryLocked(cache, obj, pendingEntry);
+                        // Detached during creation or compositor started disposing: keep alive for this frame
+                        // and release cleanly when idle without leaking an entry in the cache.
+                        _detachedResources.Enqueue(created);
+                    }
                 }
                 else
                 {
-                    redundant = created;
-                    created = entry.Resource;
+                    // Object was already detached or compositor was already disposing when creation started.
+                    _detachedResources.Enqueue(created);
                 }
             }
-            else
-            {
-                // Subscribe and insert under _resourceCacheLock so an edit-thread detach cannot fire before cache.Add.
-                entry = new ResourceEntry(created, AddDetachedHandler(obj, matte));
-                cache.Add(obj, entry);
-            }
-        }
 
-        redundant?.Dispose();
-        return created;
+            redundant?.Dispose();
+            return created;
+        }
+        finally
+        {
+            localScope.Dispose();
+        }
     }
 
-    private EventHandler<HierarchyAttachmentEventArgs> AddDetachedHandler(EngineObject obj, bool matte)
+    private static void RemoveUnusedPendingEntryLocked(
+        ConditionalWeakTable<EngineObject, ResourceEntry> cache,
+        EngineObject obj,
+        ResourceEntry pendingEntry)
     {
-        var weakRef = new WeakReference<SceneCompositor>(this);
+        if ((pendingEntry.Resource is null || pendingEntry.Resource.IsDisposed)
+            && pendingEntry.InFlightCount == 0
+            && cache.TryGetValue(obj, out var current)
+            && ReferenceEquals(current, pendingEntry))
+        {
+            obj.DetachedFromHierarchy -= pendingEntry.Detached;
+            cache.Remove(obj);
+        }
+    }
+
+    private ResourceEntry CreatePendingEntry(EngineObject obj, bool matte)
+    {
+        var weakCompositor = new WeakReference<SceneCompositor>(this);
+        WeakReference<ResourceEntry>? weakEntry = null;
 
         void Handler(object? sender, HierarchyAttachmentEventArgs e)
         {
             if (sender is not EngineObject senderObj) return;
 
-            if (weakRef.TryGetTarget(out SceneCompositor? compositor))
+            if (weakCompositor.TryGetTarget(out SceneCompositor? compositor))
             {
                 lock (compositor._resourceCacheLock)
                 {
                     var cache = matte ? compositor._matteResourceCache : compositor._resourceCache;
-                    if (cache.TryGetValue(senderObj, out var entry))
+                    if (weakEntry is not null
+                        && weakEntry.TryGetTarget(out ResourceEntry? target)
+                        && cache.TryGetValue(senderObj, out var entry)
+                        && ReferenceEquals(entry, target))
                     {
                         cache.Remove(senderObj);
-                        // Detachment runs on the editing thread while the current frame may still use this
-                        // resource's native handles. Transfer ownership before teardown can drain the queue.
-                        compositor._detachedResources.Enqueue(entry.Resource);
+                        target.IsDetached = true;
+                        if (target.Resource is { } resource)
+                        {
+                            // Detachment runs on the editing thread while the current frame may still use this
+                            // resource's native handles. Transfer ownership before teardown can drain the queue.
+                            compositor._detachedResources.Enqueue(resource);
+                        }
                     }
                 }
             }
@@ -1064,15 +1339,74 @@ public sealed partial class SceneCompositor : ICompositor
             senderObj.DetachedFromHierarchy -= Handler;
         }
 
+        var entry = new ResourceEntry(Handler);
+        weakEntry = new WeakReference<ResourceEntry>(entry);
         obj.DetachedFromHierarchy += Handler;
-        return Handler;
+        return entry;
+    }
+
+    private List<EngineObject.Resource>? DrainDetachedResourcesLocked()
+    {
+        List<EngineObject.Resource>? drained = null;
+        while (_detachedResources.TryDequeue(out var resource))
+        {
+            (drained ??= []).Add(resource);
+        }
+
+        return drained;
+    }
+
+    private void DisposeDetachedResourcesIfIdle()
+    {
+        List<EngineObject.Resource>? toDispose = null;
+        lock (_resourceCacheLock)
+        {
+            if (_activeEvaluations == 0 && !_disposing)
+            {
+                toDispose = DrainDetachedResourcesLocked();
+            }
+        }
+
+        if (toDispose is not null)
+        {
+            DisposeResourceList(toDispose);
+        }
     }
 
     private void DisposeDetachedResources()
     {
+        List<EngineObject.Resource>? toDispose = null;
         while (_detachedResources.TryDequeue(out var resource))
         {
-            resource.Dispose();
+            (toDispose ??= []).Add(resource);
+        }
+
+        if (toDispose is not null)
+        {
+            DisposeResourceList(toDispose);
+        }
+    }
+
+    private static void DisposeResourceList(List<EngineObject.Resource> resources)
+    {
+        List<Exception>? exceptions = null;
+        foreach (EngineObject.Resource resource in resources)
+        {
+            try
+            {
+                resource.Dispose();
+            }
+            catch (Exception ex)
+            {
+                (exceptions ??= []).Add(ex);
+            }
+        }
+
+        if (exceptions is not null)
+        {
+            if (exceptions.Count == 1)
+                ExceptionDispatchInfo.Capture(exceptions[0]).Throw();
+            throw new AggregateException(exceptions);
         }
     }
 
@@ -1081,22 +1415,62 @@ public sealed partial class SceneCompositor : ICompositor
 
     private void ReleaseCachedResources(HashSet<EngineObject.Resource>? retained = null)
     {
+        int threadDepth = GetCurrentThreadEvaluationDepth();
+        List<EngineObject.Resource>? toDispose = null;
+
         lock (_resourceCacheLock)
         {
-            foreach (var cache in new[] { _resourceCache, _matteResourceCache })
+            if (_disposing || threadDepth > 0)
+                return;
+
+            _pendingReleases++;
+            try
             {
-                foreach (var pair in cache)
+                while (_activeEvaluations > 0 && !_disposing)
                 {
-                    if (retained?.Contains(pair.Value.Resource) == true) continue;
-                    pair.Key.DetachedFromHierarchy -= pair.Value.Detached;
-                    cache.Remove(pair.Key);
-                    _detachedResources.Enqueue(pair.Value.Resource);
+                    Monitor.Wait(_resourceCacheLock);
                 }
+
+                if (_disposing)
+                    return;
+
+                DrainCachesToDetachedLocked(retained);
+                toDispose = DrainDetachedResourcesLocked();
+            }
+            finally
+            {
+                _pendingReleases--;
+                Monitor.PulseAll(_resourceCacheLock);
             }
         }
 
         // Release outside the lock because disposal can itself trigger hierarchy callbacks.
-        DisposeDetachedResources();
+        if (toDispose is not null)
+        {
+            DisposeResourceList(toDispose);
+        }
+    }
+
+    private void DrainCachesToDetachedLocked(HashSet<EngineObject.Resource>? retained)
+    {
+        DrainCacheToDetachedLocked(_resourceCache, retained);
+        DrainCacheToDetachedLocked(_matteResourceCache, retained);
+    }
+
+    private void DrainCacheToDetachedLocked(
+        ConditionalWeakTable<EngineObject, ResourceEntry> cache,
+        HashSet<EngineObject.Resource>? retained)
+    {
+        foreach (var pair in cache)
+        {
+            if (pair.Value.Resource is { } resource && retained?.Contains(resource) == true)
+                continue;
+
+            pair.Key.DetachedFromHierarchy -= pair.Value.Detached;
+            cache.Remove(pair.Key);
+            if (pair.Value.Resource is { } toDispose)
+                _detachedResources.Enqueue(toDispose);
+        }
     }
 
     // timeに掛かるElementを、solo/muteでフィルタしつつZIndex順に振り分ける
@@ -1304,6 +1678,41 @@ public sealed partial class SceneCompositor : ICompositor
 
     public void Dispose()
     {
+        int threadDepth = GetCurrentThreadEvaluationDepth();
+        bool runCleanupNow = false;
+
+        lock (_resourceCacheLock)
+        {
+            _disposing = true;
+            Monitor.PulseAll(_resourceCacheLock);
+
+            while (_activeEvaluations > threadDepth)
+            {
+                Monitor.Wait(_resourceCacheLock);
+            }
+
+            if (!_disposedCleanupStarted)
+            {
+                _disposedCleanupStarted = true;
+                if (threadDepth > 0)
+                {
+                    _deferredDisposeRelease = true;
+                }
+                else
+                {
+                    runCleanupNow = true;
+                }
+            }
+        }
+
+        if (runCleanupNow)
+        {
+            CompleteDisposeCleanup();
+        }
+    }
+
+    private void CompleteDisposeCleanup()
+    {
         DisposeQueryPools();
         Scene.Layers.CollectionChanged -= OnLayersCollectionChanged;
         Scene.Edited -= OnSceneEdited;
@@ -1318,7 +1727,23 @@ public sealed partial class SceneCompositor : ICompositor
             ForgetLayer(layer);
         }
 
-        ReleaseCachedResources();
-        _matteSources.Clear();
+        List<EngineObject.Resource>? toDispose;
+        lock (_resourceCacheLock)
+        {
+            DrainCachesToDetachedLocked(retained: null);
+            toDispose = DrainDetachedResourcesLocked();
+        }
+
+        try
+        {
+            // Release outside the lock because disposal can itself trigger hierarchy callbacks.
+            if (toDispose is not null)
+                DisposeResourceList(toDispose);
+            DisposeDetachedResources();
+        }
+        finally
+        {
+            _matteSources.Clear();
+        }
     }
 }

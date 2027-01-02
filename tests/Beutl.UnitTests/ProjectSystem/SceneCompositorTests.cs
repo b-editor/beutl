@@ -306,6 +306,182 @@ public class SceneCompositorTests
     }
 
     [Test]
+    public async Task ConcurrentEvaluateGraphicsAndDispose_KeepsInUseResourceAliveUntilEvaluationCompletes()
+    {
+        Scene scene = CreateScene(_basePath);
+        var application = new BeutlApplication { Projects = { new Project() } };
+        application.Projects[0].Items.Add(scene);
+        using var reconcileEntered = new ManualResetEventSlim();
+        using var allowReconcileContinue = new ManualResetEventSlim();
+        var blocking = new BlockingReconcileObject(CompositionTarget.Graphics, reconcileEntered, allowReconcileContinue);
+        var second = new TestGraphicsObject();
+        Element element = CreateElement(_basePath, isEnabled: true, blocking);
+        scene.Children.Add(element);
+        using var compositor = new SceneCompositor(scene, RenderServices);
+
+        CompositionFrame initial = compositor.EvaluateGraphics(MediaTime.Zero);
+        EngineObject.Resource cached = initial.Objects.Single();
+        element.Objects.Add(second);
+        blocking.BlockNextReconcile = true;
+
+        Task<CompositionFrame> evalTask = Task.Run(() => compositor.EvaluateGraphics(MediaTime.Zero));
+        Assert.That(reconcileEntered.Wait(TestLimits.Hang), Is.True);
+
+        Task disposeTask = Task.Run(compositor.Dispose);
+        Assert.That(await TestLimits.UntilAsync(() => compositor.IsDisposing), Is.True);
+
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(cached.IsDisposed, Is.False,
+                    "Dispose must wait for an active evaluation instead of disposing an in-use resource mid-Reconcile.");
+                Assert.That(disposeTask.IsCompleted, Is.False);
+                Assert.That(() => compositor.EvaluateGraphics(MediaTime.Zero), Throws.TypeOf<ObjectDisposedException>());
+            });
+        }
+        finally
+        {
+            allowReconcileContinue.Set();
+        }
+
+        CompositionFrame completed = await evalTask.WaitAsync(TestLimits.Hang);
+        await disposeTask.WaitAsync(TestLimits.Hang);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(completed.Objects, Has.Length.EqualTo(2));
+            Assert.That(completed.Objects[0], Is.SameAs(cached));
+            Assert.That(completed.Objects.All(resource => resource.IsDisposed), Is.True,
+                "All cached and mid-disposal resources must be disposed once evaluation finishes.");
+            Assert.That(compositor.HasCachedResourceEntry(blocking), Is.False);
+            Assert.That(compositor.HasCachedResourceEntry(second), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ConcurrentEvaluateAudioAndDispose_KeepsInUseResourceAliveUntilEvaluationCompletes()
+    {
+        Scene scene = CreateScene(_basePath);
+        var application = new BeutlApplication { Projects = { new Project() } };
+        application.Projects[0].Items.Add(scene);
+        using var reconcileEntered = new ManualResetEventSlim();
+        using var allowReconcileContinue = new ManualResetEventSlim();
+        var blocking = new BlockingReconcileObject(CompositionTarget.Audio, reconcileEntered, allowReconcileContinue);
+        var second = new TestAudioObject();
+        Element element = CreateElement(_basePath, isEnabled: true, blocking);
+        scene.Children.Add(element);
+        using var compositor = new SceneCompositor(scene, RenderServices);
+        var range = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
+
+        CompositionFrame initial = compositor.EvaluateAudio(range);
+        EngineObject.Resource cached = initial.Objects.Single();
+        element.Objects.Add(second);
+        blocking.BlockNextReconcile = true;
+
+        Task<CompositionFrame> evalTask = Task.Run(() => compositor.EvaluateAudio(range));
+        Assert.That(reconcileEntered.Wait(TestLimits.Hang), Is.True);
+
+        Task disposeTask = Task.Run(compositor.Dispose);
+        Assert.That(await TestLimits.UntilAsync(() => compositor.IsDisposing), Is.True);
+
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(cached.IsDisposed, Is.False);
+                Assert.That(disposeTask.IsCompleted, Is.False);
+                Assert.That(() => compositor.EvaluateAudio(range), Throws.TypeOf<ObjectDisposedException>());
+            });
+        }
+        finally
+        {
+            allowReconcileContinue.Set();
+        }
+
+        CompositionFrame completed = await evalTask.WaitAsync(TestLimits.Hang);
+        await disposeTask.WaitAsync(TestLimits.Hang);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(completed.Objects, Has.Length.EqualTo(2));
+            Assert.That(completed.Objects[0], Is.SameAs(cached));
+            Assert.That(completed.Objects.All(resource => resource.IsDisposed), Is.True);
+            Assert.That(compositor.HasCachedResourceEntry(blocking), Is.False);
+            Assert.That(compositor.HasCachedResourceEntry(second), Is.False);
+        });
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public async Task ObjectDetachedDuringToResource_DoesNotRetainCachedEntry(bool removeElement, bool reattachDuringToResource)
+    {
+        Scene scene = CreateScene(_basePath);
+        var application = new BeutlApplication { Projects = { new Project() } };
+        application.Projects[0].Items.Add(scene);
+        using var toResourceEntered = new ManualResetEventSlim();
+        using var allowToResourceContinue = new ManualResetEventSlim();
+        var obj = new BlockingToResourceObject(toResourceEntered, allowToResourceContinue);
+        Element element = CreateElement(_basePath, isEnabled: true, obj);
+        scene.Children.Add(element);
+        using var compositor = new SceneCompositor(scene, RenderServices);
+
+        Task<CompositionFrame> evalTask = Task.Run(() => compositor.EvaluateGraphics(MediaTime.Zero));
+        Assert.That(toResourceEntered.Wait(TestLimits.Hang), Is.True);
+
+        try
+        {
+            if (removeElement)
+                scene.Children.Remove(element);
+            else
+                element.Objects.Remove(obj);
+
+            if (reattachDuringToResource)
+            {
+                if (removeElement)
+                    scene.Children.Add(element);
+                else
+                    element.Objects.Add(obj);
+            }
+        }
+        finally
+        {
+            allowToResourceContinue.Set();
+        }
+
+        CompositionFrame frame = await evalTask.WaitAsync(TestLimits.Hang);
+        EngineObject.Resource created = frame.Objects.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(created.IsDisposed, Is.False,
+                "The resource remains alive for the frame that created it.");
+            Assert.That(compositor.HasCachedResourceEntry(obj), Is.False,
+                "An object that detached during ToResource must not retain a cached entry.");
+        });
+
+        CompositionFrame next = compositor.EvaluateGraphics(MediaTime.Zero);
+        Assert.That(created.IsDisposed, Is.True,
+            "The uncached resource created during a concurrent detach must be disposed on the next evaluation.");
+        if (reattachDuringToResource)
+        {
+            EngineObject.Resource recreated = next.Objects.Single();
+            Assert.That(recreated, Is.Not.SameAs(created));
+            Assert.That(recreated.IsDisposed, Is.False);
+            Assert.That(compositor.HasCachedResourceEntry(obj), Is.True);
+        }
+        else
+        {
+            Assert.That(next.Objects, Is.Empty);
+            Assert.That(compositor.HasCachedResourceEntry(obj), Is.False);
+        }
+
+        GC.KeepAlive(obj);
+    }
+
+    [Test]
     public void EvaluateGraphics_DisabledElement_IsExcluded()
     {
         Scene scene = CreateScene(_basePath);
@@ -1150,6 +1326,70 @@ public class SceneCompositorTests
                 if (disposing) callback();
                 base.Dispose(disposing);
             }
+        }
+    }
+
+    [Beutl.Engine.SuppressResourceClassGeneration]
+    private sealed class BlockingReconcileObject(
+        CompositionTarget target,
+        ManualResetEventSlim entered,
+        ManualResetEventSlim allowContinue) : EngineObject
+    {
+        private bool _blockNextReconcile;
+
+        public bool BlockNextReconcile
+        {
+            get => Volatile.Read(ref _blockNextReconcile);
+            set => Volatile.Write(ref _blockNextReconcile, value);
+        }
+
+        public override CompositionTarget GetCompositionTarget() => target;
+
+        public override Resource ToResource(CompositionContext context)
+        {
+            var resource = new BlockingResource(this, entered, allowContinue);
+            bool versionBumped = true;
+            resource.Reconcile(this, context, ref versionBumped);
+            return resource;
+        }
+
+        private sealed class BlockingResource(
+            BlockingReconcileObject owner,
+            ManualResetEventSlim entered,
+            ManualResetEventSlim allowContinue) : Resource
+        {
+            public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+            {
+                if (owner.BlockNextReconcile)
+                {
+                    owner.BlockNextReconcile = false;
+                    entered.Set();
+                    if (!allowContinue.Wait(TestLimits.Hang))
+                        throw new TimeoutException("Reconcile was not released.");
+                }
+
+                base.Reconcile(obj, context, ref versionBumped);
+            }
+        }
+    }
+
+    [Beutl.Engine.SuppressResourceClassGeneration]
+    private sealed class BlockingToResourceObject(
+        ManualResetEventSlim entered,
+        ManualResetEventSlim allowContinue) : TestGraphicsObject
+    {
+        private int _blockFirst = 1;
+
+        public override Resource ToResource(CompositionContext context)
+        {
+            if (Interlocked.Exchange(ref _blockFirst, 0) == 1)
+            {
+                entered.Set();
+                if (!allowContinue.Wait(TestLimits.Hang))
+                    throw new TimeoutException("ToResource was not released.");
+            }
+
+            return base.ToResource(context);
         }
     }
 
