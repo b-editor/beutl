@@ -216,7 +216,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         if (HasShutdownStarted)
             return s_shutdownCanceledTask;
 
-        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource();
         CancellationTokenRegistration registration = default;
 
         void CancelOperation()
@@ -234,24 +234,24 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
             {
                 if (ct.IsCancellationRequested)
                 {
+                    registration.Unregister();
                     tcs.TrySetCanceled(ct);
                     return;
                 }
 
                 operation();
+                registration.Unregister();
                 tcs.TrySetResult();
             }
             catch (OperationCanceledException oce) when (ct.IsCancellationRequested && oce.CancellationToken == ct)
             {
+                registration.Unregister();
                 tcs.TrySetCanceled(ct);
             }
             catch (Exception ex)
             {
-                tcs.TrySetException(ex);
-            }
-            finally
-            {
                 registration.Unregister();
+                tcs.TrySetException(ex);
             }
         }, priority, ct, CancelOperation);
 
@@ -276,7 +276,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         if (HasShutdownStarted)
             return ShutdownCanceledTask<T>.Instance;
 
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource<T>();
         CancellationTokenRegistration registration = default;
 
         void CancelOperation()
@@ -294,24 +294,24 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
             {
                 if (ct.IsCancellationRequested)
                 {
+                    registration.Unregister();
                     tcs.TrySetCanceled(ct);
                     return;
                 }
 
                 T result = operation();
+                registration.Unregister();
                 tcs.TrySetResult(result);
             }
             catch (OperationCanceledException oce) when (ct.IsCancellationRequested && oce.CancellationToken == ct)
             {
+                registration.Unregister();
                 tcs.TrySetCanceled(ct);
             }
             catch (Exception ex)
             {
-                tcs.TrySetException(ex);
-            }
-            finally
-            {
                 registration.Unregister();
+                tcs.TrySetException(ex);
             }
         }, priority, ct, CancelOperation);
 
