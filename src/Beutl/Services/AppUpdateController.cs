@@ -72,7 +72,8 @@ internal sealed class AppUpdateController
     // Test seam: ends when the dialog shown last has ended.
     internal Task LastDialog { get; private set; } = Task.CompletedTask;
 
-    public async Task<bool> TryStartAutomaticallyAsync(AppUpdateResponse update)
+    // asked: the user checked for updates, and is told again how far an update that is under way has got.
+    public async Task<bool> TryStartAutomaticallyAsync(AppUpdateResponse update, bool asked = false)
     {
         // The startup task checks the preference and claims the download folders off the UI thread.
         if (!_downloadsAutomatically()) return false;
@@ -80,8 +81,19 @@ internal sealed class AppUpdateController
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (_current.Value == null) Start(update);
+            else if (asked) AnnounceAgain(_current.Value);
         });
         return true;
+    }
+
+    private void AnnounceAgain(UpdateDialogViewModel viewModel)
+    {
+        AppUpdatePhase phase = viewModel.Phase.Value;
+        // The dialog shows what a notice would not: an installation, or one that waits for quitting.
+        if (ShownDialog is not null || phase == AppUpdatePhase.Installing || viewModel.IsInstallScheduledOnQuit)
+            ShowDialog();
+        else
+            OnPhaseChanged(viewModel, phase);
     }
 
     public void StartInBackground(AppUpdateResponse update)
