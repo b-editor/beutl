@@ -59,7 +59,7 @@ public sealed partial class FrameInterpolationService : IFrameInterpolationProvi
         if (createLive == null)
             return;
 
-        _live = new LiveInterpolation(createLive);
+        _live = new LiveInterpolation(createLive, _time);
         _live.Changed += OnLiveChanged;
     }
 

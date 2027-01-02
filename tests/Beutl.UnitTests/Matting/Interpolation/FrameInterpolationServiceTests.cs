@@ -10,6 +10,7 @@ using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.RuntimeComponents;
 using Beutl.UnitTests.TestInfrastructure;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.UnitTests.Matting.Interpolation;
 
@@ -344,22 +345,24 @@ public sealed class FrameInterpolationServiceTests
             new Models { Name = null },
             size =>
             {
-                if (size.Width == 16)
+                if (size.Width == 16 && Interlocked.Increment(ref first) == 1)
                 {
-                    Interlocked.Increment(ref first);
                     asked.Set();
+                    if (!ready.Wait(s_limit))
+                        throw new TimeoutException();
                 }
 
-                if (!ready.Wait(s_limit))
-                    throw new TimeoutException();
                 return new Live();
             },
             () => MovingSquareVideo.CreateDecoders(_videos), Path.Combine(_folder, "cache"));
 
+        // The size that came first is the one that stays.
+        FindOfWidth(96, waits: true);
+        FindOfWidth(32, waits: true);
+        FindOfWidth(48, waits: true);
         Task<IReadOnlyList<InterpolatedFrame>?> render = Task.Run(() => FindOfWidth(16, waits: true));
         Assert.That(asked.Wait(s_limit), Is.True);
-        FindOfWidth(32, waits: false);
-        FindOfWidth(48, waits: false);
+        FindOfWidth(64, waits: true);
         ready.Set();
         IReadOnlyList<InterpolatedFrame>? made = await render.WaitAsync(s_limit);
 
@@ -374,6 +377,59 @@ public sealed class FrameInterpolationServiceTests
             using var pair = new VideoFramePair(frame => Ref<Bitmap>.Create(DrawTransparent(frame, width)));
             return Find(service, new FrameMoment(1, 32), waits, pair: pair);
         }
+    }
+
+    [Test]
+    public void A_preview_of_three_sizes_keeps_two_until_one_of_them_rests()
+    {
+        var time = new FakeTimeProvider();
+        var created = new ConcurrentQueue<int>();
+        var late = new ManualResetEventSlim();
+        using var live = new LiveInterpolation(size =>
+        {
+            created.Enqueue(size.Width);
+            if (size.Width == 48)
+                late.Set();
+            return new Live();
+        }, time);
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(FindOfWidth(live, 16), Is.Not.Null);
+            Assert.That(FindOfWidth(live, 32), Is.Not.Null);
+            Assert.That(FindOfWidth(live, 48), Is.Null);
+            time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.That(created, Is.EqualTo(new[] { 16, 32 }));
+        Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Done));
+
+        // Once the others rest, it gets ready for the one that was left out.
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.That(late.Wait(s_limit), Is.True);
+        Assert.That(live.PrepareAsync(new PixelSize(48, 16), CancellationToken.None).Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+    }
+
+    [Test]
+    public void A_render_that_waits_keeps_three_sizes_that_it_draws_together()
+    {
+        int created = 0;
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live();
+        }, new FakeTimeProvider());
+
+        for (int i = 0; i < 4; i++)
+        {
+            foreach (int width in new[] { 16, 32, 48 })
+                Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        }
+
+        Assert.That(created, Is.EqualTo(3));
     }
 
     [Test]
@@ -461,6 +517,13 @@ public sealed class FrameInterpolationServiceTests
         pair ??= CreatePair();
         pair.MoveTo(moment.Frame);
         return ((IFrameInterpolationProvider)service).FindFrames(Request(moment, waits, step), pair);
+    }
+
+    private IReadOnlyList<InterpolatedFrame>? FindOfWidth(LiveInterpolation live, int width, bool waits = false)
+    {
+        using var pair = new VideoFramePair(frame => Ref<Bitmap>.Create(DrawTransparent(frame, width)));
+        pair.MoveTo(1);
+        return live.FindFrames(Request(new FrameMoment(1, 32), waits), pair);
     }
 
     private static VideoFramePair CreatePair()

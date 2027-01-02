@@ -11,16 +11,25 @@ namespace Beutl.Matting.Interpolation;
 
 // Makes the frames in between while they are drawn, where the system is fast enough for it. It gets ready for each size of frames once,
 // which can take long.
-internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> create) : IDisposable
+internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> create, TimeProvider? time = null) : IDisposable
 {
     // Each holds memory of the graphics card.
     private const int MaxSizes = 2;
+    // A render that waits needs every size that it draws together, and getting ready for them anew at each frame would take too long.
+    private const int MaxSizesInUse = 4;
+    // A size that was asked for within this time is in use, and does not make room for another one.
+    private static readonly TimeSpan s_inUse = TimeSpan.FromSeconds(10);
     // Those that come next while the video plays are made with the one that is asked for, which takes less time than one after the other.
     private const int MaxAtOnce = VideoFramePair.MaxMade;
     private static readonly ILogger s_logger = Log.CreateLogger<LiveInterpolation>();
     private readonly Lock _lock = new();
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     // The one that was used last comes first.
-    private readonly List<(PixelSize Size, Task<ILiveInterpolator> Interpolator)> _sizes = [];
+    private readonly List<Entry> _sizes = [];
+    // The size that a preview asked for while all others were in use.
+    private PixelSize? _leftOut;
+    private ITimer? _later;
+    private long _started;
     private bool _isDisposed;
 
     // Raised on any thread when it is ready for another size, or failed to be.
@@ -49,7 +58,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
 
     // Has it ready for frames of size before they are drawn.
     public async Task PrepareAsync(PixelSize size, CancellationToken cancellationToken)
-        => await Start(size).WaitAsync(cancellationToken).ConfigureAwait(false);
+        => await Start(size, waits: true)!.WaitAsync(cancellationToken).ConfigureAwait(false);
 
     public IReadOnlyList<InterpolatedFrame>? FindFrames(in FrameInterpolationRequest request, VideoFramePair pair)
     {
@@ -111,9 +120,10 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         lock (_lock)
         {
             _isDisposed = true;
-            foreach ((_, Task<ILiveInterpolator> interpolator) in _sizes)
-                Release(interpolator);
+            foreach (Entry entry in _sizes)
+                Release(entry.Interpolator);
             _sizes.Clear();
+            _later?.Dispose();
         }
     }
 
@@ -122,7 +132,8 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     {
         while (true)
         {
-            Task<ILiveInterpolator> starting = Start(new PixelSize(before.Width, before.Height));
+            if (Start(new PixelSize(before.Width, before.Height), request.Waits) is not { } starting)
+                return null;
             if (request.Waits)
                 starting.WaitAsync(request.CancellationToken).GetAwaiter().GetResult();
             else if (!starting.IsCompletedSuccessfully)
@@ -149,40 +160,125 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         }
     }
 
-    private Task<ILiveInterpolator> Start(PixelSize size)
+    // Null for a preview where all the sizes that can be kept are in use: taking turns with them would get none of them ready.
+    private Task<ILiveInterpolator>? Start(PixelSize size, bool waits)
     {
-        Task<ILiveInterpolator> starting;
+        Entry entry;
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             int index = _sizes.FindIndex(item => item.Size == size);
             if (index >= 0)
             {
-                (PixelSize Size, Task<ILiveInterpolator> Interpolator) known = _sizes[index];
+                Entry known = _sizes[index];
+                known.Used = _time.GetTimestamp();
                 _sizes.RemoveAt(index);
                 _sizes.Insert(0, known);
+                // What a render that waited kept beyond the usual.
+                ReleaseResting(MaxSizes);
                 return known.Interpolator;
             }
 
-            starting = Task.Factory.StartNew(() => create(size), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            _sizes.Insert(0, (size, starting));
-            while (_sizes.Count > MaxSizes)
+            ReleaseResting(MaxSizes - 1);
+            if (_sizes.Count >= MaxSizes)
             {
-                Release(_sizes[^1].Interpolator);
-                _sizes.RemoveAt(_sizes.Count - 1);
+                if (!waits)
+                {
+                    _leftOut = size;
+                    LookAgainLater();
+                    return null;
+                }
+
+                if (_sizes.Count >= MaxSizesInUse)
+                {
+                    // The one that was kept longest stays, so that at least one size is there at every frame.
+                    Entry gone = _sizes.MaxBy(static item => item.Order)!;
+                    Release(gone.Interpolator);
+                    _sizes.Remove(gone);
+                }
             }
+
+            if (_leftOut == size)
+                _leftOut = null;
+            entry = new Entry(
+                size, Task.Factory.StartNew(() => create(size), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default),
+                ++_started)
+            {
+                Used = _time.GetTimestamp(),
+            };
+            _sizes.Insert(0, entry);
         }
 
-        starting.ContinueWith(
+        entry.Interpolator.ContinueWith(
             finished =>
             {
                 if (finished.Exception is { } exception)
                     s_logger.LogWarning(exception.InnerException, "Frames of {Size} cannot be interpolated", size);
+                // Getting ready can take longer than a size counts as in use.
+                lock (_lock)
+                    entry.Used = _time.GetTimestamp();
                 Changed?.Invoke();
             },
             CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         Changed?.Invoke();
-        return starting;
+        return entry.Interpolator;
+    }
+
+    private bool IsResting(Entry entry) => entry.Interpolator.IsCompleted && _time.GetElapsedTime(entry.Used) >= s_inUse;
+
+    private void ReleaseResting(int kept)
+    {
+        for (int i = _sizes.Count - 1; i >= 0 && _sizes.Count > kept; i--)
+        {
+            if (!IsResting(_sizes[i]))
+                continue;
+            Release(_sizes[i].Interpolator);
+            _sizes.RemoveAt(i);
+        }
+    }
+
+    // A preview that stands still does not ask again by itself.
+    private void LookAgainLater()
+    {
+        _later ??= _time.CreateTimer(_ => StartLeftOut(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _later.Change(s_inUse, Timeout.InfiniteTimeSpan);
+    }
+
+    private void StartLeftOut()
+    {
+        PixelSize size;
+        lock (_lock)
+        {
+            if (_isDisposed || _leftOut is not { } leftOut)
+                return;
+            if (_sizes.Count >= MaxSizes && !_sizes.Exists(IsResting))
+            {
+                LookAgainLater();
+                return;
+            }
+
+            _leftOut = null;
+            size = leftOut;
+        }
+
+        try
+        {
+            Start(size, waits: false);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private sealed class Entry(PixelSize size, Task<ILiveInterpolator> interpolator, long order)
+    {
+        public PixelSize Size { get; } = size;
+
+        public Task<ILiveInterpolator> Interpolator { get; } = interpolator;
+
+        public long Order { get; } = order;
+
+        public long Used { get; set; }
     }
 
     private static void Release(Task<ILiveInterpolator> interpolator)
