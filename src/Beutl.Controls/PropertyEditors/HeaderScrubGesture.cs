@@ -94,6 +94,14 @@ internal struct HeaderScrubGesture
         return NumberEditorHelper.ConsumeScrubAccumulator<TValue>(ref _accumulator, scaledX);
     }
 
+    public TValue NextValue<TValue>(TValue value, TValue step, Visual header, PointerEventArgs e)
+        where TValue : INumber<TValue>
+    {
+        Point move = NextMove(header, e);
+        double scaledX = NumberEditorHelper.ApplyScrubModifier(move.X, e.KeyModifiers);
+        return NumberEditorHelper.AddScrubDelta(value, ref _accumulator, scaledX, step);
+    }
+
     // For what moves in two dimensions.
     public (TValue X, TValue Y) NextDeltas<TValue>(Visual header, PointerEventArgs e)
         where TValue : INumber<TValue>
