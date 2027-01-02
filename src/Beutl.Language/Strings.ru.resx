@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Разрезать по текущему кадру</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Подрезать до позиции воспроизведения</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Начало</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Конец</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Стоп-кадр</value>
   </data>

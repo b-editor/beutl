@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Dividi elemento</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Rifila l’inizio fino all’indicatore di riproduzione</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Rifila la fine fino all’indicatore di riproduzione</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Inserisci fermo immagine</value>
   </data>

@@ -138,6 +138,18 @@
                                      InputGesture="{h:GetCommandGesture timeline.split,
                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
                                      Text="{x:Static lang:Strings.SplitByCurrentFrame}" />
+                <ui:FAMenuFlyoutSubItem x:Name="trimMenu" Text="{x:Static lang:Strings.TrimToPlayhead}">
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.TrimStartToPlayhead"
+                                         Click="TrimStartToPlayhead_Click"
+                                         InputGesture="{h:GetCommandGesture timeline.trimStartToPlayhead,
+                                                                         ExtensionType={x:Type p:TimelineTabExtension}}"
+                                         Text="{x:Static lang:Strings.TrimToPlayhead_Start}" />
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.TrimEndToPlayhead"
+                                         Click="TrimEndToPlayhead_Click"
+                                         InputGesture="{h:GetCommandGesture timeline.trimEndToPlayhead,
+                                                                         ExtensionType={x:Type p:TimelineTabExtension}}"
+                                         Text="{x:Static lang:Strings.TrimToPlayhead_End}" />
+                </ui:FAMenuFlyoutSubItem>
                 <ui:FAMenuFlyoutSubItem x:Name="freezeFrameMenu" Text="{x:Static lang:Strings.FreezeFrame}">
                     <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.InsertFreezeFrame"
                                          Click="InsertFreezeFrame_Click"

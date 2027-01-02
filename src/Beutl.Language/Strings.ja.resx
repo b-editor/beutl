@@ -1329,6 +1329,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>現在のフレームで分割</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>再生ヘッドまでトリム</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>先頭</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>末尾</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>フリーズフレーム</value>
   </data>

@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Öğeyi böl</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Başlangıcı oynatma kafasına kadar kırp</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Bitişi oynatma kafasına kadar kırp</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Dondurulmuş kare ekle</value>
   </data>

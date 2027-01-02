@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Diviser à l'image actuelle</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Rogner jusqu’à la tête de lecture</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Début</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Fin</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Arrêt sur image</value>
   </data>

@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Dividir elemento</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Recortar el inicio hasta el cabezal de reproducción</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Recortar el final hasta el cabezal de reproducción</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Insertar fotograma congelado</value>
   </data>

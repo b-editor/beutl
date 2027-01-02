@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Tách tại khung hình hiện tại</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Cắt xén đến đầu phát</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Phần đầu</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Phần cuối</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Đóng băng khung hình</value>
   </data>

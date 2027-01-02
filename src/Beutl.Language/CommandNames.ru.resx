@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Разрезать элемент</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Подрезать начало до позиции воспроизведения</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Подрезать конец до позиции воспроизведения</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Вставить стоп-кадр</value>
   </data>

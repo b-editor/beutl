@@ -69,6 +69,12 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
                 return Task.CompletedTask;
             }
         },
+        Shortcut("timeline.trimStartToPlayhead", CommandNames.TrimStartToPlayhead, [new("Q")],
+            timeline => timeline.TrimToPlayhead(timeline.TrimLead, atStart: true),
+            timeline => timeline.CanTrimToPlayhead(timeline.TrimLead)),
+        Shortcut("timeline.trimEndToPlayhead", CommandNames.TrimEndToPlayhead, [new("W")],
+            timeline => timeline.TrimToPlayhead(timeline.TrimLead, atStart: false),
+            timeline => timeline.CanTrimToPlayhead(timeline.TrimLead)),
         Command("timeline.insertFreezeFrame", CommandNames.InsertFreezeFrame, "", [],
             timeline => timeline.InsertFreezeFrame(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
         Command("timeline.freezeToEnd", CommandNames.FreezeToEnd, "", [],

@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividi al fotogramma corrente</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Rifila fino all’indicatore di riproduzione</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Inizio</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Fine</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Fermo immagine</value>
   </data>

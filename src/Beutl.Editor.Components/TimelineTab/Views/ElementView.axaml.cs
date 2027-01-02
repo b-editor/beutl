@@ -154,6 +154,7 @@ public sealed partial class ElementView : UserControl
         split.IsVisible = editable;
         splitByCurrent.IsVisible = editable
                                    && model.Range.Contains(timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        trimMenu.IsVisible = actsOnSelection && timeline.CanTrimToPlayhead(viewModel);
         freezeFrameMenu.IsVisible = timeline.CanFreezeFrame(model);
         cut.IsVisible = editable;
         paste.IsVisible = !viewModel.Scene.IsLayerLocked(model.ZIndex.Value);
@@ -296,6 +297,16 @@ public sealed partial class ElementView : UserControl
     }
 
     private void CollectIntoScene_Click(object? sender, RoutedEventArgs e) => (DataContext as ElementViewModel)?.Timeline.CollectSelection();
+
+    private void TrimStartToPlayhead_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.TrimToPlayhead(viewModel, atStart: true);
+    }
+
+    private void TrimEndToPlayhead_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.TrimToPlayhead(viewModel, atStart: false);
+    }
 
     private void InsertFreezeFrame_Click(object? sender, RoutedEventArgs e)
     {

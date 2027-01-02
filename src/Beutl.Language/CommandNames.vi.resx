@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Tách phần tử</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Cắt xén phần đầu đến đầu phát</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Cắt xén phần cuối đến đầu phát</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Chèn khung hình đóng băng</value>
   </data>

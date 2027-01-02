@@ -1190,6 +1190,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividir por el fotograma actual</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Recortar hasta el cabezal de reproducción</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Final</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Fotograma congelado</value>
   </data>

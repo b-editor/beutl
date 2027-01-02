@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Split by Current Frame</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Trim to Playhead</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>End</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Freeze Frame</value>
   </data>
