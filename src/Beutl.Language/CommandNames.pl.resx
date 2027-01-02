@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Podziel element</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Przytnij początek do głowicy odtwarzania</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Przytnij koniec do głowicy odtwarzania</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Wstaw stopklatkę</value>
   </data>

@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Geçerli karede böl</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Oynatma kafasına kadar kırp</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Başlangıç</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Bitiş</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Kareyi dondur</value>
   </data>

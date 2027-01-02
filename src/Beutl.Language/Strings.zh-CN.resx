@@ -1190,6 +1190,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>按当前帧分割</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>修剪到播放头</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>开头</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>结尾</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>帧定格</value>
   </data>

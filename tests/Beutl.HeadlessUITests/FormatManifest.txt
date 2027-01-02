@@ -2971,6 +2971,8 @@ timeline.toggleRippleMode
 timeline.toggleRollMode
 timeline.toggleSlideMode
 timeline.toggleSlipMode
+timeline.trimEndToPlayhead
+timeline.trimStartToPlayhead
 timeline.ungroup
 timeline.zoomIn
 timeline.zoomOut

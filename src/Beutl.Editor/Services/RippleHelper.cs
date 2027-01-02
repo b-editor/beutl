@@ -127,13 +127,7 @@ internal static class RippleHelper
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(removeElement);
 
-        // A group leaves a gap of its length on all of its layers, and what is in it none of its own.
-        GroupElement[] groups = [.. scene.GroupElements.Where(group => elements.Contains(group.Element))];
-        (int ZIndex, TimeRange Range, bool IsOwnLayer)[] removed = ripple
-            ? elements.Where(e => !Array.Exists(groups, group => group.Holds(e)))
-                .SelectMany(e => GetLayers(scene, e).Select(layer => (layer, e.Range, layer == e.ZIndex.Value)))
-                .ToArray()
-            : [];
+        (int ZIndex, TimeRange Range, bool IsOwnLayer)[] removed = ripple ? FindGaps(scene, elements, static e => e.Range) : [];
 
         foreach (Element element in elements.ToArray())
         {
@@ -142,12 +136,28 @@ internal static class RippleHelper
 
         if (ripple)
         {
-            // What stays behind of a group's content leaves no gap on its layer.
-            ShiftAfterRemoved(scene,
-            [
-                .. removed.Where(gap => gap.IsOwnLayer || !scene.ElementIndex.Intersects(gap.ZIndex, gap.Range))
-                    .Select(gap => (gap.ZIndex, gap.Range.End, gap.Range.Duration))
-            ]);
+            CloseGaps(scene, removed);
         }
     }
+
+    // The gaps that taking `part` of each element away leaves, read before it goes. A group leaves a gap of its length on all of
+    // its layers, and what is in it none of its own.
+    public static (int ZIndex, TimeRange Range, bool IsOwnLayer)[] FindGaps(
+        Scene scene, IReadOnlyList<Element> elements, Func<Element, TimeRange> part)
+    {
+        GroupElement[] groups = [.. scene.GroupElements.Where(group => elements.Contains(group.Element))];
+        return
+        [
+            .. elements.Where(e => !Array.Exists(groups, group => group.Holds(e)))
+                .SelectMany(e => GetLayers(scene, e).Select(layer => (layer, part(e), layer == e.ZIndex.Value)))
+        ];
+    }
+
+    // What stays behind of a group's content leaves no gap on its layer.
+    public static void CloseGaps(Scene scene, (int ZIndex, TimeRange Range, bool IsOwnLayer)[] removed)
+        => ShiftAfterRemoved(scene,
+        [
+            .. removed.Where(gap => gap.IsOwnLayer || !scene.ElementIndex.Intersects(gap.ZIndex, gap.Range))
+                .Select(gap => (gap.ZIndex, gap.Range.End, gap.Range.Duration))
+        ]);
 }

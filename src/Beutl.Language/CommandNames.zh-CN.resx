@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>分割元素</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>将开头修剪到播放头</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>将结尾修剪到播放头</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>插入帧定格</value>
   </data>

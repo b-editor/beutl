@@ -12,7 +12,7 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-internal sealed class ElementStructureService : IElementStructureService
+internal sealed partial class ElementStructureService : IElementStructureService
 {
     private readonly HistoryManager _historyManager;
     private readonly DecoderRegistry _decoders;
@@ -517,14 +517,18 @@ internal sealed class ElementStructureService : IElementStructureService
         foreach (MediaTimeMapping.ControllerCut cut in cuts)
         {
             if (!copies.TryGetValue(cut.Controller, out DrawableTimeController? copy)) continue;
-            DrawableTimeController controller = cut.IsFront ? cut.Controller : copy;
-            controller.PlayedDuration.Value = cut.Played;
-            controller.UncutDuration.Value = cut.UncutDuration;
-            controller.GridOffset.Value = cut.GridOffset;
-            // Its speed starts to change where the wait ends, as in the uncut clip.
-            if (cut.Wait is { } wait) controller.OffsetPosition.Value += wait;
-            if (controller.Speed.GetKeyFrameAnimation() is { } speed) ShiftLocalKeyFrames(speed, (cut.Wait ?? MediaTime.Zero) + cut.Keys);
+            ApplyControllerCut(cut.IsFront ? cut.Controller : copy, cut);
         }
+    }
+
+    private static void ApplyControllerCut(DrawableTimeController controller, MediaTimeMapping.ControllerCut cut)
+    {
+        controller.PlayedDuration.Value = cut.Played;
+        controller.UncutDuration.Value = cut.UncutDuration;
+        controller.GridOffset.Value = cut.GridOffset;
+        // Its speed starts to change where the wait ends, as in the uncut clip.
+        if (cut.Wait is { } wait) controller.OffsetPosition.Value += wait;
+        if (controller.Speed.GetKeyFrameAnimation() is { } speed) ShiftLocalKeyFrames(speed, (cut.Wait ?? MediaTime.Zero) + cut.Keys);
     }
 
     private static void ApplySplitSourceDeltas(Element backward, SplitMedia media, MediaTime forwardDuration, SplitBatch? batch,

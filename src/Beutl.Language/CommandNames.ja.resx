@@ -42,6 +42,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>要素を分割</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>先頭を再生ヘッドまでトリム</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>末尾を再生ヘッドまでトリム</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>フリーズフレームを挿入</value>
   </data>

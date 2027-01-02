@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividir no quadro atual</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Aparar até o indicador de reprodução</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Início</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Fim</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Congelar quadro</value>
   </data>

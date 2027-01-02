@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Element teilen</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Anfang bis zur Abspielposition kürzen</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Ende bis zur Abspielposition kürzen</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Standbild einfügen</value>
   </data>

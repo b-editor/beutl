@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Split Element</value>
   </data>
+  <data name="TrimStartToPlayhead" xml:space="preserve">
+    <value>Trim Start to Playhead</value>
+  </data>
+  <data name="TrimEndToPlayhead" xml:space="preserve">
+    <value>Trim End to Playhead</value>
+  </data>
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Insert Freeze Frame</value>
   </data>

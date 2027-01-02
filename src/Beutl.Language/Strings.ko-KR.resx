@@ -1190,6 +1190,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>현재 프레임으로 분할</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>재생 헤드까지 트리밍</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>시작 부분</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>끝 부분</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>정지 프레임</value>
   </data>

@@ -1334,6 +1334,15 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Podziel w bieżącej klatce</value>
   </data>
+  <data name="TrimToPlayhead" xml:space="preserve">
+    <value>Przytnij do głowicy odtwarzania</value>
+  </data>
+  <data name="TrimToPlayhead_Start" xml:space="preserve">
+    <value>Początek</value>
+  </data>
+  <data name="TrimToPlayhead_End" xml:space="preserve">
+    <value>Koniec</value>
+  </data>
   <data name="FreezeFrame" xml:space="preserve">
     <value>Stopklatka</value>
   </data>

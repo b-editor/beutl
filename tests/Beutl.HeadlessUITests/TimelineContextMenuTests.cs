@@ -56,7 +56,7 @@ public sealed class TimelineContextMenuTests
 
         Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
-            Strings.Split, Strings.SplitByCurrentFrame, null,
+            Strings.Split, Strings.SplitByCurrentFrame, Strings.TrimToPlayhead, null,
             Strings.Cut, Strings.Copy, Strings.Paste, Strings.Duplicate, Strings.Delete, null,
             Strings.AddMarker, null,
             Strings.Group_Make, GraphicsStrings.ClipTransition, Strings.TrackMatte, Strings.Follow, null,
