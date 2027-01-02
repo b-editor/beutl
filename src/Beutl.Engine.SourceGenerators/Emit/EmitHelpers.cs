@@ -50,27 +50,32 @@ public static class EmitHelpers
                 builder.Append(", ");
             }
 
-            builder.Append(symbol.TypeParameters[i].Name);
+            builder.Append(EscapeIdentifier(symbol.TypeParameters[i].Name));
         }
 
         builder.Append('>');
         return builder.ToString();
     }
 
+    public static string EscapeIdentifier(string identifier)
+        => SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None
+            ? "@" + identifier
+            : identifier;
+
     public static EquatableArray<string> GetTypeParameterNames(INamedTypeSymbol symbol)
     {
-        if (symbol.TypeParameters.Length == 0)
+        var builder = ImmutableArray.CreateBuilder<string>();
+        for (INamedTypeSymbol? current = symbol; current is not null; current = current.ContainingType)
         {
-            return EquatableArray<string>.Empty;
+            foreach (ITypeParameterSymbol tp in current.TypeParameters)
+            {
+                builder.Add(tp.Name);
+            }
         }
 
-        var builder = ImmutableArray.CreateBuilder<string>(symbol.TypeParameters.Length);
-        foreach (ITypeParameterSymbol tp in symbol.TypeParameters)
-        {
-            builder.Add(tp.Name);
-        }
-
-        return new EquatableArray<string>(builder.MoveToImmutable());
+        return builder.Count == 0
+            ? EquatableArray<string>.Empty
+            : new EquatableArray<string>(builder.ToImmutable());
     }
 
     public static EquatableArray<string> GetTypeConstraintClauses(INamedTypeSymbol symbol)
@@ -118,7 +123,7 @@ public static class EmitHelpers
             }
 
             var sb = new StringBuilder();
-            sb.Append("where ").Append(typeParameter.Name).Append(" : ");
+            sb.Append("where ").Append(EscapeIdentifier(typeParameter.Name)).Append(" : ");
             for (int i = 0; i < constraints.Count; i++)
             {
                 if (i > 0)
@@ -161,7 +166,7 @@ public static class EmitHelpers
 
             chain.Add(new ContainingTypeInfo(
                 keyword,
-                parentSymbol.Name,
+                EscapeIdentifier(parentSymbol.Name),
                 GetTypeParameterList(parentSymbol),
                 parentSymbol.ToDisplayString(),
                 isPartial,
@@ -218,7 +223,7 @@ public static class EmitHelpers
         {
             sb.Append(c switch
             {
-                '<' or '>' or ',' or '.' or ' ' or ':' => '_',
+                '<' or '>' or ',' or '.' or ' ' or ':' or '@' => '_',
                 _ => c,
             });
         }

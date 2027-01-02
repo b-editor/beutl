@@ -75,7 +75,7 @@ public static class FallbackClassAnalyzer
         return new FallbackClassInfo(
             HintName: EmitHelpers.BuildHintName(symbol, "_Fallback.g.cs"),
             NamespaceName: EmitHelpers.GetNamespaceName(symbol),
-            TypeName: symbol.Name,
+            TypeName: EmitHelpers.EscapeIdentifier(symbol.Name),
             DisplayName: symbol.ToDisplayString(),
             TypeParameterList: EmitHelpers.GetTypeParameterList(symbol),
             ContainingTypes: containingTypes,

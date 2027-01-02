@@ -163,6 +163,59 @@ public class EngineObjectResourceGeneratorTests
     }
 
     [Test]
+    public void NestedEngineObject_InConstrainedGenericOuter_DoesNotShadowEnclosingTypeParameter()
+    {
+        const string source = """
+            namespace SourceGeneratorTest;
+
+            public partial class ConstrainedOuter<T> where T : struct
+            {
+                public partial class Inner : Beutl.Engine.EngineObject
+                {
+                    public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+                }
+            }
+            """;
+
+        GeneratorHarnessResult result = GeneratorDriverHarness.Run(source);
+        string generated = result.GetSource("Inner_Resource.g.cs");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.CompilationErrors, Is.Empty,
+                string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+            Assert.That(generated, Does.Contain("ScanPropertiesCore<T1>()"));
+        });
+    }
+
+    [Test]
+    public void NestedEngineObject_InKeywordNamedOuter_EscapesIdentifier()
+    {
+        const string source = """
+            namespace SourceGeneratorTest;
+
+            public partial class @event
+            {
+                public partial class @class : Beutl.Engine.EngineObject
+                {
+                    public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+                }
+            }
+            """;
+
+        GeneratorHarnessResult result = GeneratorDriverHarness.Run(source);
+        string generated = result.GetSource("class_Resource.g.cs");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.CompilationErrors, Is.Empty,
+                string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+            Assert.That(generated, Does.Contain("partial class @event"));
+            Assert.That(generated, Does.Contain("    public partial class @class"));
+        });
+    }
+
+    [Test]
     public void NestedEngineObject_InNonPartialOuter_ReportsDiagnosticWithoutInvalidTopLevelCode()
     {
         const string source = """

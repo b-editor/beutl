@@ -84,7 +84,7 @@ public static class ClassInfoExtractor
         return new ClassInfo(
             HintName: hintName,
             NamespaceName: EmitHelpers.GetNamespaceName(symbol),
-            TypeName: symbol.Name,
+            TypeName: EmitHelpers.EscapeIdentifier(symbol.Name),
             DisplayName: symbol.ToDisplayString(),
             CurrentTypeDisplay: symbol.ToDisplayString(EmitHelpers.TypeDisplayFormat),
             Accessibility: EmitHelpers.GetAccessibility(symbol.DeclaredAccessibility),
