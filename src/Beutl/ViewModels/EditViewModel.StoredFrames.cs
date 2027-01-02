@@ -176,13 +176,13 @@ public partial class EditViewModel
     {
         try
         {
-            // The store lists what it has first, and the editor shows itself.
+            // A child can be edited while the store is still listing files. Give the
+            // affected frames new versions before the old pictures can be restored.
+            WatchStoredPlacements();
             await frames.Store.FlushAsync();
             await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
             if (_disposed || !frames.Store.IsEnabled) return;
 
-            // An edit that comes meanwhile gives its frames new versions.
-            if (!frames.IsEmpty) WatchStoredPlacements();
             FrameStampSource source = DescribeSavedScene();
             string stamp = await Task.Run(() => ComputeStamp(source));
             if (_disposed || !frames.Store.IsEnabled) return;

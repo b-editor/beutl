@@ -417,7 +417,7 @@ public sealed class StoredFramesTests
     }
 
     [AvaloniaTest]
-    public async Task An_edit_of_a_nested_scene_invalidates_restored_frames_before_the_first_draw()
+    public async Task An_edit_of_a_nested_scene_invalidates_restored_frames_before_the_first_draw([Values] bool duringLoad)
     {
         (Project project, EditViewModel editor) = await OpenEditor();
         string folder = Path.Combine(TestShell.ProjectRoot(editor), "Inner");
@@ -439,24 +439,50 @@ public sealed class StoredFramesTests
         string file = project.Uri!.LocalPath;
         await Close();
         await _store.FlushAsync();
-        await TestShell.Project.OpenProject(file);
-        Scene[] scenes = [.. TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>()];
-        inner = scenes.Single(s => s.Name.Value == "Inner");
-        Scene outer = scenes.Single(s => s != inner);
-        TestShell.Editor.ActivateTabItem(outer);
-        editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-        editor.Player.RestTime = s_timeout;
-        await editor.StoredFramesLoaded.WaitAsync(s_timeout);
-        Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 8) }));
+        using var gate = new ManualResetEventSlim(!duringLoad);
+        using var delayed = DelayStore(gate);
+        try
+        {
+            await TestShell.Project.OpenProject(file);
+            Scene[] scenes = [.. TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>()];
+            inner = scenes.Single(s => s.Name.Value == "Inner");
+            Scene outer = scenes.Single(s => s != inner);
+            TestShell.Editor.ActivateTabItem(outer);
+            editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            editor.Player.RestTime = s_timeout;
+            if (!duringLoad)
+            {
+                await editor.StoredFramesLoaded.WaitAsync(s_timeout);
+                Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 8) }));
+            }
 
-        TestShell.Editor.ActivateTabItem(inner);
-        var nested = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-        inner.Children.Single().Objects.OfType<RectShape>().Single().Width.Value = 54;
-        nested.HistoryManager.Commit("resize");
-        await TestShell.WaitForAutoSavesAsync(nested);
-        TestShell.Editor.ActivateTabItem(outer);
-        Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 2) }));
-        await AssertRedrawn(editor, 8);
+            TestShell.Editor.ActivateTabItem(inner);
+            var nested = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            inner.Children.Single().Objects.OfType<RectShape>().Single().Width.Value = 54;
+            gate.Set();
+            await editor.StoredFramesLoaded.WaitAsync(s_timeout);
+            nested.HistoryManager.Commit("resize");
+            await TestShell.WaitForAutoSavesAsync(nested);
+            TestShell.Editor.ActivateTabItem(outer);
+            Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 2) }));
+            await AssertRedrawn(editor, 8);
+        }
+        finally
+        {
+            gate.Set();
+            await Close();
+        }
+    }
+
+    private FrameStore DelayStore(ManualResetEventSlim gate)
+    {
+        var delayed = new FrameStore(_folder, _limit, _ =>
+        {
+            gate.Wait(s_timeout);
+            return long.MaxValue;
+        });
+        TestShell.Editor.FrameStoreFactory = () => delayed;
+        return delayed;
     }
 
     [AvaloniaTest]
@@ -469,12 +495,7 @@ public sealed class StoredFramesTests
         await Close();
         await _store.FlushAsync();
         using var gate = new ManualResetEventSlim();
-        using var delayed = new FrameStore(_folder, _limit, _ =>
-        {
-            gate.Wait(s_timeout);
-            return long.MaxValue;
-        });
-        TestShell.Editor.FrameStoreFactory = () => delayed;
+        using var delayed = DelayStore(gate);
         try
         {
             editor = await TestShell.ReopenAsync(path);
