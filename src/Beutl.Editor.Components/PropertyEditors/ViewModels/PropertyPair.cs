@@ -178,7 +178,26 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     private static readonly ComponentSet<TValue, T> s_set = ComponentAnimations.GetComponentSet<TValue, T>();
 
     private readonly IAnimatablePropertyAdapter<T>[] _properties;
-    private readonly KeyFrameAnimation<TValue> _joined = new();
+    private readonly KeyFrameAnimation<TValue> _joined = typeof(T) == typeof(int)
+        ? new() { Animator = new JoinedAnimator() }
+        : new();
+
+    // A joined size is a view of integer tracks. Round as each property does,
+    // including when checking the frames on either side of an insertion.
+    private sealed class JoinedAnimator : Animator<TValue>
+    {
+        public override TValue Interpolate(float progress, TValue oldValue, TValue newValue)
+        {
+            TValue value = default;
+            foreach (var component in s_set.Components)
+            {
+                T part = KeyFrame<T>.s_animator.Interpolate(progress, component.Get(oldValue), component.Get(newValue));
+                value = component.Set(value, part);
+            }
+            return value;
+        }
+    }
+
     // The key of each property that a joined key stands for, in the order of the properties.
     private readonly Dictionary<KeyFrame<TValue>, KeyFrame<T>[]> _links = [];
     // Undo brings a key back with its joined key, which the graph editor's selection holds on to.

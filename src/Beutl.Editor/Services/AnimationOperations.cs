@@ -188,21 +188,21 @@ internal static class AnimationOperations
 
     // InsertKeyFrame<T> for an animation whose value type is known only at run time.
     public static IKeyFrame? InsertKeyFrame(IKeyFrameAnimation animation, Easing? easing, MediaTime keyTime, ILogger logger,
-        EngineObject? fallbackOwner = null, Scene? fallbackScene = null)
+        EngineObject? fallbackOwner = null, Scene? fallbackScene = null, bool forEdit = false)
     {
         return (IKeyFrame?)s_insertKeyFrame.MakeGenericMethod(animation.ValueType)
-            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [animation, easing, keyTime, logger, fallbackOwner, fallbackScene], null);
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [animation, easing, keyTime, logger, fallbackOwner, fallbackScene, forEdit], null);
     }
 
     public static KeyFrame<T>? InsertKeyFrame<T>(KeyFrameAnimation<T> animation, Easing? easing, MediaTime keyTime, ILogger logger,
-        EngineObject? fallbackOwner = null, Scene? fallbackScene = null)
+        EngineObject? fallbackOwner = null, Scene? fallbackScene = null, bool forEdit = false)
     {
         logger.LogInformation("Inserting key frame at {KeyTime}", keyTime);
         keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
 
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
         return animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) == null
-            ? KeyFrameInsertion.Insert(animation, easing, keyTime, scene.GetFrameRate())
+            ? KeyFrameInsertion.Insert(animation, easing, keyTime, scene.GetFrameRate(), forEdit)
             : null;
     }
 

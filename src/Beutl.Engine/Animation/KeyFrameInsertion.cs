@@ -11,7 +11,8 @@ internal static class KeyFrameInsertion
     // Adds a keyframe to animation at keyTime, which is on its clock and has none on that frame. It has the value that the
     // animation makes there. Without an easing, or with the default one, it gets a spline, which has handles to change it by, and
     // the parts on both sides move as the whole did. What holds goes on to hold on both sides.
-    public static KeyFrame<T> Insert<T>(KeyFrameAnimation<T> animation, Easing? easing, MediaTime keyTime, Rational? rate = null)
+    public static KeyFrame<T> Insert<T>(KeyFrameAnimation<T> animation, Easing? easing, MediaTime keyTime,
+        Rational? rate = null, bool forEdit = false)
     {
         (IKeyFrame? previous, IKeyFrame? next) = animation.GetPreviousAndNextKeyFrame(keyTime);
         SplineEasing? rest = null;
@@ -19,6 +20,11 @@ internal static class KeyFrameInsertion
         {
             MediaTime duration = next.KeyTime.Value - previous.KeyTime.Value;
             double progress = (double)(keyTime - previous.KeyTime.Value).Flicks / duration.Flicks;
+            // When typing a new value, keep the two handles of a split spline free
+            // to follow the edit. A plain insertion must preserve the displayed frames.
+            bool rounded = previous.Value is byte or sbyte or short or ushort or int or uint or long or ulong
+                or PixelPoint or PixelSize or PixelRect or FontWeight or bool or Color;
+            bool checkFrames = rounded && !(forEdit && next.Easing.Value is SplineEasing or LinearEasing);
             switch (next.Easing.Value)
             {
                 case SplineEasing spline:
@@ -28,21 +34,21 @@ internal static class KeyFrameInsertion
                 case HoldEasing hold:
                     easing = hold.Copy();
                     break;
+                case LinearEasing when checkFrames:
+                    (easing, rest) = (new SplineEasing(), new SplineEasing());
+                    break;
                 case not LinearEasing and var whole:
                     var before = KeyFrameFit.FitSpline(whole, 0, progress);
                     var after = KeyFrameFit.FitSpline(whole, progress, 1);
-                    if (previous.Value is byte or sbyte or short or ushort or int or uint or long or ulong
-                        or PixelPoint or PixelSize or PixelRect or FontWeight or bool or Color)
-                    {
-                        return InsertRounded(animation, previous, next, keyTime, rate ?? IFrameRateSource.ReadFromHierarchy(animation),
-                            before.Easing, after.Easing);
-                    }
-                    if (before.Off > MostOff || after.Off > MostOff)
+                    if (!rounded && (before.Off > MostOff || after.Off > MostOff))
                         return InsertFitted(animation, previous, next, keyTime, rate ?? IFrameRateSource.ReadFromHierarchy(animation));
 
                     (easing, rest) = (before.Easing, after.Easing);
                     break;
             }
+
+            if (checkFrames && easing is SplineEasing first && rest is not null)
+                return InsertRounded(animation, previous, next, keyTime, rate ?? IFrameRateSource.ReadFromHierarchy(animation), first, rest);
         }
 
         var keyFrame = new KeyFrame<T>
@@ -105,6 +111,9 @@ internal static class KeyFrameInsertion
         MediaTime time, Rational rate, SplineEasing before, SplineEasing after)
     {
         var added = new List<KeyFrame<T>>();
+        MediaTime origin = previous.KeyTime.Value;
+        long duration = (next.KeyTime.Value - origin).Flicks;
+        double[]? movement = ComponentAnimations.FindRise(animation, previous.Value!, next.Value!, origin);
         T value = animation.Interpolate(time)!;
         SplineEasing first = Fit(previous.KeyTime.Value, (T)previous.Value!, time, value, before);
         var requested = Add(time, value, first);
@@ -124,23 +133,88 @@ internal static class KeyFrameInsertion
         {
             long left = start.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
             long right = end.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-            for (long i = left + 1; i < right; i++)
+            // At fractional rates a boundary frame can round back to the endpoint.
+            if (right - left > 1 && MediaTime.FromFrames(left + 1, rate) <= start) left++;
+            if (right - left > 1 && MediaTime.FromFrames(right - 1, rate) >= end) right--;
+            if (right - left <= 1) return spline;
+            if (TryFit(spline) is { } fitted) return fitted;
+
+            MediaTime middle = FindSplit(left, right);
+            T sample = animation.Interpolate(middle)!;
+            Add(middle, sample, Fit(start, from, middle, sample, Part(start, middle)));
+            return Fit(middle, sample, end, to, Part(middle, end));
+
+            SplineEasing? TryFit(SplineEasing candidate)
+            {
+                double[]? rise = null;
+                float step = 0.25f;
+                for (int pass = 0; pass < 32; pass++)
+                {
+                    int first = 0, last = 0;
+                    for (long i = left + 1; i < right; i++)
+                    {
+                        MediaTime at = MediaTime.FromFrames(i, rate);
+                        float share = (float)((double)(at - start).Flicks / (end - start).Flicks);
+                        T actual = animation.InterpolateValues(candidate.Ease(share), from, to, start, end, at);
+                        T expected = animation.Interpolate(at)!;
+                        if (EqualityComparer<T>.Default.Equals(actual, expected)) continue;
+
+                        rise ??= ComponentAnimations.FindRise(from!, to!);
+                        if (rise is null || ComponentAnimations.FindRise(actual!, expected!) is not { } error) return null;
+                        int correction = 0;
+                        for (int channel = 0; channel < rise.Length; channel++)
+                        {
+                            if (error[channel] == 0) continue;
+                            int direction = Math.Sign(error[channel] * rise[channel]);
+                            if (direction == 0 || (correction != 0 && correction != direction)) return null;
+                            correction = direction;
+                        }
+                        if (correction == 0 || (last != first && correction == first)) return null;
+                        if (first == 0) first = correction;
+                        last = correction;
+                    }
+
+                    if (first == 0) return candidate;
+
+                    // With fixed handle times the first height has more influence early
+                    // and the second late. Two reversals cannot be fixed by these handles.
+                    candidate = new SplineEasing(candidate.X1, Math.Clamp(candidate.Y1 + first * step, -1, 2),
+                        candidate.X2, Math.Clamp(candidate.Y2 + last * step, -1, 2));
+                    step *= 0.7f;
+                }
+                return null;
+            }
+        }
+
+        MediaTime FindSplit(long left, long right)
+        {
+            // Prefer a key close to the unrounded curve. Its rounding error would
+            // otherwise affect both parts on either side of it.
+            long center = left + (right - left) / 2;
+            MediaTime middle = MediaTime.FromFrames(center, rate);
+            if (movement is null) return middle;
+
+            double best = double.PositiveInfinity;
+            long radius = Math.Min((right - left) / 5, 32);
+            for (long i = center - radius; i <= center + radius; i++)
             {
                 MediaTime at = MediaTime.FromFrames(i, rate);
-                if (at <= start || at >= end) continue;
-                float share = (float)((double)(at - start).Flicks / (end - start).Flicks);
-                T actual = animation.InterpolateValues(spline.Ease(share), from, to, start, end, at);
-                if (EqualityComparer<T>.Default.Equals(actual, animation.Interpolate(at))) continue;
-
-                // Halve only a segment that failed. Straight splines suffice between adjacent frames.
-                MediaTime middle = MediaTime.FromFrames(left + (right - left) / 2, rate);
-                if (middle <= start || middle >= end) middle = at;
-                T sample = animation.Interpolate(middle)!;
-                Add(middle, sample, Fit(start, from, middle, sample, new SplineEasing()));
-                return Fit(middle, sample, end, to, new SplineEasing());
+                double[] offset = ComponentAnimations.FindRise(animation, previous.Value!, animation.Interpolate(at)!, at)!;
+                double progress = next.Easing.Value.Ease((float)Share(at));
+                double error = 0;
+                for (int channel = 0; channel < movement.Length; channel++)
+                    error += Math.Abs(offset[channel] - progress * movement[channel]);
+                if (error < best) (middle, best) = (at, error);
             }
+            return middle;
+        }
 
-            return spline;
+        double Share(MediaTime at) => (double)(at - origin).Flicks / duration;
+
+        SplineEasing Part(MediaTime start, MediaTime end)
+        {
+            if ((end - start).ToFrame(rate, MidpointRounding.ToPositiveInfinity) <= 1) return new SplineEasing();
+            return KeyFrameFit.FitSpline(next.Easing.Value, Share(start), Share(end)).Easing;
         }
     }
 }

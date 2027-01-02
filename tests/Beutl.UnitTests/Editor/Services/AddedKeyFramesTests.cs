@@ -19,6 +19,41 @@ public class AddedKeyFramesTests
     private const double Tolerance = 0.01;
 
     [Test]
+    public void Rounded_splines_and_lines_keep_their_values_on_repeated_insertion()
+    {
+        foreach (Easing easing in new Easing[] { new SplineEasing(), new LinearEasing() })
+        {
+            var animation = CreateAnimation(0, 2, easing);
+            animation.KeyFrames[^1].KeyTime.Value = Frame(10);
+            int[] before = Sample();
+            foreach (int frame in new[] { 3, 7 })
+            {
+                Assert.That(AnimationOperations.InsertKeyFrame(animation, null, Frame(frame), NullLogger.Instance), Is.Not.Null);
+                Assert.That(Sample(), Is.EqualTo(before), easing.GetType().Name);
+            }
+            int[] Sample() => [.. Enumerable.Range(0, 11).Select(i => animation.Interpolate(Frame(i)))];
+        }
+    }
+
+    [Test]
+    public void Smooth_rounded_tracks_stay_editable_after_insertion()
+    {
+        using var scope = Assert.EnterMultipleScope();
+        Check(0, 1000);
+        Check(Colors.Black, Colors.White);
+        static void Check<T>(T from, T to)
+        {
+            var animation = CreateAnimation(from, to, new SineEaseInOut());
+            animation.KeyFrames[^1].KeyTime.Value = Frame(300);
+            T?[] before = Sample();
+            KeyFrameInsertion.Insert(animation, null, Frame(150));
+            Assert.That(Sample(), Is.EqualTo(before));
+            Assert.That(animation.KeyFrames.Count, Is.LessThanOrEqualTo(12), typeof(T).Name);
+            T?[] Sample() => [.. Enumerable.Range(0, 301).Select(i => animation.Interpolate(Frame(i)))];
+        }
+    }
+
+    [Test]
     public void Fitting_preserves_the_values_of_discrete_and_rounded_tracks()
     {
         Check(0, 2, new BounceEaseOut(), 11, 4);
