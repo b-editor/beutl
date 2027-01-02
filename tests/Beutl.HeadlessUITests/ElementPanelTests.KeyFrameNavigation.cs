@@ -192,6 +192,26 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task The_keyframe_button_knows_a_keyframe_between_frames_and_removes_it()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        KeyFrameAnimation<float> animation = Animate(width, (0, 10), (0.04, 20), (0.08, 30));
+        panel.History.Commit("test setup");
+        PropertyEditorViewModel field = panel.Editor(width);
+        field.VisitKeyFrame(forward: true);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(field.IsAtKeyFrame.Value, Is.True);
+
+        field.InsertKeyFrame(panel.Clock.CurrentTime.Value);
+        Assert.That(Values(animation), Is.EqualTo(new[] { 10f, 20f, 30f }));
+
+        HeadlessTestHelpers.Click(panel.Field(width).GetVisualDescendants().OfType<PropertyEditorMenu>().Single());
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Values(animation), Is.EqualTo(new[] { 10f, 30f }));
+    }
+
+    [AvaloniaTest]
     public async Task The_menu_of_a_field_goes_to_its_other_keyframes_also_while_locked()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());

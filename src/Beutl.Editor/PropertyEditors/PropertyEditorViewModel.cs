@@ -590,7 +590,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (GetAnimation() is { } animation && t.Second is { } keyFrames)
         {
             MediaTime keyTime = AnimationOperations.ConvertKeyTime(animation, t.First, _scene, _node);
-            IKeyFrame? atFrame = keyFrames.FindKeyFrameOnFrame(keyTime, _scene.GetFrameRate());
+            IKeyFrame? atFrame = AnimationOperations.FindKeyFrameAt(animation, t.First, _scene, _node);
             IsAtKeyFrame.Value = atFrame != null;
             float kfIndex = atFrame != null ? keyFrames.IndexOf(atFrame) : keyFrames.IndexAtOrCount(keyTime) - 0.5f;
             if (KeyFrameIndex.Value != kfIndex)

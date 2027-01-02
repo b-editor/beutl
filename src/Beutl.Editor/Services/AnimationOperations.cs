@@ -67,6 +67,22 @@ internal static class AnimationOperations
     private static EngineObject? GetOwner(IPropertyAnimation animation, EngineObject? fallbackOwner)
         => animation.FindHierarchicalParent<EngineObject>() ?? fallbackOwner;
 
+    // The keyframe the playhead is on at time: one between frames, as a change of the frame rate leaves, when the playhead
+    // went to exactly that one, or else the one on that frame.
+    internal static IKeyFrame? FindKeyFrameAt(
+        IKeyFrameAnimation animation, MediaTime time, Scene? scene, EngineObject? fallbackOwner = null)
+    {
+        IListProperty<IKeyFrame> keyFrames = animation.KeyFrames;
+        if (keyFrames.Count == 0) return null;
+
+        Rational rate = scene.GetFrameRate();
+        MediaTime origin = GetTimeOrigin(animation, fallbackOwner);
+        MediaTime keyTime = (time - origin).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+        MediaTime exact = time - MediaTimeJsonConverter.SnapToFrame(origin, rate);
+        if (exact != keyTime && keyFrames.FindKeyFrameOnFrame(exact, rate) is { } atExact) return atExact;
+        return keyFrames.FindKeyFrameOnFrame(keyTime, rate);
+    }
+
     // The keyframe that an edit made with the playhead at time changes: the one at that time or on that frame. An edit with none there adds
     // one, so this is null, unless the playhead is outside the time of the object the animation belongs to. A keyframe added
     // there would show nowhere, so the edit changes the nearest one instead: the first before that time, the last after it.
@@ -78,16 +94,11 @@ internal static class AnimationOperations
         IListProperty<IKeyFrame> keyFrames = animation.KeyFrames;
         if (keyFrames.Count == 0) return null;
 
-        Rational rate = scene.GetFrameRate();
-        MediaTime origin = GetTimeOrigin(animation, fallbackOwner);
-        MediaTime keyTime = (time - origin).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        // A keyframe between frames, as a change of the frame rate leaves, when the playhead went to exactly that one.
-        MediaTime exact = time - MediaTimeJsonConverter.SnapToFrame(origin, rate);
-        if (exact != keyTime && keyFrames.FindKeyFrameOnFrame(exact, rate) is { } atExact) return atExact;
-        if (keyFrames.FindKeyFrameOnFrame(keyTime, rate) is { } onFrame) return onFrame;
+        if (FindKeyFrameAt(animation, time, scene, fallbackOwner) is { } onFrame) return onFrame;
 
         if (!AnimatorRegistry.HasAnimator(animation.ValueType))
         {
+            MediaTime keyTime = ConvertKeyTime(animation, time, scene, fallbackOwner);
             // Up to a keyframe without a value, the one before it holds.
             (IKeyFrame? previous, IKeyFrame? next) = keyFrames.GetPreviousAndNextKeyFrame(keyTime);
             return next is { Value: not null } ? next : previous ?? next;
@@ -212,12 +223,14 @@ internal static class AnimationOperations
             : null;
     }
 
-    // The keyframe at keyTime, or null when there is none.
+    // The keyframe at keyTime, or null when there is none. With atPlayhead, as FindKeyFrameAt finds it.
     internal static IKeyFrame? FindKeyFrame(IKeyFrameAnimation animation, MediaTime keyTime, ILogger logger,
-        EngineObject? fallbackOwner = null, Scene? fallbackScene = null)
+        EngineObject? fallbackOwner = null, Scene? fallbackScene = null, bool atPlayhead = false)
     {
-        keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
+        if (atPlayhead) return FindKeyFrameAt(animation, keyTime, scene, fallbackOwner);
+
+        keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
         return animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate());
     }
 

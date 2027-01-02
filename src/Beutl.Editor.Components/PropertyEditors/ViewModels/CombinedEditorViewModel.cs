@@ -103,7 +103,7 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     {
         if (Mirrors((editor, shift) => editor.RemoveKeyFrame(keyTime + shift))) return;
         if (!IsElementEditable || GetAnimation() is not { } animation
-            || AnimationOperations.FindKeyFrame(animation, keyTime, Logger, AnimationOwner, EditingScene) is not { } keyFrame)
+            || AnimationOperations.FindKeyFrame(animation, keyTime, Logger, AnimationOwner, EditingScene, atPlayhead: true) is not { } keyFrame)
         {
             return;
         }
