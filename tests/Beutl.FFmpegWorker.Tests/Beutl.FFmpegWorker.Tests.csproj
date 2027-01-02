@@ -39,6 +39,8 @@
 
   <!-- Worker-side FFmpeg-calling encoding types (direct in-process, GPL originals). -->
   <ItemGroup>
+    <Compile Include="..\..\src\Beutl.FFmpegWorker\WorkerHost.cs" Link="Linked\WorkerHost.cs" />
+    <Compile Include="..\..\src\Beutl.FFmpegWorker\Handlers\CodecQueryHandler.cs" Link="Linked\CodecQueryHandler.cs" />
     <Compile Include="..\..\src\Beutl.FFmpegWorker\Handlers\EncodingHandler.cs" Link="Linked\EncodingHandler.cs" />
     <Compile Include="..\..\src\Beutl.FFmpegWorker\Handlers\PreviewDecodingHandler.cs" Link="Linked\PreviewDecodingHandler.cs" />
     <Compile Include="..\..\src\Beutl.FFmpegWorker\Handlers\PreviewEncodingHandler.cs" Link="Linked\PreviewEncodingHandler.cs" />

@@ -95,7 +95,7 @@ public sealed partial class FFmpegReader
         // The filter passes progressive frames through in Auto. Configure the output rate at
         // open so later interlaced frames, seeks, and proxy generation stay on the same grid.
         _deinterlace = options;
-        long origin = _demuxer!.StartTime == ffmpeg.AV_NOPTS_VALUE ? 0 : _demuxer.StartTime;
+        long origin = VideoOriginTime;
         _videoOrigin = origin / (double)ffmpeg.AV_TIME_BASE;
         _nominalInputDuration = Math.Max(1, ffmpeg.av_rescale_q(1,
             ffmpeg.av_inv_q(_videoStream!.AvgFrameRate), _videoStream.TimeBase));
@@ -109,7 +109,10 @@ public sealed partial class FFmpegReader
 
         // Audio seeks must not reposition demuxing underneath the temporal video filter.
         if (HasAudio)
+        {
             _deinterlaceAudioDemuxer = MediaDemuxer.Open(file);
+            _needsAudioSeek = false;
+        }
 
         return DeinterlaceApplicationStatus.Applied;
     }

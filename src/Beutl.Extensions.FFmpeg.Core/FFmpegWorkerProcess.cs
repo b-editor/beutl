@@ -92,6 +92,11 @@ public sealed class FFmpegWorkerProcess : IDisposable
         }
     }
 
+    // Test-only: whether the last cleanup observed the worker exit on its own after Shutdown, and its exit code.
+    internal bool ExitedGracefully { get; private set; }
+
+    internal int? LastExitCode { get; private set; }
+
     public IpcConnection EnsureStarted()
     {
         CancellationToken lifetimeToken = Enter();
@@ -558,10 +563,14 @@ public sealed class FFmpegWorkerProcess : IDisposable
 
         try
         {
+            bool shutdownSent = false;
             try
             {
                 if (graceful && connection != null)
-                    RequestGracefulShutdown(connection);
+                    shutdownSent = RequestGracefulShutdown(connection);
+
+                if (shutdownSent && process != null)
+                    WaitForGracefulExit(process);
             }
             finally
             {
@@ -582,16 +591,41 @@ public sealed class FFmpegWorkerProcess : IDisposable
         }
     }
 
-    private static void RequestGracefulShutdown(IpcConnection connection)
+    private static bool RequestGracefulShutdown(IpcConnection connection)
     {
         try
         {
-            connection.SendAsync(IpcMessage.CreateSimple(0, MessageType.Shutdown))
+            return connection.SendAsync(IpcMessage.CreateSimple(0, MessageType.Shutdown))
                 .AsTask().Wait(3000);
         }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Graceful shutdown of FFmpeg worker failed");
+            return false;
+        }
+    }
+
+    // Longer than WorkerHost's parallel drain budget (1 s) so the worker has headroom to dispose handlers and exit cleanly.
+    private static readonly TimeSpan s_gracefulExitTimeout = TimeSpan.FromSeconds(3);
+
+    private void WaitForGracefulExit(Process process)
+    {
+        try
+        {
+            // Keep both ends of the pipe alive while the worker drains in-flight work and disposes native resources.
+            if (process.WaitForExit(s_gracefulExitTimeout))
+            {
+                ExitedGracefully = true;
+                LastExitCode = process.ExitCode;
+                return;
+            }
+
+            s_logger.LogWarning(
+                "FFmpeg worker did not exit within {Timeout} after shutdown request; terminating.",
+                s_gracefulExitTimeout);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
         }
     }
 
@@ -600,17 +634,20 @@ public sealed class FFmpegWorkerProcess : IDisposable
     // in the kernel, where waiting longer would not help.
     private static readonly TimeSpan s_killedExitTimeout = TimeSpan.FromSeconds(3);
 
-    private static void KillAndDispose(Process process)
+    private void KillAndDispose(Process process)
     {
         try
         {
             if (!process.HasExited)
             {
+                ExitedGracefully = false;
                 try
                 {
                     process.Kill();
                     if (!process.WaitForExit(s_killedExitTimeout))
                         s_logger.LogWarning("FFmpeg worker did not exit within {Timeout} of being killed", s_killedExitTimeout);
+                    else
+                        LastExitCode = process.ExitCode;
                 }
                 catch (InvalidOperationException) { }
                 catch (Exception ex)
