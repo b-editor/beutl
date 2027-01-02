@@ -7,10 +7,12 @@ using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using Point = Avalonia.Point;
@@ -135,6 +137,38 @@ public sealed partial class ElementPanelTests
             Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
             Assert.That(box.SelectedText, Is.Not.Empty);
         });
+    }
+
+    // Keyframes between frames, as after a change of the frame rate, and two at one time, as older files have.
+    [AvaloniaTest]
+    [TestCase(0.04, 0.08, 0.12)]
+    [TestCase(0.06, 0.12, 0.18)]
+    [TestCase(0.5, 0.5, 1.0)]
+    public async Task Keyframes_between_frames_or_at_one_time_are_passed_both_ways(double first, double second, double third)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        Assert.That(panel.EditorContext.Scene.GetFrameRate(), Is.EqualTo(new Rational(30)));
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        Animate(width, (0, 10), (first, 20), (second, 30), (third, 40));
+        PropertyEditorViewModel field = panel.Editor(width);
+        MediaTime[] times = [.. new[] { first, second, third }.Distinct().Select(MediaTime.FromSeconds)];
+
+        foreach (MediaTime time in times)
+        {
+            Assert.That(field.CanVisitKeyFrame(forward: true), Is.True);
+            field.VisitKeyFrame(forward: true);
+            Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(time));
+        }
+
+        Assert.That(field.CanVisitKeyFrame(forward: true), Is.False);
+        foreach (MediaTime time in times.Reverse().Skip(1).Append(MediaTime.Zero))
+        {
+            Assert.That(field.CanVisitKeyFrame(forward: false), Is.True);
+            field.VisitKeyFrame(forward: false);
+            Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(time));
+        }
+
+        Assert.That(field.CanVisitKeyFrame(forward: false), Is.False);
     }
 
     [AvaloniaTest]

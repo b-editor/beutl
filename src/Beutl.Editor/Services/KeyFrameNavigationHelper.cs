@@ -76,23 +76,29 @@ public static class KeyFrameNavigationHelper
             Rational rate = el.FindHierarchicalParent<Scene>().GetFrameRate();
             foreach ((IKeyFrameAnimation anim, MediaTime offset) in EnumerateKeyFrameAnimations(el))
             {
-                foreach (IKeyFrame kf in anim.KeyFrames)
-                {
-                    MediaTime time = GetSeekTime(kf, offset, rate);
-                    bool inDirection = forward ? time > current : time < current;
-                    bool isCloser = target == null
-                        || (forward ? time < target.Value : time > target.Value);
-                    if (inDirection && isCloser)
-                        target = time;
-                }
+                target = FindAdjacentKeyFrame(anim, offset, rate, current, forward, target);
             }
         }
 
         return target;
     }
 
-    // Where the playhead goes for a keyframe. Times within a tick of a frame, as a template's key times can be, count as
-    // that frame.
-    internal static MediaTime GetSeekTime(IKeyFrame keyFrame, MediaTime offset, Rational rate)
-        => MediaTimeJsonConverter.SnapToFrame(keyFrame.KeyTime.Value, rate) + MediaTimeJsonConverter.SnapToFrame(offset, rate);
+    // The nearest keyframe of one animation strictly after or before current, or nearest when that is nearer.
+    internal static MediaTime? FindAdjacentKeyFrame(
+        IKeyFrameAnimation animation, MediaTime offset, Rational rate, MediaTime current, bool forward, MediaTime? nearest = null)
+    {
+        // Times within a tick of a frame, as a template's key times can be, count as that frame.
+        offset = MediaTimeJsonConverter.SnapToFrame(offset, rate);
+        foreach (IKeyFrame kf in animation.KeyFrames)
+        {
+            MediaTime time = MediaTimeJsonConverter.SnapToFrame(kf.KeyTime.Value, rate) + offset;
+            bool inDirection = forward ? time > current : time < current;
+            bool isCloser = nearest == null
+                || (forward ? time < nearest.Value : time > nearest.Value);
+            if (inDirection && isCloser)
+                nearest = time;
+        }
+
+        return nearest;
+    }
 }
