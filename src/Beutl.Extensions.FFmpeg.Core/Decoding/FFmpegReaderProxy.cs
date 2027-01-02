@@ -188,21 +188,20 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         var response = Request<ReadVideoRequest, ReadVideoResponse>(
             MessageType.ReadVideo, MessageType.ReadVideoResult, request);
 
+        // Apply ring-buffer resize metadata even if decoding failed after a resize, so subsequent
+        // responses with SharedMemoryName == null do not read against the stale smaller buffer.
+        UpdateVideoRingBufferMetadata(response);
+        if (response.SharedMemoryName != null)
+            EnsureVideoBuffer(response.SharedMemoryName);
+
         if (!response.Success)
         {
             image = null;
             return false;
         }
 
-        // リサイズによりスロットサイズが変更された場合は更新
-        if (response.RingBufferSlotSize.HasValue)
-            _ringSlotSize = response.RingBufferSlotSize.Value;
-        if (response.RingBufferSlotCount.HasValue)
-            _ringSlotCount = response.RingBufferSlotCount.Value;
-        Volatile.Write(ref _memoryBytes, _ringSlotSize * _ringSlotCount);
-
-        // 共有メモリから読み取り（Worker側でリサイズされた場合は名前が変わる）
-        EnsureVideoBuffer(response.SharedMemoryName);
+        // Ensure the initial ring buffer is mapped when no resize occurred.
+        EnsureVideoBuffer(null);
 
         // 色空間情報は差分送信: Worker側から送られた場合のみキャッシュを更新
         if (response.TransferFn != null && response.ToXyzD50 != null)
@@ -211,16 +210,51 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         }
         var colorSpace = _colorSpace ?? BitmapColorSpace.Srgb;
 
+        long readOffset = response.SlotDataOffset;
+        if (response.Width <= 0 || response.Height <= 0 || response.BytesPerPixel is not (4 or 8) || readOffset < 0)
+        {
+            throw new InvalidOperationException(
+                $"Video response has invalid geometry or offset: " +
+                $"{response.Width}x{response.Height}, {response.BytesPerPixel} bytes/pixel, offset {readOffset}.");
+        }
+
+        long rowBytesLong = (long)response.Width * response.BytesPerPixel;
+        if (rowBytesLong > int.MaxValue)
+        {
+            throw new InvalidOperationException(
+                $"Video response row stride exceeds maximum supported size: {response.Width} * {response.BytesPerPixel}.");
+        }
+
+        int rowBytes = (int)rowBytesLong;
+        long frameBytes;
+        long endOffset;
+        try
+        {
+            frameBytes = checked((long)response.Height * rowBytes);
+            endOffset = checked(readOffset + frameBytes);
+        }
+        catch (OverflowException ex)
+        {
+            throw new InvalidOperationException(
+                $"Video response frame bounds overflow: offset {readOffset}, {response.Width}x{response.Height}, {response.BytesPerPixel} bytes/pixel.",
+                ex);
+        }
+
+        var buffer = _videoBuffer!;
+        if (endOffset > buffer.Capacity)
+        {
+            throw new InvalidOperationException(
+                $"Video response frame exceeds shared memory capacity: " +
+                $"offset {readOffset} + {frameBytes} bytes > {buffer.Capacity} bytes.");
+        }
+
         bool isHdr = response.BytesPerPixel == 8;
         var colorType = isHdr ? BitmapColorType.Rgba16161616 : BitmapColorType.Bgra8888;
-        int rowBytes = response.Width * response.BytesPerPixel;
 
         // ゼロコピー: 共有メモリを直接ポインタで参照するBitmapを作成
-        var buffer = _videoBuffer!;
         byte* ptr = buffer.AcquirePointer();
         try
         {
-            long readOffset = response.SlotDataOffset;
             var bmp = new Bitmap(
                 (IntPtr)(ptr + readOffset), response.Width, response.Height, rowBytes,
                 colorType, BitmapAlphaType.Unpremul, colorSpace);
@@ -233,6 +267,35 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             buffer.ReleasePointer();
             throw;
         }
+    }
+
+    private void UpdateVideoRingBufferMetadata(ReadVideoResponse response)
+    {
+        if (!response.RingBufferSlotSize.HasValue && !response.RingBufferSlotCount.HasValue)
+            return;
+
+        long slotSize = response.RingBufferSlotSize ?? _ringSlotSize;
+        int slotCount = response.RingBufferSlotCount ?? _ringSlotCount;
+        if (slotSize <= 0 || slotCount <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid video ring buffer geometry in response: slotSize={slotSize}, slotCount={slotCount}.");
+        }
+
+        long totalBytes;
+        try
+        {
+            totalBytes = checked(slotSize * slotCount);
+        }
+        catch (OverflowException ex)
+        {
+            throw new InvalidOperationException(
+                $"Video ring buffer geometry overflows capacity: slotSize={slotSize}, slotCount={slotCount}.", ex);
+        }
+
+        _ringSlotSize = slotSize;
+        _ringSlotCount = slotCount;
+        Volatile.Write(ref _memoryBytes, totalBytes);
     }
 
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
@@ -587,17 +650,33 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
     private void EnsureVideoBuffer(string? newShmName)
     {
-        bool nameChanged = newShmName != null;
+        bool nameChanged = newShmName != null && !string.Equals(newShmName, _videoShmName, StringComparison.Ordinal);
         if (nameChanged)
             _videoShmName = newShmName;
 
         // A video reader always has a ring buffer, so the whole ring is mapped.
-        long requiredCapacity = _ringSlotSize * _ringSlotCount;
+        if (_ringSlotSize <= 0 || _ringSlotCount <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Invalid video ring buffer geometry: slotSize={_ringSlotSize}, slotCount={_ringSlotCount}.");
+        }
+
+        long requiredCapacity;
+        try
+        {
+            requiredCapacity = checked(_ringSlotSize * _ringSlotCount);
+        }
+        catch (OverflowException ex)
+        {
+            throw new InvalidOperationException(
+                $"Video ring buffer geometry overflows capacity: slotSize={_ringSlotSize}, slotCount={_ringSlotCount}.", ex);
+        }
 
         if (!nameChanged && _videoBuffer != null && _videoBuffer.Capacity >= requiredCapacity)
             return;
 
         _videoBuffer?.Dispose();
+        _videoBuffer = null;
         string shmName = _videoShmName
             ?? throw new InvalidOperationException("Video shared memory name not provided");
         _videoBuffer = SharedMemoryBuffer.Open(shmName, requiredCapacity);
@@ -612,6 +691,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
             return;
 
         _audioBuffer?.Dispose();
+        _audioBuffer = null;
         string shmName = _audioShmName
             ?? throw new InvalidOperationException("Audio shared memory name not provided");
         // A worker that gives its buffer's size has it mapped whole, and no later read needs to open it by name again.
