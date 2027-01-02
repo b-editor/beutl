@@ -6,6 +6,7 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
+using Beutl.Media.Source;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensions.FFmpeg.Proxy;
@@ -62,6 +63,8 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
             throw new ProxyGenerationSkippedException("No available decoder supports the requested deinterlacing settings.");
 
         long frameCount = ResolveFrameCount(reader.VideoInfo);
+        if (frameCount > 0)
+            frameCount = CountReadableFrames(reader, frameCount, job.CancellationToken);
         if (frameCount <= 0)
             throw new ProxyGenerationSkippedException("Source has no decodable video frames.");
 
@@ -269,6 +272,32 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
         // metadata) still has at least one frame; don't skip it over rounding.
         double estimate = (info.Duration * info.FrameRate).ToDouble();
         return estimate > 0 ? Math.Max(1L, (long)estimate) : 0;
+    }
+
+    // Some containers declare only a duration that also covers their audio, so the frame count derived from it can run
+    // past the last video frame. Only the tail is tested here; an unreadable frame before it still fails the encode.
+    private static long CountReadableFrames(MediaReader reader, long frameCount, CancellationToken cancellationToken)
+    {
+        if (CanRead(frameCount - 1)) return frameCount;
+
+        long readable = 0;
+        long unreadable = frameCount - 1;
+        while (readable < unreadable)
+        {
+            long middle = readable + (unreadable - readable) / 2;
+            if (CanRead(middle)) readable = middle + 1;
+            else unreadable = middle;
+        }
+
+        return readable;
+
+        bool CanRead(long frame)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!reader.ReadVideo((int)frame, out Ref<Bitmap>? bitmap)) return false;
+            bitmap.Dispose();
+            return true;
+        }
     }
 
     internal static string CreateTempPathForOutput(string finalPath)
