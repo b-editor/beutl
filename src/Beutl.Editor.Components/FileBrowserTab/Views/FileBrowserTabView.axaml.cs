@@ -111,6 +111,8 @@ public partial class FileBrowserTabView : UserControl
             .DisposeWith(_subscriptions);
         viewModel.UsedFilesChanged += ShowUse;
         Disposable.Create(() => viewModel.UsedFilesChanged -= ShowUse).DisposeWith(_subscriptions);
+        viewModel.VideoRangesChanged += ShowUse;
+        Disposable.Create(() => viewModel.VideoRangesChanged -= ShowUse).DisposeWith(_subscriptions);
         viewModel.ListeningChanged += ShowPlayback;
         Disposable.Create(() =>
         {

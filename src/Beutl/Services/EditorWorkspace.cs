@@ -55,7 +55,13 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
     internal IReadOnlyReactiveProperty<Project?> Project => _project;
 
     internal void RefreshProject(ProjectSessionRegistry sessions)
-        => _project.Value = ProjectFile is { } file ? sessions.Find(file)?.Project : null;
+    {
+        _project.Value = ProjectFile is { } file ? sessions.Find(file)?.Project : null;
+        if (ProjectFile is { } closed && sessions.Find(closed) is null) VideoRanges.Clear();
+    }
+
+    // The parts of video files that were chosen while the project is open.
+    internal Beutl.Editor.Services.VideoFileRanges VideoRanges { get; } = new();
 
     private ProjectColorPaletteHost? _colorPalettes;
 

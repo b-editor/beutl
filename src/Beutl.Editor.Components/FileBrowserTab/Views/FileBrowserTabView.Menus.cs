@@ -195,6 +195,17 @@ public partial class FileBrowserTabView
                 Strings.Scene3DTabShowOnTimeline, () => viewModel.ShowUsers(item), Icon.Timeline, "ShowOnTimeline", tag: "ShowOnTimeline"));
         }
 
+        if (isSingle && viewModel.CanPreview(item))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.Preview, () =>
+                {
+                    viewModel.Preview(item);
+                    // The arrows go on to the next video from here.
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => entry.Focus(), Avalonia.Threading.DispatcherPriority.Background);
+                }, Icon.Play, "Preview", new KeyGesture(Key.Space), "Preview"));
+        }
+
         if (isSingle && viewModel.CanListen(item))
         {
             bool isHeard = viewModel.GetPlayback(item) != null;

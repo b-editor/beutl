@@ -5588,4 +5588,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="FitSubject_PickOther" xml:space="preserve">
     <value>別の人を選ぶ</value>
   </data>
+  <data name="VideoFile_UsedRange" xml:space="preserve">
+    <value>使用範囲 {0}</value>
+  </data>
 </root>

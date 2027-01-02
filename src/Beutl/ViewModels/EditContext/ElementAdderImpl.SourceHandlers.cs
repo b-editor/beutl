@@ -485,13 +485,29 @@ internal sealed partial class ElementAdderImpl
                         VideoSource video = VideoSource.Open(fileName);
                         sourceVideo.Source.Value = video;
                         sourceVideo.FrameFit.Value = fit;
+                        TimeRange? chosen = null;
                         TrackDurationResource(
                             videoElement,
                             () => video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
-                            resource => !resource.IsOffline && resource.Duration > MediaTime.Zero
-                                ? resource.Duration
-                                : null,
+                            resource =>
+                            {
+                                // The file may have been replaced since.
+                                if (context.Description.SourceRange is var (time, frames, rate) && !resource.IsOffline
+                                    && resource.FrameRate == rate && Beutl.Editor.Services.VideoFileRange.CountFrames(resource) == frames)
+                                {
+                                    chosen = time;
+                                }
+
+                                return !resource.IsOffline && resource.Duration > MediaTime.Zero
+                                    ? resource.Duration
+                                    : null;
+                            },
                             resources);
+                        if (chosen is { } part)
+                        {
+                            sourceVideo.OffsetPosition.Value = part.Start;
+                            videoElement.Length.Value = part.Duration;
+                        }
 
                         if (!filePreflight.HasAudio)
                         {
@@ -512,6 +528,11 @@ internal sealed partial class ElementAdderImpl
                             () => sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
                             resource => resource.Duration > MediaTime.Zero ? resource.Duration : null,
                             resources);
+                        if (chosen is { } heard)
+                        {
+                            sourceSound.OffsetPosition.Value = heard.Start;
+                            soundElement.Length.Value = heard.Duration;
+                        }
 
                         return ElementSourceMaterializationResult.Materialized(
                             new ElementMaterialization(

@@ -75,6 +75,8 @@ internal sealed class SceneFileImporter(
             descriptions.Add(new ElementDescription(start, s_defaultLength, layer, new ElementSource.File(ordered[0]), Position: position));
         }
 
+        if (editor.GetService(typeof(VideoFileRanges)) is VideoFileRanges ranges)
+            descriptions = [.. descriptions.Select(description => WithChosenRange(description, ranges))];
         if (place is not null) descriptions = [.. descriptions.Select(place)];
         int firstCaptionIndex = descriptions.Count;
         IReadOnlyList<string> skippedCues = captionTemplate is null ? []
@@ -85,6 +87,11 @@ internal sealed class SceneFileImporter(
         ElementAddResult result = await adder.AddAsync(descriptions, cancellationToken);
         return new SceneFileImportResult(result, firstCaptionIndex, skippedCues);
     }
+
+    private static ElementDescription WithChosenRange(ElementDescription description, VideoFileRanges ranges)
+        => description.Source is ElementSource.File file && ranges.Find(file.FileName) is { } range
+            ? description with { SourceRange = (range.Time, range.FrameCount, range.FrameRate) }
+            : description;
 
     public void ReportSkippedCues(IReadOnlyList<string> files)
     {

@@ -5593,4 +5593,7 @@ cuando el registro del historial está activado.</value>
   <data name="FitSubject_PickOther" xml:space="preserve">
     <value>Elegir a otra persona</value>
   </data>
+  <data name="VideoFile_UsedRange" xml:space="preserve">
+    <value>Rango usado {0}</value>
+  </data>
 </root>

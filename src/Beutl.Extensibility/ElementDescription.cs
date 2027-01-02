@@ -151,6 +151,10 @@ public sealed record ElementDescription
     // Nobody chose the layer, so it moves past locks that only show once its length and the layers it takes are known.
     internal bool SkipsLockedLayers { get; init; }
 
+    // The part of a video file that is used, for its picture and its sound, with the frames of the file it was chosen in.
+    // Null for all of it.
+    internal (Beutl.Media.TimeRange Time, int FrameCount, Rational FrameRate)? SourceRange { get; init; }
+
     /// <summary>
     /// Resolves the element name: the explicit <see cref="Name"/> when set, otherwise the
     /// localized display name of <paramref name="fallbackType"/>.

@@ -21,6 +21,7 @@ public sealed partial class FileBrowserTabViewModel
 
     private void InitializePreviews()
     {
+        InitializeVideoPreview();
         // What is heard has its button on the page.
         Observable.Merge(
                 RootPath.Skip(1).Select(_ => 0),
@@ -133,6 +134,8 @@ public sealed partial class FileBrowserTabViewModel
         // Another tab can play it too.
         if (_editorContext.GetService<ISoundFilePlayer>() is { } player)
             await player.StopAsync(IsAffected);
+        if (VideoPreview is { } preview)
+            await preview.CloseAsync(IsAffected);
         await _closing;
         if (OperatingSystem.IsWindows())
         {

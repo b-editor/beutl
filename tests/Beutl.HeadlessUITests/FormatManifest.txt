@@ -1820,6 +1820,7 @@ Beutl.Utilities
   numbers
   AddAtPlayhead = 0
   OpenWithDefaultApp = 1
+  Preview = 2
 [Beutl.Configuration]:FrameCacheConfigColorType
   numbers
   RGBA = 0
@@ -2773,6 +2774,8 @@ Beutl.Utilities
   id: Beutl.Services.PrimitiveImpls.TimelineTabExtension
 [Beutl].Services.PrimitiveImpls:MobilePreviewTabExtension
   id: Beutl.Services.PrimitiveImpls.MobilePreviewTabExtension
+[Beutl].Services.PrimitiveImpls:VideoFilePreviewTabExtension
+  id: Beutl.Services.PrimitiveImpls.VideoFilePreviewTabExtension
 
 ## Keymap
 # keymap.json: the id of every context command of every ViewExtension.

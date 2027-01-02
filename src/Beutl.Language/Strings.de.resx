@@ -5592,4 +5592,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="FitSubject_PickOther" xml:space="preserve">
     <value>Andere Person wählen</value>
   </data>
+  <data name="VideoFile_UsedRange" xml:space="preserve">
+    <value>Verwendeter Bereich {0}</value>
+  </data>
 </root>

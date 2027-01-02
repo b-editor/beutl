@@ -547,6 +547,11 @@ public sealed partial class EditViewModel
             // Player を破棄する前にイベント購読を外し、Subject 破棄後の OnNext を抑止する。
             Cleanup(DisposeCommandStateNotifier);
             Cleanup(DockHost.Dispose);
+            if (GetService(typeof(VideoFilePreviewHost)) is VideoFilePreviewHost preview)
+            {
+                Cleanup(preview.Dispose);
+                await CleanupAsync(() => new ValueTask(preview.WhenClosedAsync()));
+            }
             // Retire and cancel UI-initiated element operations before waiting for handler leases.
             // Awaiting yields the UI thread so cancellation continuations can release those leases.
             await CleanupAsync(_elementAdder.DisposeAsync);

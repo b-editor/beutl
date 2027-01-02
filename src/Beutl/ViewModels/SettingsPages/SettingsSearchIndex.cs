@@ -112,7 +112,7 @@ internal static class SettingsSearchIndex
             .. Section(Strings.FileBrowser,
                 new SettingsSearchRow(SettingsStrings.FileDoubleClickAction, SettingsStrings.FileDoubleClickAction_Description)
                 {
-                    Choices = [Strings.Library_AddAtPlayhead, Strings.FileBrowser_OpenWithDefaultApp],
+                    Choices = [Strings.Library_AddAtPlayhead, Strings.FileBrowser_OpenWithDefaultApp, Strings.Preview],
                 }),
             .. Section(Strings.Project,
                 new(SettingsStrings.DefaultProjectDirectory, SettingsStrings.DefaultProjectDirectory_Description) { ThisEnvironmentOnly = true },

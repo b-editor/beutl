@@ -224,7 +224,7 @@ public sealed partial class EditorConfig : ConfigurationBase
 
     // A file that cannot go on the timeline is opened in its app either way.
     [SyncScope(SettingSyncScope.Shared)]
-    public IProperty<FileDoubleClickAction> FileDoubleClickAction { get; } = Property.CreateValue(Configuration.FileDoubleClickAction.AddAtPlayhead);
+    public IProperty<FileDoubleClickAction> FileDoubleClickAction { get; } = Property.CreateValue(Configuration.FileDoubleClickAction.Preview);
 
     // How the preview and the timeline write times. Timecode tells the frame, which an editor works in.
     [SyncScope(SettingSyncScope.Shared)]

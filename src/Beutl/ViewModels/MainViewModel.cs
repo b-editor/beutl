@@ -104,6 +104,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
         ExitPrompt = new RunningOutputsExitPrompt(_editorService);
         _editorService.PlaybackStarted = app.PauseOtherWindows;
+        if (AppServices.GetService<VideoFilePreviews>() is { } previews) previews.PauseOthers = app.PauseForVideoFile;
         _editorService.FrameCacheBudget = app.FrameCacheBudget;
         _editorService.FrameStoreFactory = () => app.FrameStore;
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
