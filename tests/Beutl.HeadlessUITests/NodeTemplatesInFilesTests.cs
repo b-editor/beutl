@@ -56,6 +56,16 @@ public sealed class NodeTemplatesInFilesTests
             string templates = BeutlEnvironment.GetTemplatesDirectoryPath();
             browser.RootPath.Value = templates;
             await HeadlessTestHelpers.WaitUntilAsync(() => Listed(Folder));
+
+            // The first one is saved while the templates show.
+            Directory.Move(Folder, Folder + ".away");
+            browser.Refresh();
+            Assert.That(Listed(Folder), Is.False);
+            GroupNodeTemplates.Default.Save(new GroupNode(), _name + " first");
+            Assert.That(Listed(Folder), Is.True);
+            Directory.Delete(Folder, recursive: true);
+            Directory.Move(Folder + ".away", Folder);
+
             HeadlessCapture.SaveIfRequested(window, nameof(NodeTemplatesInFilesTests), "templates");
             FileSystemItemViewModel folder = browser.Items.Single(item => item.FullPath == Folder);
             FAMenuFlyout menu = view.CreateFileMenu(browser, folder, Entry(Folder));
@@ -134,8 +144,8 @@ public sealed class NodeTemplatesInFilesTests
             HeadlessTestHelpers.Render(3);
             using var thumbnails = new FileThumbnailService(TestShell.Decoders, TestShell.Templates);
             using var item = new FileSystemItemViewModel(thumbnails, _template.FilePath, isDirectory: false);
-            using DataTransfer data = await FileItemDragBehavior.CreateDragDataAsync(window.StorageProvider, [item]);
-            Assert.That(data.Formats, Is.EqualTo(new DataFormat[] { BeutlDataFormats.GroupNodeTemplate }), "the timeline takes files");
+            using DataTransfer data = await FileItemDragBehavior.CreateDragDataAsync(window.StorageProvider, [item, item]);
+            Assert.That(data.Formats, Is.All.EqualTo(BeutlDataFormats.GroupNodeTemplate), "the timeline takes files");
 
             var enter = new DragEventArgs(DragDrop.DragEnterEvent, data, view, new Point(300, 200), KeyModifiers.None);
             view.RaiseEvent(enter);
@@ -143,9 +153,10 @@ public sealed class NodeTemplatesInFilesTests
             view.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, view, new Point(300, 200), KeyModifiers.None));
             HeadlessTestHelpers.Render(2);
 
-            GroupNode added = graph.Nodes.OfType<GroupNode>().Single();
-            Assert.That(added.Group.Value.Nodes.Single(), Is.TypeOf<TimeNode>());
-            Assert.That(added.Position.Value.X, Is.LessThan(300).And.GreaterThan(0), "its top edge is under the pointer");
+            GroupNode[] added = [.. graph.Nodes.OfType<GroupNode>()];
+            Assert.That(added.Select(node => node.Group.Value.Nodes.Single()), Is.All.TypeOf<TimeNode>());
+            Assert.That(added[0].Position.Value.X, Is.LessThan(300).And.GreaterThan(0), "its top edge is under the pointer");
+            Assert.That(added.Select(node => node.Position.Value.Y - added[0].Position.Value.Y), Is.EqualTo(new[] { 0d, 24d }));
             editor.HistoryManager.Undo();
             Assert.That(graph.Nodes, Is.Empty);
         }

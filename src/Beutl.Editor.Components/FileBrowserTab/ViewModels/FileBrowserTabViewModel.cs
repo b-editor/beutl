@@ -6,6 +6,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,6 +75,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         _thumbnails.Decoders.DecodersChanged += OnDecodersChanged;
         PackageDisplayNames.Default.Changed += OnPackageDisplayNamesChanged;
+        GroupNodeTemplates.Default.Saved += OnNodeTemplateSaved;
 
         _directoryWatcher.Changed += OnWatchedDirectoryChanged;
         _directoryWatcher.EntriesChanged += RefreshChangedEntries;
@@ -105,6 +107,16 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         // The wide layout has the favorites beside a folder too.
         _favoritesManager.RefreshFavoriteItems(preserveExisting: true);
         RemoveDisposedSelections();
+    }
+
+    // Its folder comes up with the first template, and is not in the folder that is watched.
+    private void OnNodeTemplateSaved(object? sender, EventArgs e)
+    {
+        if (!_disposed && !string.IsNullOrEmpty(RootPath.Value) && NodeTemplateFolder.FindIn(RootPath.Value) is not null)
+        {
+            ReconcileCurrentView();
+            SearchFolderAgain();
+        }
     }
 
     private void OnWatchedDirectoryChanged()
@@ -557,6 +569,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         CloseStorageBrowser();
         _thumbnails.Decoders.DecodersChanged -= OnDecodersChanged;
         PackageDisplayNames.Default.Changed -= OnPackageDisplayNamesChanged;
+        GroupNodeTemplates.Default.Saved -= OnNodeTemplateSaved;
         StopFollowingPlaces();
         DisposeUse();
         _mediaSearcher.Dispose();

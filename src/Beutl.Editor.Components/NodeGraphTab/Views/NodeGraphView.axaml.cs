@@ -136,13 +136,9 @@ public partial class NodeGraphView : UserControl
         if (DataContext is not NodeGraphViewModel { CanEdit.Value: true } viewModel) return;
 
         Point pointer = e.GetPosition(canvas);
-        foreach (string template in e.DataTransfer.TryGetValues(BeutlDataFormats.GroupNodeTemplate) ?? [])
-        {
-            viewModel.AddTemplateUnderPointer(template, pointer);
-            pointer += new Point(24, 24);
-        }
-
-        if (e.DataTransfer.TryGetValue(BeutlDataFormats.GraphNode) is { } typeName
+        if (e.DataTransfer.TryGetValues(BeutlDataFormats.GroupNodeTemplate) is { Length: > 0 } templates)
+            viewModel.AddTemplatesUnderPointer(templates, pointer);
+        else if (e.DataTransfer.TryGetValue(BeutlDataFormats.GraphNode) is { } typeName
             && TypeFormat.ToType(typeName) is { } item)
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);

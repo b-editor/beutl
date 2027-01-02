@@ -145,15 +145,6 @@ public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
 
     /// <summary>Adds a copy of a saved group at <paramref name="point"/>.</summary>
     public bool AddTemplate(Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate template, Point point)
-        => AddTemplate(template, _ => point);
-
-    // As AddNodeUnderPointer.
-    internal bool AddTemplateUnderPointer(string filePath, Point pointer)
-        => AddTemplate(
-            new Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate(Path.GetFileNameWithoutExtension(filePath), filePath),
-            group => UnderPointer(group, pointer));
-
-    private bool AddTemplate(Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate template, Func<GraphNode, Point> place)
     {
         if (Templates.Instantiate(template) is not { } group)
         {
@@ -162,9 +153,34 @@ public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
         }
 
         TemplateError.Value = null;
-        Point point = place(group);
         return EditorContext.GetRequiredService<INodeGraphMutationService>()
             .AddNode(NodeGraph, group, point.X, point.Y);
+    }
+
+    // As AddNodeUnderPointer, each one a little further than the one before, and as one step.
+    internal void AddTemplatesUnderPointer(IEnumerable<string> filePaths, Point pointer)
+    {
+        var copy = new GraphModel();
+        string? error = null;
+        foreach (string path in filePaths)
+        {
+            if (Templates.Instantiate(new Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate(Path.GetFileNameWithoutExtension(path), path)) is not { } group)
+            {
+                error = NodeGraphStrings.Template_LoadFailed;
+                continue;
+            }
+
+            Point place = UnderPointer(group, pointer);
+            group.Position.Value = (place.X, place.Y);
+            copy.Nodes.Add(group);
+            pointer += new Point(24, 24);
+        }
+
+        TemplateError.Value = error;
+        if (copy.Nodes.Count == 0) return;
+
+        var corner = new Point(copy.Nodes.Min(node => node.Position.Value.X), copy.Nodes.Min(node => node.Position.Value.Y));
+        Add(copy, corner, default, CommandNames.AddNode);
     }
 
     public void AddNodePort(Type type, Point point)

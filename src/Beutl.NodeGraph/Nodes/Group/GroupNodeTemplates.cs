@@ -22,6 +22,8 @@ public sealed class GroupNodeTemplates(string directory)
 
     public string Directory { get; } = directory;
 
+    internal event EventHandler? Saved;
+
     public IReadOnlyList<GroupNodeTemplate> List()
     {
         if (!System.IO.Directory.Exists(Directory))
@@ -45,6 +47,7 @@ public sealed class GroupNodeTemplates(string directory)
         System.IO.Directory.CreateDirectory(Directory);
         string path = UniquePath(name);
         File.WriteAllText(path, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        Saved?.Invoke(this, EventArgs.Empty);
         return new GroupNodeTemplate(Path.GetFileNameWithoutExtension(path), path);
     }
 
