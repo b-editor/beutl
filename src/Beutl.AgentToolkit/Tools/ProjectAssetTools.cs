@@ -11,7 +11,7 @@ namespace Beutl.AgentToolkit.Tools;
 
 public sealed record ProjectAssetEntry(
     string Path, string Kind, long SizeBytes, bool IsInsideProject, IReadOnlyList<Guid> ElementIds,
-    IReadOnlyList<string> Files, string? BlockingIssue, string? RestoreIssue);
+    IReadOnlyList<string> Files, string? BlockingIssue, string? RestoreIssue, string? DeleteIssue = null);
 
 public sealed record InspectProjectAssetsResponse(
     IReadOnlyList<ProjectAssetEntry> External, IReadOnlyList<ProjectAssetEntry> Unused,
@@ -32,7 +32,7 @@ public sealed class ProjectAssetTools(
     private readonly ProjectAssetService _assets = new(decoders);
 
     [McpServerTool(Name = "inspect_project_assets", ReadOnly = true)]
-    [Description("Lists the project's external, unused and quarantined assets as in Project Assets, plus referenced assets inside the project. Includes file paths, kinds, sizes in bytes, element IDs and issues that block organizing.")]
+    [Description("Lists the project's external, unused and quarantined assets as in Project Assets, plus referenced assets inside the project. Includes file paths, kinds, sizes in bytes, element IDs and issues that block organizing. DeleteIssue blocks only deleting a quarantined file, which can still be restored.")]
     public ValueTask<ToolResult<InspectProjectAssetsResponse>> InspectProjectAssets(
         [Description(SceneDescription)] string? sceneId = null, CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
@@ -175,5 +175,5 @@ public sealed class ProjectAssetTools(
 
     private static ProjectAssetEntry Describe(ProjectAssetService.AssetInfo asset)
         => new(asset.Item.Path, asset.Kind, asset.Item.Size, asset.IsInsideProject, asset.ElementIds,
-            [.. asset.Item.Files.Select(file => file.Path)], asset.Item.BlockingIssue?.ToString(), asset.Item.RestoreIssue?.ToString());
+            [.. asset.Item.Files.Select(file => file.Path)], asset.Item.BlockingIssue?.ToString(), asset.Item.RestoreIssue?.ToString(), asset.Item.DeleteIssue?.ToString());
 }
