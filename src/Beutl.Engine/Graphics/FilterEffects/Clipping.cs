@@ -87,6 +87,13 @@ public sealed partial class Clipping : FilterEffect
             Thickness thickness = originalThickness;
             var target = context.Targets[i];
             float w = context.WorkingScale;
+            if (target.CompleteBounds is { } complete && ReadsInPlace(originalThickness, autoCenter, data.autoClip))
+            {
+                if (!TryClipPart(context, i, target, complete, thickness, w))
+                    i--;
+                continue;
+            }
+
             if (identities != null)
             {
                 // Detected in device px, and not again while the renderer can tell the target holds what it held.
@@ -154,6 +161,77 @@ public sealed partial class Clipping : FilterEffect
         data.edges.Trim(data.autoClip ? count : 0);
     }
 
+    /// <summary>
+    /// Clips a target that holds only the part of a value the request needs, as the whole value would be clipped: the
+    /// margins are counted from the edges of the value, not from those of the part.
+    /// </summary>
+    /// <returns><see langword="false"/> when nothing of the value is left and the target was removed.</returns>
+    private static bool TryClipPart(
+        CustomFilterEffectContext context, int index, EffectTarget part, Rect complete, Thickness thickness, float w)
+    {
+        // The flush laid the part on whole pixels when it knows where the content lies in it. The whole value would have
+        // been laid on the same pixels.
+        Rect laidOut = complete;
+        if (part.ContentBounds is not null)
+        {
+            Vector offset = part.Allocation.DeviceGridOffset;
+            laidOut = CustomFilterEffectContext.DeviceBufferBounds(complete.Translate(offset), w)
+                .ToRect(w)
+                .Translate(-offset);
+        }
+
+        Size size = laidOut.Size.Deflate(thickness);
+        if (size.Width == 0 || size.Height == 0)
+        {
+            context.Targets.RemoveAt(index);
+            return false;
+        }
+
+        var clipped = new Rect(
+            new Point(laidOut.X + ToWholePixel(thickness.Left, w), laidOut.Y + ToWholePixel(thickness.Top, w)),
+            size);
+        Rect bounds = clipped.Intersect(part.Bounds);
+        bool holdsContent = bounds.Width > 0 && bounds.Height > 0;
+        if (!holdsContent)
+        {
+            // The part lies in the margins. It still stands for the rest of the value, so a clear corner replaces it.
+            bounds = new Rect(
+                clipped.Position, new Size(MathF.Min(1 / w, clipped.Width), MathF.Min(1 / w, clipped.Height)));
+        }
+
+        EffectTarget newTarget = context.CreateTarget(bounds, part);
+        if (newTarget.IsEmpty)
+        {
+            newTarget.Dispose();
+            return true;
+        }
+
+        using (ImmediateCanvas canvas = context.Open(newTarget))
+        using (canvas.PushDeviceSpace())
+        {
+            canvas.Clear();
+            if (holdsContent)
+            {
+                canvas.DrawRenderTarget(part.RenderTarget!, new Point(
+                    MathF.Round((part.Bounds.X - bounds.X) * w), MathF.Round((part.Bounds.Y - bounds.Y) * w)));
+            }
+        }
+
+        // An edge the clipping leaves alone goes back to the content's own, as the executor puts the whole value's back.
+        Rect restored = new FilterEffectExecutor.AlignedPlacement([new(complete, laidOut)]).Restore(clipped);
+        if (restored != clipped)
+            newTarget.ContentBounds = bounds.Intersect(restored);
+        newTarget.CompleteBounds = restored;
+        newTarget.HasOwnCompleteBounds = true;
+        context.Targets[index] = newTarget;
+        return true;
+    }
+
+    // Whether clipping moves nothing and only takes away, so that each pixel it draws is the one it reads.
+    private static bool ReadsInPlace(Thickness thickness, bool autoCenter, bool autoClip)
+        => !autoCenter && !autoClip
+           && thickness is { Left: >= 0, Top: >= 0, Right: >= 0, Bottom: >= 0 };
+
     // The start of the device pixel that a cut falls in. A margin counted in device pixels can come back from logical units
     // just under the whole number it was, and is still that pixel.
     private static float ToWholePixel(float cut, float w)
@@ -178,7 +256,10 @@ public sealed partial class Clipping : FilterEffect
             if (AutoClip)
                 options |= CustomFilterEffectOptions.ReusesWorkForUnchangedInput;
 
-            context.CustomEffect((thickness, AutoCenter, AutoClip, _edges), Apply, TransformBounds, options);
+            // Content can reach far past the frame, as particles that fell out of it do. Clipping in place asks for no more
+            // of it than the frame shows, and a pixel for rounding.
+            context.CustomEffect((thickness, AutoCenter, AutoClip, _edges), Apply, TransformBounds, options,
+                ReadsInPlace(thickness, AutoCenter, AutoClip) ? static (_, output) => output.Inflate(1) : null);
         }
 
         partial void PostDispose(bool disposing) => _edges.Dispose();

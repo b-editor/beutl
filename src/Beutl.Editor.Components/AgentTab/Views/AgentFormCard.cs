@@ -74,7 +74,7 @@ internal sealed class AgentFormCard : Border
         {
             _loading = new CancellationTokenSource();
             CancellationToken ct = _loading.Token;
-            ImagesLoaded = Task.WhenAll(_editors.Select(editor => editor.LoadImagesAsync(_services.ProjectDirectory, ct)));
+            ImagesLoaded = Task.WhenAll(_editors.Select(editor => editor.LoadImagesAsync(_services.ProjectDirectory, ct, _services.MovedFiles)));
         }
     }
 

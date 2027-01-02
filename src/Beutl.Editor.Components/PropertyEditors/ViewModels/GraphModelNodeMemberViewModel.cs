@@ -80,6 +80,7 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
             .Select(conn => _graphModel.AllConnections.FirstOrDefault(a => a.Id.Value == conn.Id))
             .Where(a => a != null)
             .ToArray()!;
+        _graphModel.DisconnectOuterPorts(GraphNode);
         foreach (Connection connection in allConnections)
         {
             _graphModel.Disconnect(connection);

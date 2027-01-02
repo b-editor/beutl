@@ -19,7 +19,8 @@ public sealed partial class Reconciler
     private const string LockHint = "Agents can lock elements and layers but cannot unlock them.";
 
     // Agent edits follow the editor's locks (Scene.IsElementLockedByUser): a locked element, or one on a
-    // locked layer or in a locked group, cannot change, and nothing may be placed on a locked layer;
+    // locked layer or in a locked group, cannot change, and nothing may be placed on a locked layer
+    // or in a locked group;
     // locking is allowed, unlocking is not. An element that could not be fully loaded may only be deleted
     // or repaired, as in the editor.
     // Elements and layers are matched by Id, not by change path, because the diff keeps the caller's key spelling.
@@ -48,7 +49,8 @@ public sealed partial class Reconciler
                            ?? FindElementPlacedOverLockedElement(scene, sandbox, lockedElements)
                            ?? FindRestackedLockedElement(scene, sandbox, lockedElements)
                            ?? FindUnlockedLayer(scene, sandbox, lockedLayers)
-                           ?? FindElementPlacedOnLockedLayer(scene, sandbox);
+                           ?? FindElementPlacedOnLockedLayer(scene, sandbox)
+                           ?? FindElementPlacedInLockedGroup(scene, sandbox);
         if (error is not null)
         {
             throw new ReconcileException(error);
@@ -490,6 +492,32 @@ public sealed partial class Reconciler
                     $"Layer {placed.ZIndex.Value} is locked, so element {DescribeElement(placed)} cannot be placed on it.",
                     ElementTarget(placed),
                     $"Use an unlocked layer (ZIndex), or ask the user to unlock layer {placed.ZIndex.Value} in the timeline. {LockHint}");
+            }
+        }
+
+        return null;
+    }
+
+    // The groups are asked as they were before the edit: what they held cannot change, and an edit may still lock a group
+    // together with what it holds.
+    private static ToolError? FindElementPlacedInLockedGroup(Scene scene, Scene sandbox)
+    {
+        if (!scene.GroupElements.Any(group => group.Element.IsLocked.Value))
+        {
+            return null;
+        }
+
+        Dictionary<Guid, (int Index, Element Element)> current = IndexElementsById(scene.Children);
+        foreach (Element placed in sandbox.Children)
+        {
+            if (scene.IsInLockedGroup(placed)
+                && !(current.TryGetValue(placed.Id.Value, out (int Index, Element Element) before) && scene.IsInLockedGroup(before.Element)))
+            {
+                return new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"Element {DescribeElement(placed)} would be placed in a locked group on layer {placed.ZIndex.Value}.",
+                    ElementTarget(placed),
+                    $"Place it at another time or on a layer outside the group, or ask the user to unlock the group in the timeline. {LockHint}");
             }
         }
 

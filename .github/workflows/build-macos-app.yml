@@ -36,6 +36,9 @@ on:
       SIGNING_IDENTITY:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   build-app-bundle:
     runs-on: macos-latest
@@ -114,33 +117,58 @@ jobs:
           cat asset_metadata.json
 
       - name: Install Developer ID certificate
+        env:
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
+          CERTIFICATES_P12_PASSWORD: ${{ secrets.CERTIFICATES_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           # Set up the keychain
-          security create-keychain -p "${{ secrets.KEYCHAIN_PASSWORD }}" build.keychain
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security default-keychain -s build.keychain
-          security unlock-keychain -p "${{ secrets.KEYCHAIN_PASSWORD }}" build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
 
           # Import the certificate
-          echo "${{ secrets.CERTIFICATES_P12 }}" | base64 --decode > certificates.p12
-          security import certificates.p12 -k build.keychain -P "${{ secrets.CERTIFICATES_P12_PASSWORD }}" -T /usr/bin/codesign
+          (umask 077 && printf '%s' "$CERTIFICATES_P12" | base64 --decode > certificates.p12)
+          security import certificates.p12 -k build.keychain -P "$CERTIFICATES_P12_PASSWORD" -T /usr/bin/codesign
+          rm -f certificates.p12
 
           # Allow codesign to access keychain
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${{ secrets.KEYCHAIN_PASSWORD}}" build.keychain
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
 
           # Store the credential in the keychain
-          xcrun notarytool store-credentials "AC_PASSWORD" --apple-id "${{ secrets.APPLE_ID }}" --team-id ${{ secrets.TEAM_ID }} --password "${{ secrets.APPLE_APP_PASSWORD }}"
+          xcrun notarytool store-credentials "AC_PASSWORD" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD"
 
       - name: Code sign
+        shell: bash
         env:
           APP_NAME: output/AppBundle/Beutl.app
           ENTITLEMENTS: build/AppEntitlements.entitlements
           SIGNING_IDENTITY: ${{ secrets.SIGNING_IDENTITY }}
         run: |
-          find "$APP_NAME/Contents/MacOS/"|while read fname; do
-            if [[ -f $fname ]]; then
-              echo "[INFO] Signing $fname"
-              codesign --deep --force --timestamp --options=runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" "$fname"
+          # Sign nested files bottom-up without deprecated --deep. macOS treats every file under
+          # Contents/MacOS/ as code during verification, so non-executables (dylibs, .dll, .json, .mjs)
+          # are still signed, but only Mach-O executables receive the app entitlements.
+          find "$APP_NAME/Contents/MacOS" -type f -print0 | while IFS= read -r -d '' fname; do
+            if [[ "$fname" == "$APP_NAME/Contents/MacOS/Beutl" ]]; then
+              continue
             fi
+            file_type=$(file -b "$fname")
+            case "$file_type" in
+              *Mach-O*executable*)
+                echo "[INFO] Signing executable $fname"
+                codesign --force --timestamp --options=runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" "$fname"
+                ;;
+              *)
+                echo "[INFO] Signing $fname"
+                codesign --force --timestamp --options=runtime --sign "$SIGNING_IDENTITY" "$fname"
+                ;;
+            esac
           done
 
           # The Dock loads the Dock tile plug-in, not Beutl, so it is signed as a bundle of its own, without the
@@ -149,13 +177,16 @@ jobs:
           echo "[INFO] Signing $DOCK_TILE"
           codesign --force --timestamp --options=runtime --sign "$SIGNING_IDENTITY" "$DOCK_TILE"
 
-          echo "[INFO] Signing app file"
-
-          codesign --deep --force --timestamp --options=runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" "$APP_NAME"
+          echo "[INFO] Signing app bundle"
+          codesign --force --timestamp --options=runtime --entitlements "$ENTITLEMENTS" --sign "$SIGNING_IDENTITY" "$APP_NAME"
 
       - name: Verify
         run: |
           codesign --verify --deep --strict --verbose output/AppBundle/Beutl.app
+          if codesign -d --entitlements - --xml output/AppBundle/Beutl.app/Contents/PlugIns/BeutlDockTile.docktileplugin 2>/dev/null | grep -q '<key>'; then
+            echo "::error::BeutlDockTile.docktileplugin must not carry app entitlements."
+            exit 1
+          fi
 
       - name: Notarize app
         run: |
@@ -174,3 +205,9 @@ jobs:
         with:
           name: Beutl_${{ matrix.rid }}
           path: artifacts/Beutl.${{ matrix.rid }}.app.zip
+
+      - name: Clean up signing credentials
+        if: always()
+        run: |
+          rm -f certificates.p12
+          security delete-keychain build.keychain 2>/dev/null || true

@@ -31,10 +31,20 @@ internal sealed class ProjectFileWriteClipboardService(
         return await inner.CutAsync(scene, elements, ripple);
     }
 
-    public async Task<ElementPasteOutcome> PasteAsync(
+    public Task<ElementPasteOutcome> PasteAsync(
         Scene scene,
         MediaTime clickedFrame,
         int clickedLayer)
+        => PasteCoreAsync(scene, clickedFrame, clickedLayer, skipsLocks: false);
+
+    public Task<ElementPasteOutcome> PasteSkippingLocksAsync(Scene scene, MediaTime start, int layer)
+        => PasteCoreAsync(scene, start, layer, skipsLocks: true);
+
+    private async Task<ElementPasteOutcome> PasteCoreAsync(
+        Scene scene,
+        MediaTime clickedFrame,
+        int clickedLayer,
+        bool skipsLocks)
     {
         using IProjectFileWriteLease? fileWrite = await BeginWriteAsync(Strings.Paste);
         if (fileWrite is null)
@@ -42,7 +52,9 @@ internal sealed class ProjectFileWriteClipboardService(
             return ElementPasteOutcome.Empty;
         }
 
-        return await inner.PasteAsync(scene, clickedFrame, clickedLayer);
+        return skipsLocks
+            ? await inner.PasteSkippingLocksAsync(scene, clickedFrame, clickedLayer)
+            : await inner.PasteAsync(scene, clickedFrame, clickedLayer);
     }
 
     private async ValueTask<IProjectFileWriteLease?> BeginWriteAsync(string title)

@@ -285,8 +285,8 @@ internal sealed partial class ElementAdderImpl
                     new ElementSourcePreflightFailure("The element-set template holds no elements.")));
             }
 
-            // A request that stacks above the scene has nothing to avoid, and its layers are final only once it goes in.
-            GroupPlacement? found = description.StacksAboveScene
+            // A request that stacks above the scene, or whose layer nobody chose, has its final layers only once it goes in.
+            GroupPlacement? found = description.StacksAboveScene || (description.SkipsLockedLayers && description.Group is null)
                 ? ElementPlacementHelper.PlaceAt([.. set.Elements], description.Start, description.Layer)
                 : ElementPlacementHelper.FindFreePlacement(
                     context.Scene, [.. set.Elements], description.Start, description.Layer);

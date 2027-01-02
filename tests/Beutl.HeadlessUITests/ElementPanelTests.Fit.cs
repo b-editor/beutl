@@ -29,7 +29,7 @@ public sealed partial class ElementPanelTests
         foreach (Func<EngineObject> create in (Func<EngineObject>[])[() => new SourceImage(), () => new SourceVideo(), () => new SceneDrawable()])
         {
             using Panel_ panel = await Panel_.OpenAsync(create);
-            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(5));
+            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(4));
             Assert.That(panel.Placement.Fields[0], Is.InstanceOf<FrameFitEditorViewModel>());
 
             IPropertyEditorContext? revealed = null;

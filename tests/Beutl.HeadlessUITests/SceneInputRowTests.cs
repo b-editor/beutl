@@ -208,6 +208,8 @@ public sealed class SceneInputRowTests
         var (window, editor, sourceElement, source, targetElement, target, _, view) = host;
         sourceElement.Name.Value = "Source";
         editor.HistoryManager.Commit("test setup");
+        PropertyPair.Find(source.Width)!.SetKeepsSeparated(false);
+        PropertyPair.Find(target.Width)!.SetKeepsSeparated(false);
         HeadlessTestHelpers.Settle();
 
         Control sizeRow = await ScrollToEditorAsync(view, source.Width);
@@ -295,6 +297,9 @@ public sealed class SceneInputRowTests
     {
         using CrossElementHost host = await CrossElementHost.OpenAsync();
         var (_, editor, _, source, targetElement, target, _, view) = host;
+        PropertyPair.Find(source.Width)!.SetKeepsSeparated(false);
+        PropertyPair.Find(target.Width)!.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Settle();
         SceneInput input = await CreateInputFromRowAsync(editor, view, source.Width);
         editor.GetRequiredService<IEditorSelection>().Select(targetElement);
         HeadlessTestHelpers.Settle();

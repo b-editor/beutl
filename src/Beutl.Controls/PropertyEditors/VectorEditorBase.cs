@@ -110,6 +110,25 @@ public abstract class VectorEditorBase : PropertyEditor
 
     internal ITuple? HapticReferenceValues { get; set; }
 
+    // A control over the free room before the first number of a field.
+    internal Control? FieldAccessory
+    {
+        get;
+        set
+        {
+            field = value;
+            PlaceAccessory();
+        }
+    }
+
+    private void PlaceAccessory()
+    {
+        if (_fieldPanel is not null)
+            _fieldPanel.SetAccessory(FieldAccessory);
+        else if (_fieldBorder is not null && IsUniformValue && _textBoxes[0]?.Parent is PropertyFieldPanel panel)
+            panel.SetAccessory(FieldAccessory);
+    }
+
     // Whether the numbers are a place, so that a drag of a field's name moves it in two dimensions. That of any other name
     // changes all of the numbers alike.
     internal bool IsPoint
@@ -253,6 +272,7 @@ public abstract class VectorEditorBase : PropertyEditor
         LitNumbers = 0;
         UpdateJoins();
         UpdateNumberNames();
+        if (FieldAccessory is not null) PlaceAccessory();
 
         foreach (TextBox? textBox in _textBoxes)
         {

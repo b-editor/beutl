@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -261,7 +262,7 @@ public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
         json[nameof(Nodes)] = nodesJson;
 
         Matrix m = Matrix.Value;
-        json[nameof(Matrix)] = $"{m.M11},{m.M12},{m.M21},{m.M22},{m.M31},{m.M32}";
+        json[nameof(Matrix)] = string.Create(CultureInfo.InvariantCulture, $"{m.M11},{m.M12},{m.M21},{m.M22},{m.M31},{m.M32}");
     }
 
     public void ReadFromJson(JsonObject json)
@@ -275,10 +276,27 @@ public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
             }
         }
 
-        if (json.TryGetPropertyValue(nameof(Matrix), out JsonNode? mJson))
+        if (json[nameof(Matrix)] is JsonValue mJson && mJson.TryGetValue(out string? m) && TryParseMatrix(m, out Matrix matrix))
         {
-            string m = (string)mJson!;
-            Matrix.Value = Avalonia.Matrix.Parse(m);
+            Matrix.Value = matrix;
         }
+    }
+
+    // Earlier versions wrote the matrix in the user's culture, whose decimal commas make it unreadable.
+    private static bool TryParseMatrix(string text, out Matrix matrix)
+    {
+        matrix = Avalonia.Matrix.Identity;
+        string[] parts = text.Split(',');
+        if (parts.Length != 6) return false;
+
+        Span<double> v = stackalloc double[6];
+        for (int i = 0; i < 6; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || !double.IsFinite(v[i]))
+                return false;
+        }
+
+        matrix = new Matrix(v[0], v[1], v[2], v[3], v[4], v[5]);
+        return true;
     }
 }

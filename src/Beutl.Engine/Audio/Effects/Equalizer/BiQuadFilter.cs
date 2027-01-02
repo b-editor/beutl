@@ -78,7 +78,9 @@ public sealed class BiQuadFilter
         BiQuadFilterType type, float frequency, float q, float gainDb, int sampleRate,
         out float b0Out, out float b1Out, out float b2Out, out float a1Out, out float a2Out)
     {
-        frequency = Math.Clamp(frequency, 20f, sampleRate / 2f - 1f);
+        // Closer to the Nyquist frequency, single-precision coefficients lose their stability margin. The 20 kHz top
+        // of an equalizer band stays below this limit at 44.1 kHz and above.
+        frequency = Math.Clamp(frequency, 20f, Math.Max(20f, sampleRate * 0.49f));
         q = Math.Max(q, 0.1f);
 
         // Normalized angular frequency

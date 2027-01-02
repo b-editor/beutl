@@ -1196,7 +1196,7 @@
     <value>Tempistica degli aggiornamenti</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Gli aggiornamenti automatici hanno effetto prima dell'apertura di un progetto al successivo avvio.</value>
+    <value>Gli aggiornamenti automatici hanno effetto all'avvio di Beutl, prima dell'apertura di un progetto.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Solo notifica</value>

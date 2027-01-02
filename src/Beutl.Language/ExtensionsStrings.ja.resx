@@ -139,6 +139,12 @@ URLが不審な場合、開かないことをお勧めします。</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>拡張機能を自動更新しました</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>拡張機能の更新の準備ができました</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Beutlを再起動すると、ダウンロード済みの拡張機能の更新（{0}件）を適用します。再起動しない場合は、次回起動時に適用します。</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>'{0}'をアンインストールしました。</value>
   </data>

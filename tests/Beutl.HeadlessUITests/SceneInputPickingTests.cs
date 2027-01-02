@@ -111,6 +111,8 @@ public sealed class SceneInputPickingTests
     {
         using PickingHost host = await PickingHost.OpenAsync(() => new RectShape());
         var shape = (RectShape)host.SourceObject;
+        Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.Find(shape.Width)!.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Settle();
         int before = host.Editor.HistoryManager.UndoCount;
 
         await ClickAddInputAsync(host);
@@ -129,6 +131,42 @@ public sealed class SceneInputPickingTests
             Assert.That(host.Editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
             Assert.That(Selection(host.Editor).IsSelectingLinkTarget.Value, Is.True);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task An_unused_side_of_a_size_is_no_choice()
+    {
+        using PickingHost host = await PickingHost.OpenAsync(() => new Beutl.Graphics.Particles.ParticleEmitter
+        {
+            EmitterShape = { Value = Beutl.Graphics.Particles.EmitterShape.Line },
+        });
+        var emitter = (Beutl.Graphics.Particles.ParticleEmitter)host.SourceObject;
+        using var choices = new Beutl.Editor.Components.SceneInputs.ViewModels.SceneInputChoicesViewModel(host.Editor, host.SourceElement, emitter);
+        IProperty[] offered = [.. choices.Frequent.Concat(choices.Others).SelectMany(choice => choice.Properties)];
+        Assert.That(offered, Has.Member(emitter.EmitterWidth).And.No.Member(emitter.EmitterHeight));
+    }
+
+    [AvaloniaTest]
+    public async Task A_separated_size_that_one_input_drives_offers_no_choice_for_each_side()
+    {
+        using PickingHost host = await PickingHost.OpenAsync(() => new RectShape());
+        var shape = (RectShape)host.SourceObject;
+        Assert.That(Offered(), Has.Member(shape.Width));
+        var pair = Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.Find(shape.Width)!;
+        pair.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Settle();
+        await ClickAddInputAsync(host);
+        await ClickRowAsync(host, shape.Width);
+        pair.SetKeepsSeparated(true);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(Offered(), Has.No.Member(shape.Width).And.No.Member(shape.Height));
+
+        IProperty[] Offered()
+        {
+            using var choices = new Beutl.Editor.Components.SceneInputs.ViewModels.SceneInputChoicesViewModel(host.Editor, host.SourceElement, shape);
+            return [.. choices.Frequent.Concat(choices.Others).SelectMany(choice => choice.Properties)];
+        }
     }
 
     [AvaloniaTest]

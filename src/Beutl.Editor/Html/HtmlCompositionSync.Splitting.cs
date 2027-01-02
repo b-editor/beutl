@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -21,7 +22,8 @@ internal sealed record HtmlCompositionSplit(Element Page, string Path, IReadOnly
 /// <param name="Name">The name of the element.</param>
 /// <param name="Layer">The layer, counted from the layer of the page element.</param>
 /// <param name="Range">The time it plays, which is the time the composition gives the clip.</param>
-internal readonly record struct HtmlSplitPlacement(string ClipId, string Name, int Layer, TimeRange Range);
+/// <param name="Output">What the element will show or play.</param>
+internal readonly record struct HtmlSplitPlacement(string ClipId, string Name, int Layer, TimeRange Range, FlowInputKind Output);
 
 /// <summary>Where the elements that a split would make are put, before any of them is made.</summary>
 /// <param name="Path">The file of the composition.</param>
@@ -161,7 +163,8 @@ internal sealed partial class HtmlCompositionSync
                         item.ClipId,
                         item.ElementName,
                         pageLayer + item.Layer,
-                        new TimeRange(item.Start, item.Length))),
+                        new TimeRange(item.Start, item.Length),
+                        HtmlCompositionElements.GetOutputKinds(found.Plan, item))),
             ]);
     }
 

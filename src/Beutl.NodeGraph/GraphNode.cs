@@ -105,6 +105,9 @@ public abstract partial class GraphNode : EngineObject
 
     internal void RemoveNestedInputPorts(IEnumerable<INestedInputPort> ports) => _nestedInputPorts.RemoveAll(ports);
 
+    // Also inside the serialization scope of an outer graph.
+    internal void SynchronizeNestedPortsNow() => _nestedPortManager.EnsureSynchronized(force: true);
+
     /// <summary>Root members come first, retaining the indices used by group-node resources.</summary>
     public IEnumerable<INodeMember> EnumerateMembers()
     {

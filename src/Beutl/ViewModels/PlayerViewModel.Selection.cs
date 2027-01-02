@@ -95,7 +95,7 @@ public partial class PlayerViewModel
         Element[] sources = [.. _editorSelection.GetTargetElements(scene)
             .Where(element => ElementDuplicateService.IsEligibleSource(scene, element))];
         if (sources.Length == 0) return;
-        if (ElementPlacementHelper.FindFreeLayer(scene, sources, sources.Max(element => element.ZIndex.Value) + 1) is not { } layer)
+        if (ElementPlacementHelper.FindLayerBesideSources(scene, sources) is not { } layer)
         {
             notifications.ShowError(Strings.Duplicate_Failed, string.Empty);
             return;

@@ -92,61 +92,38 @@ public class AnimatedImageReader : MediaReader
         }
 
         var bitmap = RenderBitmap(detectedFrame);
-        var disposalMethod = _frameInfo[detectedFrame].DisposalMethod;
         // 古いキャッシュは新しいフレームで上書きする前に必ず Dispose する。
         // 抜けていると進むたびに数 MB の SKBitmap がリークする。
         _lastFrame?.Dispose();
-        if (disposalMethod != SKCodecAnimationDisposalMethod.RestoreBackgroundColor)
-        {
-            _lastFrame = new Frame(bitmap, detectedFrame);
-        }
-        else
-        {
-            _lastFrame = null;
-        }
+        _lastFrame = new Frame(bitmap, detectedFrame);
 
         image = Ref<Bitmap>.Create(Bitmap.FromFixedLayout(bitmap.Copy()));
         return true;
     }
 
+    // The codec returns each frame composed over the frames it depends on, so one decode gives the whole picture.
     private SKBitmap RenderBitmap(int index)
     {
         if (index < 0 || index >= _frameCount)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        var stack = new Stack<(SKCodecFrameInfo, int)>();
-        for (int i = index; i >= 0; i--)
-        {
-            var info = _frameInfo[i];
-            if (i != index && info.DisposalMethod == SKCodecAnimationDisposalMethod.RestoreBackgroundColor)
-                break;
+        SKImageInfo info = _codec!.Info;
+        if (info.AlphaType == SKAlphaType.Unpremul)
+            info = info.WithAlphaType(SKAlphaType.Premul);
 
-            stack.Push((info, i));
-            if (_lastFrame?.Index == i)
-                break;
+        int required = _frameInfo[index].RequiredFrame;
+        bool reuse = _lastFrame is { } cached && required >= 0 && cached.Index >= required && cached.Index < index
+            && _frameInfo[cached.Index].DisposalMethod != SKCodecAnimationDisposalMethod.RestorePrevious;
+        SKBitmap bitmap = reuse ? _lastFrame!.Bitmap.Copy() : new SKBitmap(info);
+        var options = reuse ? new SKCodecOptions(index, _lastFrame!.Index) : new SKCodecOptions(index);
+        SKCodecResult result = _codec.GetPixels(bitmap.Info, bitmap.GetPixels(), options);
+        if (result != SKCodecResult.Success)
+        {
+            bitmap.Dispose();
+            throw new Exception($"Failed to decode frame {index}: {result}");
         }
 
-        var frameBitmap = new SKBitmap(_codec!.Info);
-        using var canvas = new SKCanvas(frameBitmap);
-        foreach ((SKCodecFrameInfo info, int i) in stack)
-        {
-            if (_lastFrame is not null &&
-                _lastFrame.Index == i)
-            {
-                canvas.DrawBitmap(_lastFrame.Bitmap, 0, 0, SKSamplingOptions.Default);
-                continue;
-            }
-
-            using var tmp = new SKBitmap(_codec!.Info.WithAlphaType(info.AlphaType));
-            var result = _codec.GetPixels(tmp.Info, tmp.GetPixels(),
-                new SKCodecOptions(i) { ZeroInitialized = SKZeroInitialized.Yes });
-            if (result != SKCodecResult.Success)
-                throw new Exception($"Failed to decode frame {i}: {result}");
-
-            canvas.DrawBitmap(tmp, 0, 0, SKSamplingOptions.Default);
-        }
-
-        return frameBitmap;
+        return bitmap;
     }
 
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)

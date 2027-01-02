@@ -32,6 +32,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class PropertyPairAnimationTests
 {
+    // These tests are about rows that stand as one.
+    [SetUp]
+    public void JoinPairsByDefault() => Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.IgnoresDefaultSeparationForTests = true;
+
+    [TearDown]
+    public void RestorePairDefaults() => Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.IgnoresDefaultSeparationForTests = false;
+
     private static KeyFrameAnimation<float> Keys(params (double Seconds, float Value)[] keys)
     {
         var animation = new KeyFrameAnimation<float>();
