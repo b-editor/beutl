@@ -99,7 +99,10 @@ public sealed partial class SpeedNode
             // BeginStream's output-time comparison cannot see: output stays contiguous, but the source cursor
             // (tracking the old speed) no longer maps to outputStart. Force a re-anchor to outputStart *
             // speed. _stream.IsInitialized gates this so the first-chunk anchor still uses the normal seek path.
+            // Crossing the silence threshold counts too, however small the change.
+            bool silent = speed < MinimumAudibleSpeed;
             bool configurationChanged = !_staticRateConfigured
+                || silent != _held
                 || Math.Abs(_currentSpeed - speed) > 1e-4f;
             bool seek = BeginStream(
                 outputStart,
@@ -108,9 +111,8 @@ public sealed partial class SpeedNode
                     && !draining
                     && (configurationChanged || forceReanchor));
 
-            if (speed < MinimumAudibleSpeed)
+            if (silent)
             {
-                // Any audible speed that follows differs by more than the tolerance above and re-anchors.
                 _currentSpeed = speed;
                 _staticRateConfigured = true;
                 _held = true;
@@ -197,12 +199,22 @@ public sealed partial class SpeedNode
                 {
                     int framesThis = Math.Min(BLOCK, expectedOut - framesDone);
 
+                    // A block ends where the curve crosses the silence threshold.
+                    bool silent = speedCurve[framesDone] < MinimumAudibleSpeed;
                     double sumSpeed = 0.0;
                     for (int i = 0; i < framesThis; i++)
-                        sumSpeed += speedCurve[framesDone + i];
+                    {
+                        double speed = speedCurve[framesDone + i];
+                        if (speed < MinimumAudibleSpeed != silent)
+                        {
+                            framesThis = i;
+                            break;
+                        }
 
-                    double vAvg = sumSpeed / framesThis;
-                    if (vAvg < MinimumAudibleSpeed)
+                        sumSpeed += speed;
+                    }
+
+                    if (silent)
                     {
                         dst.AsSpan(framesDone * _channels, framesThis * _channels).Clear();
                         _held = true;
@@ -222,7 +234,7 @@ public sealed partial class SpeedNode
                         }
                     }
 
-                    ConfigureVariableResampling(vAvg);
+                    ConfigureVariableResampling(sumSpeed / framesThis);
 
                     int want = _rs.ResamplePrepare(framesThis, _channels, out Span<float> inBuf);
                     int got = Read(inBuf[..(want * _channels)], context, draining) / _channels;
