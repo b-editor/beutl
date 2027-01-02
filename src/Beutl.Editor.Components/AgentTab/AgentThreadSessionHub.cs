@@ -40,10 +40,46 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     public AgentProjectThreadSessions ForProject(string projectPath)
     {
         ObjectDisposedException.ThrowIf(_lifetime.IsCancellationRequested, this);
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        string path = Normalize(projectPath);
         if (!_projects.TryGetValue(path, out var project))
             _projects.Add(path, project = new(path, _drafts, _lifetime.Token, soundPlayer, NotifyRunningChanged, ShowDraftElsewhere));
         return project;
+    }
+
+    private static string Normalize(string projectPath) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+
+    // An agent of the project renamed it, and the project is not open again yet. Its threads go on under the new name, where the tabs
+    // of the reopened project find the turns that run. Called before the transition of the rename ends.
+    public void FollowRename(string projectPath, string renamedPath)
+    {
+        if (_lifetime.IsCancellationRequested)
+            return;
+
+        string path = Normalize(projectPath), renamed = Normalize(renamedPath);
+        if (!_projects.TryGetValue(path, out var project) || project.IsLeaving)
+            return;
+        // What is left of another project that had the new name gives way, unless it is still at work.
+        if (_projects.TryGetValue(renamed, out var other) && other != project)
+        {
+            if (other.HasWork)
+                return;
+            other.TrackMetadataWork(other.ShutdownAsync());
+        }
+
+        _projects.Remove(path);
+        _projects[renamed] = project;
+        project.MoveTo(renamed);
+        // The lease moves to the session of the new name, which is taken before the project is open again.
+        if (_projectActivities.Remove(path, out IDisposable? before))
+            before.Dispose();
+        UpdateProjectActivities();
+    }
+
+    // Whether the project is closed for a moment while an agent renames it or one of its scenes.
+    public void SetReopening(string projectPath, bool reopening)
+    {
+        if (_projects.TryGetValue(Normalize(projectPath), out var project))
+            project.IsReopening = reopening;
     }
 
     public bool IsUsageNoticeClosed(string key) => _closedUsageNotices.Contains(key);
@@ -64,7 +100,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 
         foreach ((string path, AgentProjectThreadSessions project) in _projects.ToArray())
         {
-            if (project.HasSomethingToLeave && !isLoaded(path))
+            if (project.HasSomethingToLeave && !project.IsReopening && !isLoaded(path))
                 project.Leave(reason);
         }
     }
@@ -160,6 +196,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private Task _draftWrites = Task.CompletedTask;
     private Task _metadataWork = Task.CompletedTask;
 
+    // Where the provider session of each thread opened, when that was before the project was renamed.
+    private readonly Dictionary<Guid, string> _sessionPaths = [];
+
     public string ProjectPath => path;
     public CancellationToken Lifetime => lifetime;
     public int RunningCount => _controllers.Values.Count(controller => controller.IsRunning);
@@ -206,7 +245,33 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }
 
-    public void TrackSession(IAgentRuntime runtime, Guid threadId) => _sessions[threadId] = runtime;
+    public bool IsReopening { get; set; }
+
+    public void MoveTo(string renamed)
+    {
+        foreach (Guid threadId in _sessions.Keys)
+            _sessionPaths.TryAdd(threadId, path);
+        path = renamed;
+        // The editors of the old name have closed. A message waits for one of the new name, or goes on without one.
+        foreach (AgentThreadController controller in _controllers.Values)
+            controller.ForgetEditors();
+    }
+
+    public void TrackSession(IAgentRuntime runtime, Guid threadId)
+    {
+        _sessions[threadId] = runtime;
+        _sessionPaths.Remove(threadId);
+    }
+
+    // Whether the provider session of the thread still works in the folder that the project had before it was renamed.
+    public bool HasSessionBeforeRename(Guid threadId) => _sessionPaths.ContainsKey(threadId);
+
+    // That session ends with its turn, so that the next turn opens one in the new folder.
+    public void EndSessionBeforeRename(Guid threadId)
+    {
+        if (_sessionPaths.Remove(threadId, out string? before) && _sessions.Remove(threadId, out IAgentRuntime? runtime))
+            TrackMetadataWork(runtime.CloseSessionAsync(before, threadId));
+    }
 
     public void Leave(string reason)
     {
@@ -278,9 +343,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Each closes once its running turn has ended.
     private Task CloseSessionsAsync()
     {
-        KeyValuePair<Guid, IAgentRuntime>[] sessions = [.. _sessions];
+        Task closing = Task.WhenAll(_sessions.ToArray().Select(session =>
+            session.Value.CloseSessionAsync(_sessionPaths.GetValueOrDefault(session.Key, path), session.Key)));
         _sessions.Clear();
-        return Task.WhenAll(sessions.Select(session => session.Value.CloseSessionAsync(path, session.Key)));
+        _sessionPaths.Clear();
+        return closing;
     }
 
     public void AttachEditor(IEditorContext editor)

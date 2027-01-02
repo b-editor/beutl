@@ -117,6 +117,9 @@ public sealed partial class EditorService
         return WorkspaceForFile(file).Activity;
     }
 
+    // Stops the agent turns of the projects that this window no longer has loaded.
+    internal Action? StopTurnsOfProjectsNotLoaded { get; set; }
+
     // The workspaces of the projects this service has edited and still holds.
     internal EditorWorkspace[] Workspaces
     {
