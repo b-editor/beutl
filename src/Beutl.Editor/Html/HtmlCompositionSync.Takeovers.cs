@@ -49,7 +49,7 @@ internal sealed partial class HtmlCompositionSync
 
         lock (_gate)
         {
-            if (!_placements.TryGetValue(path, out Placement? placement))
+            if (_disposed || !_placements.TryGetValue(path, out Placement? placement))
             {
                 return;
             }
@@ -64,9 +64,9 @@ internal sealed partial class HtmlCompositionSync
             {
                 placement.Undone.Add(element.Id.Value);
             }
-        }
 
-        _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+            ScheduleFlushUnderGate();
+        }
     }
 
     // Adds what the elements that take a clip over have of their own to what was done to the elements, so that the file is given it, and not they what the

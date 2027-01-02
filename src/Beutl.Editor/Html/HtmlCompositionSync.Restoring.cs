@@ -39,6 +39,11 @@ internal sealed partial class HtmlCompositionSync
 
         lock (_gate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             placement.NoteReplay();
             if (ReferenceEquals(placement.Version, expected))
             {
@@ -49,9 +54,9 @@ internal sealed partial class HtmlCompositionSync
             {
                 placement.IsTextKept = true;
             }
-        }
 
-        _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+            ScheduleFlushUnderGate();
+        }
     }
 
     private void WriteReplacements(bool isReported)

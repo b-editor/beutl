@@ -64,7 +64,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private bool _isReading;
     private bool _started;
     private bool _following;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public HtmlCompositionSync(Scene scene, IHtmlCompositionHost host)
     {
@@ -222,22 +222,25 @@ internal sealed partial class HtmlCompositionSync : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _flushTimer.Dispose();
-        _reloadTimer.Dispose();
+        FileSystemWatcher?[] watchers;
         lock (_gate)
         {
-            foreach (Placement placement in _placements.Values)
+            if (_disposed)
             {
-                placement.Watcher?.Dispose();
+                return;
             }
 
+            _disposed = true;
+            watchers = [.. _placements.Values.Select(static placement => placement.Watcher)];
             _placements.Clear();
+            _reloadPaths.Clear();
+            _flushTimer.Dispose();
+            _reloadTimer.Dispose();
+        }
+
+        foreach (FileSystemWatcher? watcher in watchers)
+        {
+            watcher?.Dispose();
         }
 
         if (_started)
@@ -259,6 +262,25 @@ internal sealed partial class HtmlCompositionSync : IDisposable
             _watched.Clear();
             _tiedPaths.Clear();
             _tieCounts.Clear();
+        }
+    }
+
+    // Callers must hold _gate.
+    private void ScheduleFlushUnderGate()
+    {
+        if (!_disposed)
+        {
+            _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    // Callers must hold _gate.
+    private void ScheduleReloadUnderGate(string path)
+    {
+        if (!_disposed)
+        {
+            _reloadPaths.Add(path);
+            _reloadTimer.Change(ReadDelay, Timeout.InfiniteTimeSpan);
         }
     }
 

@@ -455,7 +455,7 @@ internal sealed partial class HtmlCompositionSync
                 placement = retired.Placement;
                 _scene.SourceParts.Set(path, retired.Parts);
                 _scene.SourceParts.Remember(path, retired.Reading);
-                _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+                ScheduleFlushUnderGate();
             }
             else
             {
@@ -473,6 +473,11 @@ internal sealed partial class HtmlCompositionSync
                 }
             }
 
+            if (_disposed)
+            {
+                return placement;
+            }
+
             _placements[path] = placement;
 
             // What the scene remembers of the last reading is what the first one compares with.
@@ -486,7 +491,7 @@ internal sealed partial class HtmlCompositionSync
             if (_following)
             {
                 // A composition that is added to the scene is read once, so that its elements and the file know each other.
-                ScheduleReload(path);
+                ScheduleReloadUnderGate(path);
             }
 
             return placement;
@@ -501,17 +506,23 @@ internal sealed partial class HtmlCompositionSync
             return;
         }
 
+        FileSystemWatcher? previous;
         lock (_gate)
         {
-            if (placement.Watcher is not null && !placement.WatcherFailed)
+            if (_disposed
+                || !_placements.TryGetValue(placement.Path, out Placement? current)
+                || !ReferenceEquals(current, placement)
+                || (placement.Watcher is not null && !placement.WatcherFailed))
             {
                 return;
             }
 
-            placement.Watcher?.Dispose();
+            previous = placement.Watcher;
             placement.WatcherFailed = false;
             placement.Watcher = TryWatch(placement.Path);
         }
+
+        previous?.Dispose();
     }
 
     private FileSystemWatcher? TryWatch(string path)

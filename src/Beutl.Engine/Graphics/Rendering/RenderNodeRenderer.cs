@@ -539,7 +539,18 @@ public sealed class RenderNodeRenderer : IDisposable
     {
         RenderExecutionCallbackGuard.ThrowIfRendererLaunchForbidden();
         ThrowIfDisposed();
-        RenderNodeRenderRequest effectiveRequest = ResolveRequest(requestOptions);
+        return MeasureCore(Root, ResolveRequest(requestOptions));
+    }
+
+    internal static RenderNodeMeasurement Measure(RenderNode root, RenderNodeRenderRequest requestOptions)
+    {
+        RenderExecutionCallbackGuard.ThrowIfRendererLaunchForbidden();
+        ArgumentNullException.ThrowIfNull(root);
+        return MeasureCore(root, CopyAndSanitizeRequest(requestOptions));
+    }
+
+    private static RenderNodeMeasurement MeasureCore(RenderNode root, RenderNodeRenderRequest effectiveRequest)
+    {
         RenderRequest request = CreateRequest(
             RenderRequestPurpose.Bounds,
             effectiveRequest.OutputScale,
@@ -551,7 +562,7 @@ public sealed class RenderNodeRenderer : IDisposable
         try
         {
             var recorder = new RenderRequestRecorder(request);
-            RecordedRenderGraph graph = recorder.Record(Root);
+            RecordedRenderGraph graph = recorder.Record(root);
             measurement = new RenderRequestCompiler().ResolveMetadata(request, graph);
             request.CompleteMetadataOnly();
         }
@@ -576,7 +587,18 @@ public sealed class RenderNodeRenderer : IDisposable
     {
         RenderExecutionCallbackGuard.ThrowIfRendererLaunchForbidden();
         ThrowIfDisposed();
-        RenderNodeRenderRequest effectiveRequest = ResolveRequest(requestOptions);
+        return HitTestCore(Root, point, ResolveRequest(requestOptions));
+    }
+
+    internal static bool HitTest(RenderNode root, Point point, RenderNodeRenderRequest requestOptions)
+    {
+        RenderExecutionCallbackGuard.ThrowIfRendererLaunchForbidden();
+        ArgumentNullException.ThrowIfNull(root);
+        return HitTestCore(root, point, CopyAndSanitizeRequest(requestOptions));
+    }
+
+    private static bool HitTestCore(RenderNode root, Point point, RenderNodeRenderRequest effectiveRequest)
+    {
         // Both bound what the request can actually put on screen: a finite TargetDomain clips the resolved
         // output the same way it clips rasterization, so a point outside either one names content this
         // request cannot render.
@@ -598,7 +620,7 @@ public sealed class RenderNodeRenderer : IDisposable
         try
         {
             var recorder = new RenderRequestRecorder(request);
-            RecordedRenderGraph graph = recorder.Record(Root);
+            RecordedRenderGraph graph = recorder.Record(root);
             var compiler = new RenderRequestCompiler();
             _ = compiler.ResolveMetadata(request, graph);
             if (pointIsRenderable)
@@ -701,7 +723,7 @@ public sealed class RenderNodeRenderer : IDisposable
         _programCacheContext = current;
     }
 
-    private RenderRequest CreateRequest(
+    private static RenderRequest CreateRequest(
         RenderRequestPurpose purpose,
         float outputScale,
         float maxWorkingScale,

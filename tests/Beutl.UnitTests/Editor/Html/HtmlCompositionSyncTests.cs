@@ -7128,4 +7128,45 @@ public sealed class HtmlCompositionSyncTests
 
         Assert.That((TimeOf(sound), TimeOf(second)), Is.EqualTo(((6d, 4d), (0d, 4d))));
     }
+
+    [Test]
+    public void ScheduleReload_racing_with_Dispose_does_not_throw_ObjectDisposedException()
+    {
+        for (int iteration = 0; iteration < 16; iteration++)
+        {
+            var scene = new Scene(1920, 1080, $"s-{iteration}");
+            HtmlCompositionSync sync = Place(scene, _file);
+            using var start = new ManualResetEventSlim();
+            var errors = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+
+            Task[] callers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+            {
+                start.Wait(TestLimits.Hang);
+                for (int i = 0; i < 64; i++)
+                {
+                    try
+                    {
+                        sync.ScheduleReload(_file);
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Enqueue(ex);
+                    }
+                }
+            })).ToArray();
+
+            Task disposer = Task.Run(() =>
+            {
+                start.Wait(TestLimits.Hang);
+                sync.Dispose();
+            });
+
+            start.Set();
+            Assert.That(Task.WaitAll([.. callers, disposer], TestLimits.Hang), Is.True);
+            Assert.That(errors, Is.Empty, "ScheduleReload must never throw when racing with Dispose");
+            Assert.DoesNotThrow(() => sync.ScheduleReload(_file));
+        }
+
+        _sync = null;
+    }
 }

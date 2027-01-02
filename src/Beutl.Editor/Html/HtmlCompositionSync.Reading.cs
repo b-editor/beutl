@@ -14,19 +14,12 @@ namespace Beutl.Editor.Html;
 // Reading what was done to the files into the elements.
 internal sealed partial class HtmlCompositionSync
 {
-    private void ScheduleReload(string path)
+    internal void ScheduleReload(string path)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         lock (_gate)
         {
-            _reloadPaths.Add(path);
+            ScheduleReloadUnderGate(path);
         }
-
-        _reloadTimer.Change(ReadDelay, Timeout.InfiniteTimeSpan);
     }
 
     private void RunReload()
