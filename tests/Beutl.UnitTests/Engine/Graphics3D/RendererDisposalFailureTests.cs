@@ -1,4 +1,6 @@
-﻿using Beutl.Graphics.Backend;
+﻿using Beutl.Composition;
+using Beutl.Graphics.Backend;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
 using Moq;
 
@@ -7,6 +9,104 @@ namespace Beutl.UnitTests.Engine.Graphics3D;
 [TestFixture]
 public sealed class RendererDisposalFailureTests
 {
+    [Test]
+    public void Scene3DResource_Dispose_MarshalsRenderer3DDisposalToRenderThread()
+    {
+        var owners = new List<Owner>();
+        Mock<IGraphicsContext> context = CreateContext(owners);
+        int disposedOnRenderThread = 0;
+        var compiler = new Mock<IShaderCompiler>();
+        compiler.Setup(c => c.CompileToSpirv(It.IsAny<string>(), It.IsAny<ShaderStage>(), It.IsAny<string>()))
+            .Returns(new byte[] { 1, 2, 3, 4 });
+        compiler.As<IDisposable>().Setup(c => c.Dispose()).Callback(() =>
+        {
+            if (RenderThread.Dispatcher.CheckAccess())
+                Interlocked.Increment(ref disposedOnRenderThread);
+        });
+        context.Setup(c => c.CreateShaderCompiler()).Returns(compiler.Object);
+
+        var scene3D = new Scene3D();
+        Scene3D.Resource resource = scene3D.ToResource(CompositionContext.Default);
+        var renderer = new Renderer3D(context.Object);
+        renderer.Initialize(16, 16);
+        resource.Renderer = renderer;
+
+        // Disposing off the render thread must marshal Renderer3D.Dispose() onto RenderThread.Dispatcher.
+        Assert.That(RenderThread.Dispatcher.CheckAccess(), Is.False);
+        resource.Dispose();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resource.Renderer, Is.Null);
+            Assert.That(Volatile.Read(ref disposedOnRenderThread), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void Scene3DResource_Dispose_ExchangesAndDisposesRendererCreatedDuringInFlightRender()
+    {
+        var owners = new List<Owner>();
+        Mock<IGraphicsContext> context = CreateContext(owners);
+        int disposedOnRenderThread = 0;
+        var compiler = new Mock<IShaderCompiler>();
+        compiler.Setup(c => c.CompileToSpirv(It.IsAny<string>(), It.IsAny<ShaderStage>(), It.IsAny<string>()))
+            .Returns(new byte[] { 1, 2, 3, 4 });
+        compiler.As<IDisposable>().Setup(c => c.Dispose()).Callback(() =>
+        {
+            if (RenderThread.Dispatcher.CheckAccess())
+                Interlocked.Increment(ref disposedOnRenderThread);
+        });
+        context.Setup(c => c.CreateShaderCompiler()).Returns(compiler.Object);
+
+        var scene3D = new Scene3D();
+        Scene3D.Resource resource = scene3D.ToResource(CompositionContext.Default);
+        var initialRenderer = new Renderer3D(context.Object);
+        initialRenderer.Initialize(16, 16);
+        resource.Renderer = initialRenderer;
+
+        using var renderEntered = new ManualResetEventSlim();
+        using var disposeQueued = new ManualResetEventSlim();
+        using var allowRenderContinue = new ManualResetEventSlim();
+        bool sawNonNullRendererDuringRender = false;
+        Renderer3D? replacementRenderer = null;
+        resource.OnRendererDisposeQueued = disposeQueued.Set;
+
+        // Hold the render thread while an off-thread Dispose() starts, simulating a recorded frame
+        // running RenderCore concurrently with SceneRenderer.Dispose().
+        Task renderTask = RenderThread.Dispatcher.InvokeAsync(() =>
+        {
+            renderEntered.Set();
+            Assert.That(allowRenderContinue.Wait(TestLimits.Hang), Is.True);
+
+            // Because _renderer must only be exchanged on the render thread, the existing renderer
+            // is still intact here, and even a lazily created renderer will be disposed afterward.
+            sawNonNullRendererDuringRender = resource.Renderer is not null;
+            if (resource.Renderer is null)
+            {
+                replacementRenderer = new Renderer3D(context.Object);
+                replacementRenderer.Initialize(16, 16);
+                resource.Renderer = replacementRenderer;
+            }
+        });
+
+        Assert.That(renderEntered.Wait(TestLimits.Hang), Is.True);
+        Task disposeTask = Task.Run(() => resource.Dispose());
+        Assert.That(disposeQueued.Wait(TestLimits.Hang), Is.True, "Dispose must queue renderer cleanup on RenderThread.Dispatcher");
+        Assert.That(disposeTask.IsCompleted, Is.False, "Dispose must wait for the in-flight render-thread frame before clearing _renderer");
+
+        allowRenderContinue.Set();
+        Assert.That(Task.WaitAll([renderTask, disposeTask], TestLimits.Hang), Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sawNonNullRendererDuringRender, Is.True, "_renderer must not be nulled off-thread before the render thread runs cleanup");
+            Assert.That(replacementRenderer, Is.Null);
+            Assert.That(resource.Renderer, Is.Null);
+            Assert.That(resource.IsRendererDisposed, Is.True);
+            Assert.That(Volatile.Read(ref disposedOnRenderThread), Is.EqualTo(1));
+        });
+    }
+
     [Test]
     public void Dispose_AttemptsEveryAllocatedOwnerAndPreservesAllFailures()
     {

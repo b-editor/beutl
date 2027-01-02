@@ -98,7 +98,7 @@ public sealed partial class SceneCompositor
         Element element, MediaTime time, IList<EngineObject.Resource> resources, Rational? frameRate = null,
         CancellationToken cancellationToken = default)
     {
-        DisposeDetachedResources();
+        using EvaluationScope _ = EnterEvaluation(disposeDetached: true);
         using var elements = new PooledList<Element>();
         elements.Add(element);
         using var tmpObjects = new PooledList<EngineObject>();

@@ -421,6 +421,7 @@ public sealed partial class SceneCompositor
         bool forEmbeddedScene,
         ObjectSubstitution? substitution = null)
     {
+        using EvaluationScope _ = EnterEvaluation(disposeDetached: false);
         AudioEligibilitySnapshot eligibility = GetAudioEligibility();
         if (!eligibility.HasPotentialFixedLatency)
             return 0;
@@ -731,7 +732,7 @@ public sealed partial class SceneCompositor
 
         // If this SourceSound is already cached or intersects the immediate playback block,
         // reuse/populate the compositor's cache directly rather than opening the file twice.
-        if (_resourceCache.TryGetValue(sourceSound, out _)
+        if (HasCachedMainResource(sourceSound)
             || (immediateRange is { } immediate && element.Range.Intersects(immediate)))
         {
             var res = (SourceSound.Resource)GetOrCreateResource(sourceSound, context);

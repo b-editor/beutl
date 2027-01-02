@@ -193,8 +193,18 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
     {
         private readonly PooledList<int> _lightsVersion = [];
         private readonly PooledList<int> _objectsVersion = [];
+        private Renderer3D? _renderer;
+        private bool _rendererDisposed;
 
-        internal Renderer3D? Renderer { get; set; }
+        internal Renderer3D? Renderer
+        {
+            get => Volatile.Read(ref _renderer);
+            set => Volatile.Write(ref _renderer, value);
+        }
+
+        internal bool IsRendererDisposed => Volatile.Read(ref _rendererDisposed);
+
+        internal Action? OnRendererDisposeQueued { get; set; }
 
         // The last preview frame failed while executing and drew the placeholder instead of the scene.
         internal bool ShowsPlaceholder { get; set; }
@@ -242,8 +252,22 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
         {
             if (disposing)
             {
-                Renderer?.Dispose();
-                Renderer = null;
+                // Exchange _renderer on the render thread so any in-flight Scene3DRenderNode execution
+                // finishes before teardown and cannot lazily recreate a replacement Renderer3D afterward.
+                GpuResourceRelease.Run(RenderThread.Dispatcher, DisposeRendererCore, OnRendererDisposeQueued);
+            }
+            else
+            {
+                Volatile.Write(ref _rendererDisposed, true);
+                Renderer3D? renderer = Interlocked.Exchange(ref _renderer, null);
+                if (renderer is not null)
+                {
+                    GpuResourceRelease.DispatchFinalizer(RenderThread.Dispatcher, renderer.Dispose);
+                }
+            }
+
+            if (disposing)
+            {
                 for (int i = _lightsVersion.Count; i < Lights.Count; i++)
                 {
                     Lights[i].Dispose();
@@ -260,6 +284,12 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
                 Objects.Clear();
                 _objectsVersion.Dispose();
             }
+        }
+
+        private void DisposeRendererCore()
+        {
+            Volatile.Write(ref _rendererDisposed, true);
+            Interlocked.Exchange(ref _renderer, null)?.Dispose();
         }
 
         partial void PostReconcile(Scene3D obj, CompositionContext context)

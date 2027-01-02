@@ -482,6 +482,9 @@ internal sealed class Scene3DRenderNode(Scene3D.Resource scene) : RenderNode
             AntiAliasingMode.Msaa8x => 8,
             _ => 1,
         };
+        if (snapshot.Scene.IsDisposed || snapshot.Scene.IsRendererDisposed)
+            return;
+
         Renderer3D renderer = snapshot.Scene.Renderer ??= new Renderer3D(graphicsContext);
 
         bool needsResize = renderer.Width != deviceWidth || renderer.Height != deviceHeight || renderer.RequestedSampleCount != requestedSamples;

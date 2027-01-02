@@ -33,7 +33,7 @@ public sealed partial class SceneCompositor
         {
             base.Update(source, time);
             _compositor.BeginQueryGeneration();
-            _compositor.DisposeDetachedResources();
+            _compositor.DisposeDetachedResourcesIfIdle();
             _usedResources.Clear();
             _elements.Clear();
             var context = (CompositorContext)Context;
