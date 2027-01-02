@@ -47,14 +47,13 @@ internal sealed class AudioVisualizerRenderNode(AudioVisualizerDrawable.Resource
     }
 
     private static float GetRasterOutset(AudioVisualizerDrawable.Resource resource)
-        => resource is AudioWaveformDrawable.Resource waveform
-            ? waveform.Shape switch
-            {
-                LineWaveformShape.Resource line => MathF.Max(0, line.Thickness) / 2,
-                DotsWaveformShape.Resource dots => MathF.Max(0.5f, dots.DotRadius),
-                _ => 0,
-            }
-            : 0;
+        => resource switch
+        {
+            AudioWaveformDrawable.Resource { Shape: LineWaveformShape.Resource line } => MathF.Max(0, line.Thickness) / 2,
+            AudioWaveformDrawable.Resource { Shape: DotsWaveformShape.Resource dots } => MathF.Max(0.5f, dots.DotRadius),
+            AudioSpectrumDrawable.Resource { Shape: LineSpectrumShape.Resource line } => MathF.Max(0.5f, line.Thickness) / 2,
+            _ => 0,
+        };
 
     protected override void OnDispose(bool disposing)
     {
