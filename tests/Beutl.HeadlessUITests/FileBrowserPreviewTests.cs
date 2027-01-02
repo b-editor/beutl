@@ -27,7 +27,7 @@ namespace Beutl.HeadlessUITests;
 
 // What the file tab lets one hear and see of a file before it is on the timeline.
 [TestFixture, NonParallelizable]
-public sealed class FileBrowserPreviewTests
+public sealed partial class FileBrowserPreviewTests
 {
     private const int Rate = 8000;
 

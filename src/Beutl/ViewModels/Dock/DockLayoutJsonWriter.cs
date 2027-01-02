@@ -68,9 +68,9 @@ internal static class DockLayoutJsonWriter
     {
         if (list is not { Count: > 0 }) return;
         var array = new JsonArray();
-        foreach (var item in list)
+        foreach (var item in list.Where(IsKept))
             array.Add(SaveNode(item, includeToolState));
-        parent[key] = array;
+        if (array.Count > 0) parent[key] = array;
     }
 
     private static JsonObject SaveProportionalDock(IProportionalDock prop, bool includeToolState)
@@ -107,18 +107,29 @@ internal static class DockLayoutJsonWriter
             for (int i = 0; i < visible.Count; i++)
             {
                 var child = visible[i];
-                tools.Add(SaveNode(child, includeToolState));
+                if (!IsKept(child))
+                {
+                    // The tab before it is in front then.
+                    if (child == toolDock.ActiveDockable) activeDockableIndex = Math.Max(0, tools.Count - 1);
+                    continue;
+                }
+
                 if (child == toolDock.ActiveDockable)
-                    activeDockableIndex = i;
+                    activeDockableIndex = tools.Count;
+                tools.Add(SaveNode(child, includeToolState));
             }
 
-            obj["tools"] = tools;
-            if (activeDockableIndex >= 0)
+            if (tools.Count > 0) obj["tools"] = tools;
+            if (activeDockableIndex >= 0 && activeDockableIndex < tools.Count)
                 obj["activeDockableIndex"] = activeDockableIndex;
         }
 
         return obj;
     }
+
+    // The preview of a video file is only for now.
+    private static bool IsKept(IDockable node)
+        => node is not BeutlToolDockable { IsDisposed: false, ToolContext: VideoFilePreviewTabViewModel };
 
     // While a split draws an empty dock collapsed, Dock sets that dock's proportion to 0 and scales
     // the other panes up to fill its room, keeping each pane's share with every pane shown as its

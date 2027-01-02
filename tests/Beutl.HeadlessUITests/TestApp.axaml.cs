@@ -79,6 +79,7 @@ public sealed class TestApp : Application
             .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))
             .Add<Beutl.Editor.Components.FileBrowserTab.Services.ISoundFilePlayer>(() => SoundPlayer)
+            .AddOwned(() => new Beutl.Services.VideoFilePreviews(() => null))
             .Add<Beutl.Services.INotificationService>(() => Notifications)
             .AddOwned(() => new Beutl.Services.AppUpdateController(Configuration.UpdateConfig, Notifications))
             // None unless a test has some, so that no test listens to the microphone of the computer.

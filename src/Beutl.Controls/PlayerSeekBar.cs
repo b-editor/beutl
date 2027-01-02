@@ -54,6 +54,7 @@ public sealed partial class PlayerSeekBar : Slider
         AddHandler(PointerPressedEvent, OnPointerPressedOnBar, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerMovedEvent, OnPointerMovedOnBar, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, OnPointerReleasedOnBar, RoutingStrategies.Bubble, handledEventsToo: true);
+        AttachRangeHandlers();
     }
 
     /// <summary>Gets or sets the markers to mark on the bar. Those without a time, or outside the range, get none.</summary>
@@ -82,6 +83,12 @@ public sealed partial class PlayerSeekBar : Slider
         context.DrawRectangle(Background, null, new RoundedRect(rail, TrackThickness / 2));
         if (!TryGetX(Value, out double thumbX))
             return;
+
+        if (_range is { } range && TryGetHandleEdges(out double start, out double last))
+        {
+            DrawRange(context, box, rail, thumbX, range, start, last);
+            return;
+        }
 
         // The played part ends under the middle of the thumb.
         context.DrawRectangle(Foreground, null, new RoundedRect(rail.WithWidth(thumbX - box.X), TrackThickness / 2));
@@ -121,6 +128,12 @@ public sealed partial class PlayerSeekBar : Slider
         {
             RefreshTip();
         }
+    }
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        if (_range is not null) MakeRoomForHandles();
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -301,7 +314,7 @@ public sealed partial class PlayerSeekBar : Slider
     // another control holds the pointer, when the bar does not hear where it is. It opens at the next move instead.
     private void OnToolTipOpening(object? sender, CancelRoutedEventArgs e)
     {
-        if (IsDragging || _pointerX is null)
+        if (IsDragging || _heldHandle is not null || _pointerX is null)
         {
             e.Cancel = true;
             _reopenTip = true;

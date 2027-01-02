@@ -6,4 +6,7 @@ public enum FileDoubleClickAction
     AddAtPlayhead = 0,
 
     OpenWithDefaultApp = 1,
+
+    // A video. Any other file is added at the playhead.
+    Preview = 2,
 }

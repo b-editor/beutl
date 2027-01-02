@@ -5583,4 +5583,7 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="FitSubject_PickOther" xml:space="preserve">
     <value>Scegli un'altra persona</value>
   </data>
+  <data name="VideoFile_UsedRange" xml:space="preserve">
+    <value>Intervallo usato {0}</value>
+  </data>
 </root>

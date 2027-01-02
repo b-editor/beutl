@@ -485,13 +485,25 @@ internal sealed partial class ElementAdderImpl
                         VideoSource video = VideoSource.Open(fileName);
                         sourceVideo.Source.Value = video;
                         sourceVideo.FrameFit.Value = fit;
+                        TimeRange? chosen = context.Description.SourceRange;
+                        MediaTime? known = null;
                         TrackDurationResource(
                             videoElement,
                             () => video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
-                            resource => !resource.IsOffline && resource.Duration > MediaTime.Zero
+                            resource => known = !resource.IsOffline && resource.Duration > MediaTime.Zero
                                 ? resource.Duration
                                 : null,
                             resources);
+                        // The file may have been replaced by a shorter one since.
+                        if (chosen is { } part && !(part.Start >= known))
+                        {
+                            sourceVideo.OffsetPosition.Value = part.Start;
+                            videoElement.Length.Value = part.Duration;
+                        }
+                        else
+                        {
+                            chosen = null;
+                        }
 
                         if (!filePreflight.HasAudio)
                         {
@@ -512,6 +524,11 @@ internal sealed partial class ElementAdderImpl
                             () => sound.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
                             resource => resource.Duration > MediaTime.Zero ? resource.Duration : null,
                             resources);
+                        if (chosen is { } heard)
+                        {
+                            sourceSound.OffsetPosition.Value = heard.Start;
+                            soundElement.Length.Value = heard.Duration;
+                        }
 
                         return ElementSourceMaterializationResult.Materialized(
                             new ElementMaterialization(

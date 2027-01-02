@@ -20,6 +20,7 @@ namespace Beutl.Editor.Components.FileBrowserTab.Views;
 [TemplatePart("PART_Bars", typeof(SoundBars))]
 [TemplatePart("PART_ScrubArea", typeof(Control))]
 [TemplatePart("PART_ScrubLine", typeof(Control))]
+[TemplatePart("PART_Range", typeof(FileRangeLine))]
 [PseudoClasses(":selected", ":addable", ":used", ":missing", ":sound", ":heard", ":scrubbed")]
 internal sealed partial class FileEntryControl : TemplatedControl
 {
@@ -32,6 +33,7 @@ internal sealed partial class FileEntryControl : TemplatedControl
     // Only a tile has these: in a row the picture is too small to go through.
     private Control? _scrubArea;
     private Control? _scrubLine;
+    private FileRangeLine? _range;
     private FileBrowserTabViewModel? _scrubbed;
     private ISoundFilePlayback? _playback;
     private bool _followsPlayback;
@@ -74,6 +76,9 @@ internal sealed partial class FileEntryControl : TemplatedControl
         _bars = e.NameScope.Find<SoundBars>("PART_Bars");
         _scrubArea = e.NameScope.Find<Control>("PART_ScrubArea");
         _scrubLine = e.NameScope.Find<Control>("PART_ScrubLine");
+        _range = e.NameScope.Find<FileRangeLine>("PART_Range");
+        if (_range != null && Item is { } shown)
+            _range.Range = Browser?.GetVideoRange(shown);
         ShowPlayback();
     }
 
@@ -120,6 +125,7 @@ internal sealed partial class FileEntryControl : TemplatedControl
         PseudoClasses.Set(":sound", browser?.CanListen(item) == true);
         PseudoClasses.Set(":missing", isMissing);
         PseudoClasses.Set(":used", isUsed);
+        _range?.Range = browser?.GetVideoRange(item);
         AutomationProperties.SetItemStatus(this, isMissing ? MissingMediaStrings.Missing : isUsed ? Strings.FileBrowser_InUse : null);
     }
 

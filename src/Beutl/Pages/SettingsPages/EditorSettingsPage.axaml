@@ -207,6 +207,7 @@
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FileDoubleClickAction.Value}">
                                     <ComboBoxItem Content="{x:Static lang:Strings.Library_AddAtPlayhead}" />
                                     <ComboBoxItem Content="{x:Static lang:Strings.FileBrowser_OpenWithDefaultApp}" />
+                                    <ComboBoxItem Content="{x:Static lang:Strings.Preview}" />
                                 </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>

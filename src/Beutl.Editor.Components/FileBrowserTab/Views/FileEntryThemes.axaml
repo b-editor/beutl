@@ -79,6 +79,10 @@
                                                           Foreground="{DynamicResource WarningBrush}"
                                                           Icon="Warning"
                                                           IsVisible="False" />
+                                        <local:FileRangeLine Name="PART_Range"
+                                                             Height="5"
+                                                             VerticalAlignment="Bottom"
+                                                             Fill="{DynamicResource AccentBrush}" />
                                         <!--  Where the pointer is in the video. White with a dark edge shows on any picture.  -->
                                         <Panel Name="PART_ScrubLine"
                                                Width="1"

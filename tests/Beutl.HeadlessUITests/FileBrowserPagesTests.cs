@@ -268,7 +268,7 @@ public sealed class FileBrowserPagesTests
         }
         finally
         {
-            action.Value = FileDoubleClickAction.AddAtPlayhead;
+            action.Value = FileDoubleClickAction.Preview;
         }
     }
 
@@ -305,7 +305,7 @@ public sealed class FileBrowserPagesTests
         }
         finally
         {
-            action.Value = FileDoubleClickAction.AddAtPlayhead;
+            action.Value = FileDoubleClickAction.Preview;
         }
     }
 

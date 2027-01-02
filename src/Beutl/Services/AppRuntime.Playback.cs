@@ -17,6 +17,7 @@ internal sealed partial class AppRuntime
     {
         Dispatcher.UIThread.VerifyAccess();
         _ = AppServices.GetService<ISoundFilePlayer>()?.StopAsync();
+        AppServices.GetService<VideoFilePreviews>()?.PauseAll();
         if (_windows.Count < 2 && _windows.TrueForAll(static window => window.EditorService.DetachedScenes.Count == 0))
             return;
 
@@ -31,8 +32,15 @@ internal sealed partial class AppRuntime
     public void PauseScenes()
     {
         Dispatcher.UIThread.VerifyAccess();
+        AppServices.GetService<VideoFilePreviews>()?.PauseAll();
         foreach (EditViewModel editor in FindPlaying())
             _ = PauseAsync(editor);
+    }
+
+    public void PauseForVideoFile()
+    {
+        _ = AppServices.GetService<ISoundFilePlayer>()?.StopAsync();
+        PauseScenes();
     }
 
     // Not by IsPlaying, which is false for a moment between two rounds of a loop. One that renders is about to play.

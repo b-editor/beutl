@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 
 namespace Beutl.Controls;
 
@@ -26,7 +27,13 @@ public sealed class PlayerFooterPanel : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         foreach (Control child in Children)
-            child.Measure(Size.Infinity);
+        {
+            // What can do without a part of itself learns how much room keeps the footer on one row.
+            if (child is ContentPresenter { Content: PlayerFooterSide })
+                child.Measure(new Size(Math.Max(0, (availableSize.Width - CenterSize.Width) / 2), double.PositiveInfinity));
+            else
+                child.Measure(Size.Infinity);
+        }
 
         if (SingleRowWidth <= availableSize.Width)
             return new Size(SingleRowWidth, Math.Max(SidesHeight, CenterSize.Height));

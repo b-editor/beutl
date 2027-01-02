@@ -56,6 +56,7 @@ internal static class SettingsSyncValueFormatter
         {
             FileDoubleClickAction.AddAtPlayhead => Strings.Library_AddAtPlayhead,
             FileDoubleClickAction.OpenWithDefaultApp => Strings.FileBrowser_OpenWithDefaultApp,
+            FileDoubleClickAction.Preview => Strings.Preview,
             _ => null,
         }),
         ["Editor.ToneMappingMode"] = EnumName<UIToneMappingOperator>(mode => mode switch

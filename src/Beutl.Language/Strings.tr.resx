@@ -5583,4 +5583,7 @@ indirilen medya burada görünür.</value>
   <data name="FitSubject_PickOther" xml:space="preserve">
     <value>Başka bir kişi seç</value>
   </data>
+  <data name="VideoFile_UsedRange" xml:space="preserve">
+    <value>Kullanılan aralık {0}</value>
+  </data>
 </root>

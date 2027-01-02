@@ -157,6 +157,7 @@ public sealed class App : Application
             .Add(() => _sharedMediaRepositoryService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
             .AddOwned<ISoundFilePlayer>(() => new SoundFilePlayer(_decoders, () => _runtime?.PauseScenes()))
+            .AddOwned(() => new VideoFilePreviews())
             .Add<Beutl.Editor.Services.Narration.IMicrophones>(() => _microphones)
             .Add(() => _appUpdateController)
             .Add(() => _libraryService)
