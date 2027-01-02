@@ -792,7 +792,10 @@ function claude(frame) {
             assert.equal(request.mcpServers.beutl.command, "tool-host");
         }
         assert.ok(args.includes("--strict-mcp-config"));
-        assert.match(args.join(" "), /--setting-sources[ =]user,project/);
+        if (discovering) {
+            assert.match(args.join(" "), /--setting-sources[ =]user( |$)/);
+            assert.equal(request.settings?.disableAllHooks, true);
+        } else assert.match(args.join(" "), /--setting-sources[ =]user,project/);
         assert.ok(process.env.CLAUDE_CONFIG_DIR);
         assert.ok(process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS);
         claudePreToolHook = request.hooks?.PreToolUse?.[0]?.hookCallbackIds?.[0];
@@ -807,7 +810,7 @@ function claude(frame) {
             response: {
                 subtype: "success", request_id,
                 response: {
-                    commands: claudeCommands, output_style: "default", available_output_styles: [], account: {}, mcp_servers_applied: true, hook_on_failure_supported: true,
+                    commands: claudeCommands, output_style: "default", available_output_styles: [], account: {}, mcp_servers_applied: true, settings_applied: true, hook_on_failure_supported: true,
                     models: [{ value: "opus", resolvedModel: "claude-opus-test", displayName: "Opus Test",
                         description: "Test model", supportedEffortLevels: ["low", "high"], supportsEffort: true }],
                 },
