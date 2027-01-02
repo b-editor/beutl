@@ -287,6 +287,8 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                         if (current.GetItemValue(outputSlot, i) is { } last)
                             ItemValues[i].PropagateFrom(last);
                     }
+
+                    current.PropagateOverridesTo(context);
                 }
 
                 // Recording state by state, in iteration order, keeps the depth of the call

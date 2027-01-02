@@ -26,6 +26,7 @@ public sealed class GraphCompositionContext : CompositionContext
         DisableResourceShare = context.DisableResourceShare;
         Conditions = context.Conditions;
         StandInTimeOffset = context.StandInTimeOffset;
+        PropertyOverrides = context.PropertyOverrides;
     }
 
     public bool HasConnection(IInputPort port)

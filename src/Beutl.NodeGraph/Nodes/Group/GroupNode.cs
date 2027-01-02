@@ -501,6 +501,7 @@ public partial class GroupNode : GraphNode
                 groupInputResource.OuterInputValues = MirroredInputValues;
 
             _innerSnapshot.Evaluate(context);
+            _innerSnapshot.PropagateOverridesTo(context);
 
             if (groupOutputSlotIndex >= 0)
             {

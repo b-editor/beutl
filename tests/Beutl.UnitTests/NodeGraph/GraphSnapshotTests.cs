@@ -337,6 +337,219 @@ public sealed class GraphSnapshotTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GroupedFactoryObjectPropagatesWiredOverridesToOuterNode(bool disableResourceShare)
+    {
+        var graph = new GraphModel();
+        using SceneHistoryHarness scene = AttachToScene(graph, "group-override-propagation");
+        var group = new GroupNode();
+        var probe = new GroupPenProbeNode();
+        graph.Nodes.Add(group);
+        graph.Nodes.Add(probe);
+
+        var input = new GroupInput();
+        var output = new GroupOutput();
+        var factory = new FactoryNode<Pen>();
+        var brush = new SolidColorBrush { Opacity = { Value = 80f } };
+        factory.Object.Value.Brush.Value = brush;
+        group.Group.Value.Nodes.AddRange([input, output, factory]);
+
+        IOutputPort thicknessSource = Source(group.Group.Value, 10f, "Thickness");
+        var animation = new KeyFrameAnimation<float>
+        {
+            UseGlobalClock = { Value = true },
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0) }, Value = { Value = 10f }, Easing = { Value = new LinearEasing() } },
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50f }, Easing = { Value = new LinearEasing() } }
+            }
+        };
+        ((NodePropertyAdapter<float>)thicknessSource.FindHierarchicalParent<GraphNode>()!.Items[0].Property!).Animation = animation;
+
+        group.Group.Value.Connect((IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"), thicknessSource);
+        group.Group.Value.Connect(Find(factory, brush.Opacity), Source(group.Group.Value, 35f, "Opacity"));
+        output.AddNodePort((IOutputPort)factory.Items.Single(p => p.Name.Value == "Output"), out _);
+        graph.Connect(probe.Input, (IOutputPort)group.Items.Single(p => p.Name.Value == "Output"));
+
+        var posted = new List<Action>();
+        GraphSnapshot.PostToDocumentThread = posted.Add;
+        try
+        {
+            var thicknessExpr = (NodePortExpression<float>)factory.Object.Value.Thickness.Expression!;
+            var opacityExpr = (NodePortExpression<float>)brush.Opacity.Expression!;
+            thicknessExpr.Value = 999f;
+            opacityExpr.Value = 888f;
+
+            using var firstSnapshot = new GraphSnapshot();
+            using var secondSnapshot = new GraphSnapshot();
+            var contextAt0 = new CompositionContext(MediaTime.FromSeconds(0)) { DisableResourceShare = disableResourceShare };
+            var contextAt1 = new CompositionContext(MediaTime.FromSeconds(1)) { DisableResourceShare = disableResourceShare };
+
+            firstSnapshot.Build(graph, contextAt0);
+            secondSnapshot.Build(graph, contextAt1);
+
+            firstSnapshot.Evaluate(contextAt0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(probe.LastThickness, Is.EqualTo(10f).Within(0.01f));
+                Assert.That(probe.LastOpacity, Is.EqualTo(35f).Within(0.01f));
+                Assert.That(thicknessExpr.Value, Is.EqualTo(999f));
+                Assert.That(opacityExpr.Value, Is.EqualTo(888f));
+            });
+
+            secondSnapshot.Evaluate(contextAt1);
+            Assert.Multiple(() =>
+            {
+                Assert.That(probe.LastThickness, Is.EqualTo(50f).Within(0.01f));
+                Assert.That(probe.LastOpacity, Is.EqualTo(35f).Within(0.01f));
+                Assert.That(thicknessExpr.Value, Is.EqualTo(999f));
+                Assert.That(opacityExpr.Value, Is.EqualTo(888f));
+            });
+        }
+        finally
+        {
+            GraphSnapshot.PostToDocumentThread = null;
+        }
+    }
+
+    [Test]
+    public void ShaderLoopInheritsOuterPropertyOverridesWhileIsolatingSteps()
+    {
+        var graph = new GraphModel();
+        using SceneHistoryHarness scene = AttachToScene(graph, "loop-override-inheritance");
+        var outerFactory = new FactoryNode<Pen>();
+        var loop = new ShaderRepeatNode();
+        var outerProbe = new GroupPenProbeNode();
+        graph.Nodes.AddRange([outerFactory, loop, outerProbe]);
+
+        graph.Connect((IInputPort)outerFactory.Items.Single(p => p.Name.Value == "Thickness"), Source(graph, 24f, "OuterThickness"));
+        loop.Count.Property!.SetValue(3);
+
+        var loopInput = (ShaderLoopInput)loop.Group.Value.Input.Value!;
+        var loopOutput = (ShaderLoopOutput)loop.Group.Value.Output.Value!;
+        var loopInfo = loop.Group.Value.Nodes.OfType<ShaderLoopInfoNode>().Single();
+        var innerFactory = new FactoryNode<Pen>();
+        var loopProbe = new LoopPenProbeNode();
+        loop.Group.Value.Nodes.AddRange([innerFactory, loopProbe]);
+
+        loopInput.AddNodePort(loopProbe.OuterPen, out _);
+        loop.Group.Value.Connect((IInputPort)innerFactory.Items.Single(p => p.Name.Value == "Thickness"), loopInfo.Index);
+        loop.Group.Value.Connect(loopProbe.InnerPen, (IOutputPort)innerFactory.Items.Single(p => p.Name.Value == "Output"));
+        loopOutput.AddNodePort((IOutputPort)innerFactory.Items.Single(p => p.Name.Value == "Output"), out _);
+
+        IInputPort loopOuterPenInput = loop.Items.OfType<IInputPort>().Single(p => p.Name.Value == loopProbe.OuterPen.Name.Value);
+        IOutputPort loopInnerPenOutput = loop.Items.OfType<IOutputPort>().Single(p => p.Name.Value == "Output");
+        graph.Connect(loopOuterPenInput, (IOutputPort)outerFactory.Items.Single(p => p.Name.Value == "Output"));
+        graph.Connect(outerProbe.Input, loopInnerPenOutput);
+
+        var outerExpr = (NodePortExpression<float>)outerFactory.Object.Value.Thickness.Expression!;
+        var innerExpr = (NodePortExpression<float>)innerFactory.Object.Value.Thickness.Expression!;
+        outerExpr.Value = 999f;
+        innerExpr.Value = 777f;
+
+        using var snapshot = new GraphSnapshot();
+        var context = new CompositionContext(MediaTime.Zero) { DisableResourceShare = true };
+        snapshot.Build(graph, context);
+        snapshot.Evaluate(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(loopProbe.OuterThicknesses, Is.EqualTo(new float?[] { 24f, 24f, 24f }));
+            Assert.That(loopProbe.InnerThicknesses, Is.EqualTo(new float?[] { 0f, 1f, 2f }));
+            Assert.That(outerProbe.LastThickness, Is.EqualTo(2f));
+            Assert.That(outerExpr.Value, Is.EqualTo(999f));
+            Assert.That(innerExpr.Value, Is.EqualTo(777f));
+        });
+    }
+
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    [TestCase(float.NegativeInfinity)]
+    public void NonFiniteWiredPortOverrideFallsBackAndReportsError(float invalidValue)
+    {
+        var model = new GraphModel();
+        var factory = new FactoryNode<Pen>();
+        factory.Object.Value.Thickness.Value = 13f;
+        var probe = new GroupPenProbeNode();
+        model.Nodes.AddRange([factory, probe]);
+
+        IOutputPort source = Source(model, invalidValue, "Thickness");
+        model.Connect((IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"), source);
+        model.Connect(probe.Input, (IOutputPort)factory.Items.Single(p => p.Name.Value == "Output"));
+
+        using var snapshot = new GraphSnapshot();
+        var context = new CompositionContext(MediaTime.Zero) { DisableResourceShare = true };
+        snapshot.Build(model, context);
+        snapshot.Evaluate(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(probe.LastThickness, Is.EqualTo(13f));
+            Assert.That(factory.Object.Value.Thickness.ExpressionError, Does.Contain("finite number"));
+        });
+
+        source.FindHierarchicalParent<GraphNode>()!.Items[0].Property!.SetValue(27f);
+        snapshot.Evaluate(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(probe.LastThickness, Is.EqualTo(27f));
+            Assert.That(factory.Object.Value.Thickness.ExpressionError, Is.Null);
+        });
+    }
+
+    [Test]
+    public void RapidDocumentPortValueUpdatesApplyLatestSampleWhenValueRevertsBeforeDispatch()
+    {
+        var model = new GraphModel();
+        var factory = new FactoryNode<Pen>();
+        model.Nodes.Add(factory);
+
+        IOutputPort source = Source(model, 10f, "Thickness");
+        var sourceProperty = source.FindHierarchicalParent<GraphNode>()!.Items[0].Property!;
+        model.Connect((IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"), source);
+
+        var posted = new List<Action>();
+        GraphSnapshot.PostToDocumentThread = posted.Add;
+        try
+        {
+            var documentExpr = (NodePortExpression<float>)factory.Object.Value.Thickness.Expression!;
+            using var snapshot = new GraphSnapshot();
+            snapshot.Build(model, CompositionContext.Default);
+
+            // Seed cache at 10.
+            snapshot.Evaluate(CompositionContext.Default);
+            posted.ForEach(write => write());
+            posted.Clear();
+            Assert.That(documentExpr.Value, Is.EqualTo(10f));
+
+            // Rapidly evaluate 20 then revert to 10 before the document-thread callback runs.
+            sourceProperty.SetValue(20f);
+            snapshot.Evaluate(CompositionContext.Default);
+            Assert.That(posted, Has.Count.EqualTo(1));
+
+            sourceProperty.SetValue(10f);
+            snapshot.Evaluate(CompositionContext.Default);
+            Assert.That(posted, Has.Count.EqualTo(1), "Pending update should coalesce into the already queued callback.");
+
+            posted.ForEach(write => write());
+            posted.Clear();
+            Assert.That(documentExpr.Value, Is.EqualTo(10f), "Reverting to the previous value before dispatch must not leave the stale intermediate value.");
+
+            // Subsequent change after flush must still queue and apply.
+            sourceProperty.SetValue(30f);
+            snapshot.Evaluate(CompositionContext.Default);
+            Assert.That(posted, Has.Count.EqualTo(1));
+            posted.ForEach(write => write());
+            Assert.That(documentExpr.Value, Is.EqualTo(30f));
+        }
+        finally
+        {
+            GraphSnapshot.PostToDocumentThread = null;
+        }
+    }
+
     [Test]
     public void Evaluate_RefreshesRoutingFlagsWithoutRebuild()
     {
@@ -507,6 +720,33 @@ internal sealed partial class GroupPenProbeNode : GraphNode
             var node = RequireOriginal();
             node.LastThickness = Input?.Thickness.Evaluate(context);
             node.LastOpacity = Input?.Brush.Evaluate(context)?.Opacity.Evaluate(context);
+        }
+    }
+}
+
+internal sealed partial class LoopPenProbeNode : GraphNode
+{
+    public LoopPenProbeNode()
+    {
+        OuterPen = AddInput<Pen?>("OuterPen");
+        InnerPen = AddInput<Pen?>("InnerPen");
+    }
+
+    public InputPort<Pen?> OuterPen { get; }
+
+    public InputPort<Pen?> InnerPen { get; }
+
+    public List<float?> OuterThicknesses { get; } = [];
+
+    public List<float?> InnerThicknesses { get; } = [];
+
+    public partial class Resource
+    {
+        public override void Update(GraphCompositionContext context)
+        {
+            var node = RequireOriginal();
+            node.OuterThicknesses.Add(OuterPen?.Thickness.Evaluate(context));
+            node.InnerThicknesses.Add(InnerPen?.Thickness.Evaluate(context));
         }
     }
 }

@@ -24,14 +24,21 @@ internal interface IConnectionExpressionController
     void UpdateExpression(bool enabled);
 }
 
-internal interface IPortValueChangeDetector
+internal interface IDocumentPortValueSynchronizer
 {
-    bool ValueDiffers(IItemValue itemValue);
+    bool QueueDocumentValue(IItemValue itemValue);
+
+    void ApplyPendingDocumentValue();
+
+    void CancelPendingDocumentValue();
 }
 
-public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController, IPortValueChangeDetector
+public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController, IDocumentPortValueSynchronizer
 {
+    private readonly Lock _pendingValueLock = new();
     private IProperty<T>? _property;
+    private bool _hasPendingValue;
+    private T? _pendingValue;
 
     protected EnginePropertyBackedInputPort()
     {
@@ -82,6 +89,7 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
             }
         }
 
+        ClearPendingDocumentValue();
         _property = null;
         Property = null;
     }
@@ -138,27 +146,79 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
         }
     }
 
-    bool IPortValueChangeDetector.ValueDiffers(IItemValue itemValue)
+    private void ClearPendingDocumentValue()
+    {
+        lock (_pendingValueLock)
+        {
+            _pendingValue = default;
+            _hasPendingValue = false;
+        }
+    }
+
+    bool IDocumentPortValueSynchronizer.QueueDocumentValue(IItemValue itemValue)
     {
         if (itemValue is not ItemValue<T> typed) return false;
-        if (Connection.Value.IsNull || _property is not IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
-            return false;
 
-        return !EqualityComparer<T>.Default.Equals(exp.Value, typed.Value);
+        lock (_pendingValueLock)
+        {
+            if (Connection.Value.IsNull || _property is not IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+                return false;
+
+            if (_hasPendingValue)
+            {
+                // A document-thread callback is already queued for this port; overwrite the pending slot
+                // so that the callback applies the latest evaluation (e.g. 10 -> 20 -> 10 leaves 10).
+                _pendingValue = typed.Value;
+                return false;
+            }
+
+            if (EqualityComparer<T>.Default.Equals(exp.Value, typed.Value))
+            {
+                return false;
+            }
+
+            _pendingValue = typed.Value;
+            _hasPendingValue = true;
+            return true;
+        }
     }
+
+    void IDocumentPortValueSynchronizer.ApplyPendingDocumentValue()
+    {
+        lock (_pendingValueLock)
+        {
+            if (!_hasPendingValue) return;
+            T? value = _pendingValue;
+            _pendingValue = default;
+            _hasPendingValue = false;
+
+            if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+            {
+                exp.Value = value;
+            }
+        }
+    }
+
+    void IDocumentPortValueSynchronizer.CancelPendingDocumentValue() => ClearPendingDocumentValue();
 
     public void CopyFrom(IItemValue itemValue)
     {
         if (itemValue is not ItemValue<T> typed) return;
-        if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+        lock (_pendingValueLock)
         {
-            exp.Value = typed.Value;
+            _pendingValue = default;
+            _hasPendingValue = false;
+            if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+            {
+                exp.Value = typed.Value;
+            }
         }
     }
 
     private protected override void OnConnectionChanged()
     {
         base.OnConnectionChanged();
+        ClearPendingDocumentValue();
         UpdateExpression();
     }
 }

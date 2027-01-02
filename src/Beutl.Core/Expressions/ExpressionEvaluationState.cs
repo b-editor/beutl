@@ -76,21 +76,41 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         }
     }
 
+    public bool TryAcceptValue<TProperty>(
+        TProperty property, CoreObject? owner, string? name,
+        T result, Func<TProperty, T, T> coerce, out T value)
+        where TProperty : class, IProperty<T>
+    {
+        if (!IsFinite(result))
+        {
+            ReportFailure(name, owner, CreateNonFiniteException(result));
+            value = default!;
+            return false;
+        }
+
+        ClearError();
+        value = coerce(property, result);
+        return true;
+    }
+
     private void ClearError() => Volatile.Write(ref _error, null);
+
+    private static ExpressionException CreateNonFiniteException(T value)
+        => new($"The expression returned {value}, which is not a finite number.");
 
     // A script can return NaN or infinity without throwing, as a division by zero does. Neither is a value a
     // property can mean, and a range validator would turn infinity into a bound that looks valid.
     public static T RequireFinite(T value)
     {
         if (!IsFinite(value))
-            throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
+            throw CreateNonFiniteException(value);
 
         return value;
     }
 
     // float and double are read in place, which boxes nothing. Otherwise only a nullable or a reference type, whose
     // default is null, can hold one of them.
-    private static bool IsFinite(T value)
+    internal static bool IsFinite(T value)
     {
         if (typeof(T) == typeof(float))
             return float.IsFinite(Unsafe.As<T, float>(ref value));

@@ -366,26 +366,41 @@ public sealed class GraphSnapshot : IDisposable
     public void Evaluate(CompositionContext context)
     {
         _portOverrides.Reset(context.PropertyOverrides, _suppressedProperties);
-        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? documentPortValues =
-            !context.DisableResourceShare && (context as GraphCompositionContext)?.LoopStep is null
-                ? []
-                : null;
+        bool syncDocumentPorts = !context.DisableResourceShare && (context as GraphCompositionContext)?.LoopStep is null;
+        List<IDocumentPortValueSynchronizer>? pendingPorts = null;
+        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues = null;
 
-        foreach (var ctx in _contexts)
+        try
         {
-            ctx.Inherit(context);
-            ctx.PropertyOverrides = _portOverrides;
-            ctx.Outer = context as GraphCompositionContext;
-            ctx.LoopStep = ctx.Outer?.LoopStep;
+            foreach (var ctx in _contexts)
+            {
+                ctx.Inherit(context);
+                ctx.PropertyOverrides = _portOverrides;
+                ctx.Outer = context as GraphCompositionContext;
+                ctx.LoopStep = ctx.Outer?.LoopStep;
 
-            LoadAnimatedValues(ctx.Resource, ctx.Time);
+                LoadAnimatedValues(ctx.Resource, ctx.Time);
 
-            ctx.Resource.Update(ctx);
+                ctx.Resource.Update(ctx);
 
-            PropagateOutputs(ctx.Resource, documentPortValues);
+                PropagateOutputs(ctx.Resource, syncDocumentPorts, ref pendingPorts, ref fallbackPortValues);
+            }
+        }
+        catch
+        {
+            CancelPendingDocumentUpdates(pendingPorts, fallbackPortValues);
+            throw;
         }
 
-        PostDocumentUpdates(documentPortValues);
+        PostDocumentUpdates(pendingPorts, fallbackPortValues);
+    }
+
+    internal void PropagateOverridesTo(CompositionContext context)
+    {
+        if (context.PropertyOverrides is NodePortValueOverrides target && !ReferenceEquals(target, _portOverrides))
+        {
+            target.MergeFrom(_portOverrides);
+        }
     }
 
     // Adds the render node each OutputNode of model received in the last evaluation.
@@ -507,7 +522,9 @@ public sealed class GraphSnapshot : IDisposable
 
     private void PropagateOutputs(
         GraphNode.Resource resource,
-        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? documentPortValues)
+        bool syncDocumentPorts,
+        ref List<IDocumentPortValueSynchronizer>? pendingPorts,
+        ref List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues)
     {
         GraphNode node = resource.RequireOriginal();
         for (int itemIdx = 0; itemIdx < resource.Members.Length; itemIdx++)
@@ -545,12 +562,21 @@ public sealed class GraphSnapshot : IDisposable
                         _portOverrides.Set(engineProperty, inputValue);
                     }
 
-                    if (documentPortValues is not null
-                        && (inputNodePort is not IPortValueChangeDetector detector || detector.ValueDiffers(inputValue)))
+                    if (syncDocumentPorts)
                     {
-                        IItemValue snapshotValue = inputPort.CreateItemValue();
-                        snapshotValue.PropagateFrom(inputValue);
-                        documentPortValues.Add((inputNodePort, snapshotValue));
+                        if (inputNodePort is IDocumentPortValueSynchronizer synchronizer)
+                        {
+                            if (synchronizer.QueueDocumentValue(inputValue))
+                            {
+                                (pendingPorts ??= []).Add(synchronizer);
+                            }
+                        }
+                        else
+                        {
+                            IItemValue snapshotValue = inputPort.CreateItemValue();
+                            snapshotValue.PropagateFrom(inputValue);
+                            (fallbackPortValues ??= []).Add((inputNodePort, snapshotValue));
+                        }
                     }
                 }
             }
@@ -605,7 +631,9 @@ public sealed class GraphSnapshot : IDisposable
 
     private readonly record struct EvaluatedConnectionStatus(ConnectionStatus Status, bool HasFailedPicture = false);
 
-    private void PostDocumentUpdates(List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? portValues)
+    private void PostDocumentUpdates(
+        List<IDocumentPortValueSynchronizer>? pendingPorts,
+        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues)
     {
         List<(Connection Connection, EvaluatedConnectionStatus Status)>? changed = null;
         for (int i = 0; i < _statuses.Length; i++)
@@ -618,8 +646,9 @@ public sealed class GraphSnapshot : IDisposable
             (changed ??= []).Add((_connections[i].OriginalConnection, status));
         }
 
-        bool hasPortValues = portValues is { Count: > 0 };
-        if (changed == null && !hasPortValues)
+        bool hasPendingPorts = pendingPorts is { Count: > 0 };
+        bool hasFallbackPortValues = fallbackPortValues is { Count: > 0 };
+        if (changed == null && !hasPendingPorts && !hasFallbackPortValues)
             return;
 
         void Write()
@@ -637,9 +666,17 @@ public sealed class GraphSnapshot : IDisposable
                 }
             }
 
-            if (hasPortValues)
+            if (hasPendingPorts)
             {
-                foreach ((IEnginePropertyBackedInputPort port, IItemValue value) in portValues!)
+                foreach (IDocumentPortValueSynchronizer synchronizer in pendingPorts!)
+                {
+                    synchronizer.ApplyPendingDocumentValue();
+                }
+            }
+
+            if (hasFallbackPortValues)
+            {
+                foreach ((IEnginePropertyBackedInputPort port, IItemValue value) in fallbackPortValues!)
                 {
                     try
                     {
@@ -654,9 +691,42 @@ public sealed class GraphSnapshot : IDisposable
         }
 
         if (PostToDocumentThread is { } post)
-            post(Write);
+        {
+            try
+            {
+                post(Write);
+            }
+            catch
+            {
+                CancelPendingDocumentUpdates(pendingPorts, fallbackPortValues);
+                throw;
+            }
+        }
         else
+        {
             Write();
+        }
+    }
+
+    private static void CancelPendingDocumentUpdates(
+        List<IDocumentPortValueSynchronizer>? pendingPorts,
+        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues)
+    {
+        if (pendingPorts is not null)
+        {
+            foreach (IDocumentPortValueSynchronizer synchronizer in pendingPorts)
+            {
+                synchronizer.CancelPendingDocumentValue();
+            }
+        }
+
+        if (fallbackPortValues is not null)
+        {
+            foreach ((_, IItemValue value) in fallbackPortValues)
+            {
+                value.Dispose();
+            }
+        }
     }
 
     private static void PostStatuses(List<(Connection Connection, EvaluatedConnectionStatus Status)> statuses)
@@ -699,17 +769,35 @@ public sealed class GraphSnapshot : IDisposable
     private sealed class NodePortValueOverrides : IPropertyValueOverride
     {
         private readonly Dictionary<IProperty, IItemValue> _values = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<IProperty> _suppressed = new(ReferenceEqualityComparer.Instance);
         private IPropertyValueOverride? _parent;
-        private HashSet<IProperty>? _suppressed;
 
         public void Reset(IPropertyValueOverride? parent, HashSet<IProperty> suppressed)
         {
             _values.Clear();
+            _suppressed.Clear();
+            if (suppressed.Count > 0)
+            {
+                _suppressed.UnionWith(suppressed);
+            }
+
             _parent = parent;
-            _suppressed = suppressed;
         }
 
         public void Set(IProperty property, IItemValue value) => _values[property] = value;
+
+        public void MergeFrom(NodePortValueOverrides child)
+        {
+            foreach (var (property, itemValue) in child._values)
+            {
+                _values[property] = itemValue;
+            }
+
+            if (child._suppressed.Count > 0)
+            {
+                _suppressed.UnionWith(child._suppressed);
+            }
+        }
 
         public bool TryGetValue<T>(IProperty<T> property, out T value)
         {
@@ -738,7 +826,7 @@ public sealed class GraphSnapshot : IDisposable
         }
 
         public bool IsNodePortSuppressed(IProperty property)
-            => (_suppressed is { Count: > 0 } && _suppressed.Contains(property))
+            => (_suppressed.Count > 0 && _suppressed.Contains(property))
                || (_parent is not null && _parent.IsNodePortSuppressed(property));
     }
 
