@@ -82,6 +82,21 @@ public class PagePaintOrderTests
     }
 
     [Test]
+    public void An_empty_id_is_skipped_and_the_other_clips_are_ranked()
+    {
+        // The browser writes the index -1 for an empty string, such as the value of id="".
+        IReadOnlyList<PageClipFact> facts = Read(
+            """
+            { "strings": ["html", "div", "id", "a"],
+              "documents": [ { "nodes": { "parentIndex": [-1, 0, 0], "attributes": [[], [2, -1], [2, 3]] },
+                               "layout": { "nodeIndex": [0, 1, 2], "paintOrders": [1, 2, 3] } } ] }
+            """,
+            "a");
+
+        Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("a", 1) }));
+    }
+
+    [Test]
     public void A_clip_that_the_page_does_not_have_is_left_out()
     {
         IReadOnlyList<PageClipFact> facts = Read(
