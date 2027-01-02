@@ -25,6 +25,11 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
 
         // A page paints one frame at a time.
         public SemaphoreSlim Gate { get; } = new(1, 1);
+
+        // Cancelled when the page is being closed so in-flight renders exit promptly before teardown.
+        public CancellationTokenSource Lifetime { get; } = new();
+
+        public volatile bool Closed;
     }
 
     public async Task RunAsync(CancellationToken ct)
@@ -60,11 +65,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             _ = Task.Run(() => HandleAsync(message, ct), CancellationToken.None);
         }
 
-        await mainThread.InvokeAsync(async () =>
-        {
-            await CloseAllAsync();
-            return 0;
-        });
+        await CloseAllAsync();
     }
 
     private async Task HandleAsync(IpcMessage message, CancellationToken ct)
@@ -78,7 +79,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 MessageType.RenderHtmlFrame => await RenderFrameAsync(message, ct),
                 MessageType.QueryHtmlPage => await QueryPageAsync(message, ct),
                 MessageType.MeasureHtmlClips => await MeasureClipsAsync(message, ct),
-                MessageType.CloseHtmlPage => await mainThread.InvokeAsync(() => ClosePageAsync(message)),
+                MessageType.CloseHtmlPage => await ClosePageAsync(message),
                 MessageType.QueryHtmlWorker => QueryWorker(message),
                 _ => IpcMessage.CreateError(message.Id, $"Unknown message type: {message.Type}"),
             };
@@ -177,7 +178,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     {
         HtmlRenderFrameRequest request = message.GetPayload<HtmlRenderFrameRequest>()
             ?? throw new InvalidOperationException("Missing payload for RenderHtmlFrame.");
-        return await WithPageAsync(request.PageId, async entry =>
+        return await WithPageAsync(request.PageId, async (entry, pageCt) =>
         {
             long offset = request.Slot * entry.FrameBytes;
             if (request.Slot < 0 || offset + entry.FrameBytes > entry.Buffer.Capacity)
@@ -209,13 +210,13 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                             nameof(request), $"The picture behind the clips ({request.BackdropWidth}x{request.BackdropHeight} in slot {request.BackdropSlot}) does not fit the page's buffer.");
                     }
 
-                    backdrop = new PageBackdrop(pointer + (nint)backdropOffset, request.BackdropWidth, request.BackdropHeight);
+                    backdrop = new PageBackdrop(pointer + (nint)backdropOffset, request.BackdropWidth, request.BackdropHeight, entry.Buffer, backdropOffset);
                 }
 
                 frame = await mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
                         request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes),
-                        request.RequirePixels, backdrop, request.Since, ct));
+                        request.RequirePixels, backdrop, request.Since, pageCt));
             }
             finally
             {
@@ -248,10 +249,10 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     {
         HtmlMeasureClipsRequest request = message.GetPayload<HtmlMeasureClipsRequest>()
             ?? throw new InvalidOperationException("Missing payload for MeasureHtmlClips.");
-        return await WithPageAsync(request.PageId, async entry =>
+        return await WithPageAsync(request.PageId, async (entry, pageCt) =>
         {
             PageMeasureResult result = await mainThread.InvokeAsync(
-                () => entry.Session.MeasureClipsAsync(request.Time, request.VariablesJson, request.ClipIds, ct));
+                () => entry.Session.MeasureClipsAsync(request.Time, request.VariablesJson, request.ClipIds, pageCt));
             return IpcMessage.Create(message.Id, MessageType.MeasureHtmlClipsResult, new HtmlMeasureClipsResponse
             {
                 PageId = request.PageId,
@@ -306,10 +307,10 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         HtmlQueryPageRequest request = message.GetPayload<HtmlQueryPageRequest>()
             ?? throw new InvalidOperationException("Missing payload for QueryHtmlPage.");
         // Asking a page puts it at a time, as drawing it does, so the two take turns.
-        return await WithPageAsync(request.PageId, async entry =>
+        return await WithPageAsync(request.PageId, async (entry, pageCt) =>
         {
             IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(
-                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, ct));
+                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, pageCt));
             return IpcMessage.Create(message.Id, MessageType.QueryHtmlPageResult, new HtmlQueryPageResponse
             {
                 PageId = request.PageId,
@@ -321,19 +322,45 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
     }
 
     // Gives the page its turn. The table is read on the caller's thread; what draws or asks the page goes to the CEF thread.
-    private async Task<IpcMessage> WithPageAsync(int pageId, Func<PageEntry, Task<IpcMessage>> work, CancellationToken ct)
+    private async Task<IpcMessage> WithPageAsync(int pageId, Func<PageEntry, CancellationToken, Task<IpcMessage>> work, CancellationToken ct)
     {
         PageEntry entry = _pages.TryGetValue(pageId, out PageEntry? found)
             ? found
             : throw new InvalidOperationException($"There is no page {pageId}.");
-        await entry.Gate.WaitAsync(ct);
+        CancellationTokenSource linked;
         try
         {
-            return await work(entry);
+            linked = CancellationTokenSource.CreateLinkedTokenSource(ct, entry.Lifetime.Token);
         }
-        finally
+        catch (ObjectDisposedException)
         {
-            entry.Gate.Release();
+            throw new InvalidOperationException($"There is no page {pageId}.");
+        }
+
+        using (linked)
+        {
+            try
+            {
+                await entry.Gate.WaitAsync(linked.Token);
+            }
+            catch (ObjectDisposedException)
+            {
+                throw new InvalidOperationException($"There is no page {pageId}.");
+            }
+
+            try
+            {
+                if (entry.Closed)
+                {
+                    throw new InvalidOperationException($"There is no page {pageId}.");
+                }
+
+                return await work(entry, linked.Token);
+            }
+            finally
+            {
+                entry.Gate.Release();
+            }
         }
     }
 
@@ -346,8 +373,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             ?? throw new InvalidOperationException("Missing payload for CloseHtmlPage.");
         if (_pages.TryRemove(request.PageId, out PageEntry? entry))
         {
-            await entry.Session.CloseAsync();
-            entry.Buffer.Dispose();
+            await CloseEntryAsync(entry);
         }
 
         return IpcMessage.CreateSimple(message.Id, MessageType.CloseHtmlPageResult);
@@ -355,20 +381,45 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
 
     private async Task CloseAllAsync()
     {
-        foreach (PageEntry entry in _pages.Values.ToArray())
+        foreach (int id in _pages.Keys.ToArray())
         {
-            try
+            if (_pages.TryRemove(id, out PageEntry? entry))
             {
-                await entry.Session.CloseAsync();
+                await CloseEntryAsync(entry);
             }
-            catch (Exception ex)
-            {
-                WorkerLog.Warning("A page did not close cleanly.", ex);
-            }
+        }
+    }
 
-            entry.Buffer.Dispose();
+    private async Task CloseEntryAsync(PageEntry entry)
+    {
+        entry.Closed = true;
+        try
+        {
+            entry.Lifetime.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
         }
 
-        _pages.Clear();
+        await entry.Gate.WaitAsync();
+        try
+        {
+            await mainThread.InvokeAsync(async () =>
+            {
+                await entry.Session.CloseAsync();
+                return 0;
+            });
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Warning("A page did not close cleanly.", ex);
+        }
+        finally
+        {
+            entry.Buffer.Dispose();
+            entry.Gate.Release();
+            entry.Gate.Dispose();
+            entry.Lifetime.Dispose();
+        }
     }
 }

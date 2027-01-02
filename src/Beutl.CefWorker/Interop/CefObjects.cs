@@ -74,8 +74,22 @@ internal static unsafe class CefObjects
             return 0;
         }
 
-        GCHandle.FromIntPtr(*(nint*)trailer).Free();
+        GCHandle handle = GCHandle.FromIntPtr(*(nint*)trailer);
+        object? owner = handle.Target;
+        handle.Free();
         NativeMemory.Free(self);
+        if (owner is IDisposable disposable)
+        {
+            try
+            {
+                disposable.Dispose();
+            }
+            catch (Exception ex)
+            {
+                WorkerLog.Warning("A CEF handler failed during disposal.", ex);
+            }
+        }
+
         return 1;
     }
 

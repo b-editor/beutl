@@ -100,15 +100,17 @@ internal static class Program
         }
 
         CefHost.HostProcessId = Math.Max(parentPid, 0);
-        var shutdown = new CancellationTokenSource();
+        using var shutdown = new CancellationTokenSource();
+        using var stopped = new ManualResetEventSlim();
         if (parentPid > 0)
         {
-            _ = Task.Run(() => MonitorParent(parentPid, shutdown));
+            _ = Task.Run(() => MonitorParent(parentPid, shutdown, stopped));
         }
 
         var mainThread = new CefMainThread();
-        mainThread.Post(_ => ServeAsync(mainThread, pipeName, cefDir, selfTest, shutdown.Token), null);
+        mainThread.Post(_ => ServeAsync(mainThread, pipeName, cefDir, selfTest, shutdown.Token, stopped), null);
         mainThread.Run();
+        stopped.Set();
 
         try
         {
@@ -122,7 +124,8 @@ internal static class Program
         return s_exitCode;
     }
 
-    private static async void ServeAsync(CefMainThread mainThread, string? pipeName, string cefDir, string? selfTest, CancellationToken ct)
+    private static async void ServeAsync(
+        CefMainThread mainThread, string? pipeName, string cefDir, string? selfTest, CancellationToken ct, ManualResetEventSlim stopped)
     {
         try
         {
@@ -136,6 +139,7 @@ internal static class Program
         finally
         {
             mainThread.Stop();
+            stopped.Set();
         }
     }
 
@@ -220,7 +224,7 @@ internal static class Program
         return true;
     }
 
-    private static void MonitorParent(int parentPid, CancellationTokenSource shutdown)
+    private static void MonitorParent(int parentPid, CancellationTokenSource shutdown, ManualResetEventSlim stopped)
     {
         try
         {
@@ -242,8 +246,19 @@ internal static class Program
         }
         catch (ObjectDisposedException)
         {
+            return;
         }
 
-        CefMainThread.Current?.Stop();
+        // Let WorkerHost.RunAsync finish CloseAllAsync on the CEF thread before stopping the loop.
+        try
+        {
+            if (!stopped.Wait(TimeSpan.FromSeconds(5)))
+            {
+                CefMainThread.Current?.Stop();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 }

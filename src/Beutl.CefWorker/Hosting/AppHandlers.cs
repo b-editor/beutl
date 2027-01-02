@@ -47,6 +47,10 @@ internal sealed unsafe class AppHandler : CefHandler<cef_app_t>
                 }
             }
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF AppHandler.OnBeforeCommandLineProcessing failed.", ex);
+        }
         finally
         {
             // The command line is a reference CEF gave to this call, whether or not a switch was added.
@@ -56,7 +60,17 @@ internal sealed unsafe class AppHandler : CefHandler<cef_app_t>
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static cef_browser_process_handler_t* GetBrowserProcessHandler(cef_app_t* self)
-        => Of<AppHandler>(self)._browserProcess.Share();
+    {
+        try
+        {
+            return Of<AppHandler>(self)._browserProcess.Share();
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF AppHandler.GetBrowserProcessHandler failed.", ex);
+            return null;
+        }
+    }
 }
 
 /// <summary>Tells the loop when CEF wants a turn, and when the browser process is ready, and tells each process it starts where CEF is.</summary>
@@ -95,6 +109,10 @@ internal sealed unsafe class BrowserProcessHandler : CefHandler<cef_browser_proc
             using var value = new ScopedCefString(root);
             commandLine->append_switch_with_value(commandLine, name.Pointer, value.Pointer);
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF BrowserProcessHandler.OnBeforeChildProcessLaunch failed.", ex);
+        }
         finally
         {
             CefObjects.Release(commandLine);
@@ -103,9 +121,27 @@ internal sealed unsafe class BrowserProcessHandler : CefHandler<cef_browser_proc
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnContextInitialized(cef_browser_process_handler_t* self)
-        => Of<BrowserProcessHandler>(self)._contextInitialized.TrySetResult();
+    {
+        try
+        {
+            Of<BrowserProcessHandler>(self)._contextInitialized.TrySetResult();
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF BrowserProcessHandler.OnContextInitialized failed.", ex);
+        }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnScheduleMessagePumpWork(cef_browser_process_handler_t* self, long delayMs)
-        => CefMainThread.Current?.SchedulePumpWork(delayMs);
+    {
+        try
+        {
+            CefMainThread.Current?.SchedulePumpWork(delayMs);
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF BrowserProcessHandler.OnScheduleMessagePumpWork failed.", ex);
+        }
+    }
 }

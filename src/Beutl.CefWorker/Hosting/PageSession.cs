@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using Beutl.CefWorker.Interop;
+using Beutl.FFmpegIpc.SharedMemory;
 
 namespace Beutl.CefWorker.Hosting;
 
@@ -80,9 +81,9 @@ internal sealed record PageMeasureResult(IReadOnlyList<PageClipMeasure> Clips, I
 
 /// <summary>
 /// A picture that goes behind the clips of one render: unmultiplied RGBA in sRGB, row by row from the top, in the shared memory that the host
-/// filled. It is served to the page for as long as the render lasts, and read where it lies.
+/// filled. It is served to the page for as long as the render lasts, and each reader acquires its own lease on the shared buffer.
 /// </summary>
-internal sealed class PageBackdrop(nint pointer, int width, int height)
+internal sealed class PageBackdrop(nint pointer, int width, int height, SharedMemoryBuffer? buffer = null, long offset = 0)
 {
     public nint Pointer { get; } = pointer;
 
@@ -91,6 +92,26 @@ internal sealed class PageBackdrop(nint pointer, int width, int height)
     public int Height { get; } = height;
 
     public int Length { get; } = checked(width * height * 4);
+
+    public unsafe bool TryAcquireLease(out nint pointer)
+    {
+        if (buffer is null)
+        {
+            pointer = Pointer;
+            return pointer != 0;
+        }
+
+        if (!buffer.TryAcquireLease(out byte* raw))
+        {
+            pointer = 0;
+            return false;
+        }
+
+        pointer = (nint)(raw + offset);
+        return true;
+    }
+
+    public void ReleaseLease() => buffer?.ReleasePointer();
 }
 
 /// <summary>One rendered frame: the pixels were written to the buffer the caller handed in.</summary>
@@ -2204,6 +2225,12 @@ internal sealed class PageSession : IPageEvents
         // Leave a completed frame alone, just as OnAcceleratedPaint does.
         if (_testDropPaints > 0 || _target == 0 || _paint is not { Task.IsCompleted: false })
         {
+            return;
+        }
+
+        if (width <= 0 || height <= 0)
+        {
+            _paint.TrySetException(new InvalidOperationException($"The page painted invalid dimensions {width}x{height}."));
             return;
         }
 
