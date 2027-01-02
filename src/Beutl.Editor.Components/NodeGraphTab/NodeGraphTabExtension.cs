@@ -40,7 +40,7 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
         {
             CanExecuteOn = (view, execution) => execution.KeyEventArgs is not null
                 ? !execution.IsFromTextInput
-                : view.CanEditNodes && view.FindNodes(source: null).Length > 0,
+                : view.FindNodes(source: null).Any(node => node.Delete.CanExecute()),
             ExecuteOnAsync = (view, execution) =>
             {
                 bool deleted = view.DeleteSelectedNodes(execution.KeyEventArgs?.Source);

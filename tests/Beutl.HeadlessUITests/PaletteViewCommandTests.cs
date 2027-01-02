@@ -122,6 +122,11 @@ public sealed class PaletteViewCommandTests
         await RunAsync("nudgeRight");
         Assert.That(editor.Editor.HistoryManager.UndoCount, Is.EqualTo(before + 2));
 
+        Element element = editor.Editor.Scene.Children.Single();
+        element.IsLocked.Value = true;
+        Assert.That((CanRun("delete"), CanRun("nudgeRight"), CanRun("fitSelection")), Is.EqualTo((false, false, true)), "it is locked");
+        element.IsLocked.Value = false;
+
         await RunAsync("delete");
         Assert.That(editor.Figure.Segments, Is.Empty);
 

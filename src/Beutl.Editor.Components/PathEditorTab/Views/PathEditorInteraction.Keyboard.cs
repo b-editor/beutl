@@ -41,7 +41,7 @@ internal sealed partial class PathEditorInteraction
         {
             bool deleted = path.DeleteSelectedAnchors();
             key?.Handled = deleted;
-        }, needsSelection: true),
+        }, needsSelection: true, edits: true),
         Nudge("nudgeLeft", Strings.PathEditor_NudgeLeft, Key.Left, new(-1, 0), 1),
         Nudge("nudgeRight", Strings.PathEditor_NudgeRight, Key.Right, new(1, 0), 1),
         Nudge("nudgeUp", Strings.PathEditor_NudgeUp, Key.Up, new(0, -1), 1),
@@ -69,13 +69,14 @@ internal sealed partial class PathEditorInteraction
     // The key is null for the palette, which greys a command out that would do nothing.
     private static ContextCommandDefinition Shortcut(string id, string name, ContextCommandKeyGesture[] gestures,
         Action<PathEditorInteraction, KeyEventArgs?> run, Func<PathEditorInteraction, bool>? canExecute = null,
-        bool needsSelection = false, bool keyOnly = false)
+        bool needsSelection = false, bool edits = false, bool keyOnly = false)
         => new ContextCommandDefinition<PathEditorInteraction>($"pathEditor.{id}", name, "", gestures)
         {
             IsKeyOnly = keyOnly,
             CanExecuteOn = (path, execution) => (canExecute?.Invoke(path) ?? true)
                 && (execution.KeyEventArgs is not null
-                    || (path.Context?.PathFigure.Value is not null && (!needsSelection || path._view.GetSelectedAnchors().Length > 0))),
+                    || (path.Context?.PathFigure.Value is not null && (!edits || path.CanEdit)
+                        && (!needsSelection || path._view.GetSelectedAnchors().Length > 0))),
             ExecuteOnAsync = (path, execution) =>
             {
                 run(path, execution.KeyEventArgs);
@@ -100,7 +101,7 @@ internal sealed partial class PathEditorInteraction
                 // Released keys end the move, so a held one is one step.
                 args.Handled = moved;
                 if (moved) path._nudgeKeys.Add(args.Key);
-            }, needsSelection: true);
+            }, needsSelection: true, edits: true);
 
     private static ContextCommandDefinition Zoom(string id, string name, Key key, double ratio)
         => Shortcut(id, name, Gestures(key, optional: Shift),
