@@ -154,6 +154,8 @@ public sealed class AgentHostProjectToolsTests
         Guid threadId = default;
         var looked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var again = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var renameScene = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? sceneRenamed = null;
         var bridge = new AgentTabTestBridge
         {
             Script = async (turn, token) =>
@@ -169,6 +171,8 @@ public sealed class AgentHostProjectToolsTests
                 string now = Success(await client.CallToolAsync("rename_project", Target(("name", "Mine"))))["projectFile"]!.GetValue<string>();
                 Success(await client.CallToolAsync("add_marker", Target(("timeSeconds", 1), ("name", "Here"))));
                 renamed = now;
+                await renameScene.Task.WaitAsync(token);
+                sceneRenamed = Success(await client.CallToolAsync("rename_scene", Target(("name", "Opening"))))["sceneFile"]!.GetValue<string>();
                 await looked.Task.WaitAsync(token);
 
                 Dictionary<string, object?> Target(params (string Name, object? Value)[] arguments)
@@ -190,6 +194,13 @@ public sealed class AgentHostProjectToolsTests
         {
             using AgentTabViewModel tab = workspace.CreateWorkspace(editor)!;
             await tab.InitializeAsync();
+            // A message that waits in another thread of the project.
+            AgentThreadController waiting = workspace.ThreadSessions.ForProject(file).GetOrCreate(workspace, Guid.NewGuid());
+            var queued = new AgentQueuedMessage(editor, AgentProviderDescriptor.Codex, "Later", includeSceneContext: false, [], [], null)
+            {
+                SendAt = DateTimeOffset.UtcNow.AddDays(1)
+            };
+            await waiting.SubmitAsync(queued);
             tab.Prompt = "Call this project Mine";
             _ = tab.SendAsync();
             await HeadlessTestHelpers.WaitUntilAsync(() => renamed is not null, TestLimits.Hang, "The turn did not go on.");
@@ -199,6 +210,13 @@ public sealed class AgentHostProjectToolsTests
             AgentThreadController? controller = workspace.ThreadSessions.ForProject(renamed!).Find(threadId);
             Assert.That(controller, Is.Not.Null);
             Assert.That(controller!.IsRunning && !controller.IsStopping, Is.True);
+            Assert.That(queued.Scene, Is.EqualTo(TestShell.Sessions.Find(renamed!)!.Project.Items.OfType<Scene>().Single().Uri),
+                "the waiting message follows its scene to the new folder");
+            renameScene.SetResult();
+            await HeadlessTestHelpers.WaitUntilAsync(() => sceneRenamed is not null, TestLimits.Hang, "The scene was not renamed.");
+            Assert.That(queued.Scene, Is.EqualTo(TestShell.Sessions.Find(renamed!)!.Project.Items.OfType<Scene>().Single().Uri),
+                "and to its own new name");
+            waiting.RemoveQueuedMessage(queued);
             looked.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => renamed is not null && runtime.GetActiveThreads().Count == 0, TestLimits.Hang, "The turn did not end.");
 

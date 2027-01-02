@@ -1,6 +1,7 @@
 ﻿using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.Editor.Components.AgentTab;
 
@@ -14,7 +15,7 @@ internal sealed class AgentQueuedMessage(
 {
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
     public IEditorContext? Editor { get; set; } = editor;
-    public object? Scene { get; } = editor is null ? null : SceneOf(editor);
+    public object? Scene { get; private set; } = editor is null ? null : SceneOf(editor);
     private string[] _providerSkills = providerSkills;
     public AgentProviderDescriptor Provider { get; private set; } = provider;
     public string Text { get; } = text;
@@ -85,4 +86,10 @@ internal sealed class AgentQueuedMessage(
 
     // A reload creates a new Scene, so the scene is known by its file while it has one.
     internal static object? SceneOf(IEditorContext editor) => editor.Object is Scene scene ? scene.Uri ?? (object)scene : null;
+
+    // The same scene once its file has moved. map gives the new path of a moved file, or null.
+    internal static object? MovedScene(object? scene, Func<string, string?> map)
+        => scene is Uri { IsAbsoluteUri: true, IsFile: true } file && map(file.LocalPath) is { } moved ? UriHelper.CreateFromPath(moved) : scene;
+
+    internal void MoveScene(Func<string, string?> map) => Scene = MovedScene(Scene, map);
 }

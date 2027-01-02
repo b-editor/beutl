@@ -236,6 +236,7 @@ public sealed class EditorProjectSessionGateway(
             {
                 PromptNewNameAsync = _ => Task.FromResult<string?>(name),
                 Renamed = turns.Follow,
+                FilesMoved = turns.MoveScenes,
             }.RenameAsync(file);
             return await OpenProjectAsync(renamed ?? throw await RefuseRenameAsync(refusal, file, file));
         });
@@ -254,8 +255,11 @@ public sealed class EditorProjectSessionGateway(
 
             var refusal = new RenameRefusal();
             using var turns = new TurnsKeptThroughRename(editorService, file, requestProject);
-            string? renamed = await new SceneDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
-                .RenameAsync(project, scene);
+            string? renamed = await new SceneDiskRename(projectService, editorService, refusal)
+            {
+                PromptNewNameAsync = _ => Task.FromResult<string?>(name),
+                FilesMoved = turns.MoveScenes,
+            }.RenameAsync(project, scene);
             if (renamed is null) throw await RefuseRenameAsync(refusal, file, sceneFile);
 
             ProjectSessionResult opened = await OpenProjectAsync(file);
@@ -287,6 +291,8 @@ public sealed class EditorProjectSessionGateway(
             _file = renamed;
             _turns.SetReopening(_file, true);
         }
+
+        public void MoveScenes(Func<string, string?> map) => _turns?.MoveScenes(_file, map);
 
         public void Dispose()
         {

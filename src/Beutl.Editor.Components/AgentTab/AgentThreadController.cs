@@ -415,6 +415,15 @@ internal sealed partial class AgentThreadController : AgentBindable
             turn.Message.Editor = null;
     }
 
+    internal void MoveScenes(Func<string, string?> map)
+    {
+        foreach (var message in _queue)
+            message.MoveScene(map);
+        _active?.Message.MoveScene(map);
+        if (_lastRun is { } last)
+            _lastRun = (last.Provider, AgentQueuedMessage.MovedScene(last.Scene, map));
+    }
+
     internal void ResolveQueuedEditors()
     {
         foreach (var message in _queue)
@@ -610,10 +619,17 @@ internal sealed partial class AgentThreadController : AgentBindable
             await Dispatcher.UIThread.InvokeAsync(DrainPendingTimeline, DispatcherPriority.Normal);
             if (turn.Steering is { } steering)
                 await steering;
+            // The runtime takes no turn under the new name until the session of the old one has closed.
+            if (_project.HasSessionBeforeRename(ThreadId))
+            {
+                await _project.EndSessionBeforeRenameAsync(ThreadId);
+                DrainPendingTimeline();
+                if (turn.Steering is { } late)
+                    await late;
+            }
             FinishInteractions();
 
             next = CompleteTurn(turn, outcome, failure);
-            _project.EndSessionBeforeRename(ThreadId);
             // It had nothing left to go on with, so looking for more would find the same.
             if (next is null && (turn.HasStarted || !message.IsContinuation))
                 next = WaitingContinuation();

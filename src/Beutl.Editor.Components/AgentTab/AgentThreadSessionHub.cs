@@ -75,6 +75,13 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         UpdateProjectActivities();
     }
 
+    // Files of the project's scenes have moved, and the messages that wait for those scenes follow them. Called before the project opens again.
+    public void MoveScenes(string projectPath, Func<string, string?> map)
+    {
+        if (_projects.TryGetValue(Normalize(projectPath), out var project))
+            project.MoveScenes(map);
+    }
+
     // Whether the project is closed for a moment while an agent renames it or one of its scenes.
     public void SetReopening(string projectPath, bool reopening)
     {
@@ -257,6 +264,12 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             controller.ForgetEditors();
     }
 
+    public void MoveScenes(Func<string, string?> map)
+    {
+        foreach (AgentThreadController controller in _controllers.Values)
+            controller.MoveScenes(map);
+    }
+
     public void TrackSession(IAgentRuntime runtime, Guid threadId)
     {
         _sessions[threadId] = runtime;
@@ -266,11 +279,16 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Whether the provider session of the thread still works in the folder that the project had before it was renamed.
     public bool HasSessionBeforeRename(Guid threadId) => _sessionPaths.ContainsKey(threadId);
 
-    // That session ends with its turn, so that the next turn opens one in the new folder.
-    public void EndSessionBeforeRename(Guid threadId)
+    // That session ends with its turn, so that the next turn opens one in the new folder. It counts as open until it has closed.
+    public async Task EndSessionBeforeRenameAsync(Guid threadId)
     {
-        if (_sessionPaths.Remove(threadId, out string? before) && _sessions.Remove(threadId, out IAgentRuntime? runtime))
-            TrackMetadataWork(runtime.CloseSessionAsync(before, threadId));
+        if (!_sessionPaths.TryGetValue(threadId, out string? before) || !_sessions.TryGetValue(threadId, out IAgentRuntime? runtime))
+            return;
+        Task closing = ObserveMetadataWorkAsync(runtime.CloseSessionAsync(before, threadId));
+        TrackMetadataWork(closing);
+        await closing;
+        _sessionPaths.Remove(threadId);
+        _sessions.Remove(threadId);
     }
 
     public void Leave(string reason)
