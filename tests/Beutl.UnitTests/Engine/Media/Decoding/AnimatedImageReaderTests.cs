@@ -102,6 +102,59 @@ public class AnimatedImageReaderTests
         Assert.That(ReadPixel(reader, 9), Is.EqualTo(SKColors.Black));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_translucent_WebP_frame_is_composited_once(bool sequential)
+    {
+        var half = new SKColor(255, 0, 0, 128);
+        string path = Path.Combine(_directory, "translucent.webp");
+        File.WriteAllBytes(path, CreateWebP(4, (0, 2, half), (2, 2, half), (2, 2, SKColors.Blue)));
+        using var reader = new AnimatedImageReader(path);
+        if (sequential)
+            Assert.That(ReadPixel(reader, 0).Alpha, Is.EqualTo(128));
+
+        Assert.That(reader.ReadVideo(1, out Ref<Bitmap>? image), Is.True);
+        using (image)
+        {
+            Assert.That(image!.Value.SKBitmap.GetPixel(0, 0).Alpha, Is.EqualTo(128));
+            Assert.That(image.Value.SKBitmap.GetPixel(3, 0).Alpha, Is.EqualTo(128));
+        }
+
+        Assert.That(ReadPixel(reader, 2).Alpha, Is.EqualTo(128));
+    }
+
+    // An animation of strips one pixel high that are blended over what is below them and kept.
+    private static byte[] CreateWebP(int width, params (int X, int Width, SKColor Color)[] frames)
+    {
+        const int height = 1;
+        var body = new List<byte>("WEBP"u8.ToArray());
+        body.AddRange(RiffChunk("VP8X", [0x12, 0, 0, 0, .. Int24(width - 1), .. Int24(height - 1)]));
+        body.AddRange(RiffChunk("ANIM", [0, 0, 0, 0, 0, 0]));
+        foreach ((int x, int frameWidth, SKColor color) in frames)
+        {
+            using var bitmap = new SKBitmap(new SKImageInfo(frameWidth, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+            bitmap.Erase(color);
+            using SKPixmap pixmap = bitmap.PeekPixels();
+            using SKData data = pixmap.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 100));
+            byte[] still = data.ToArray();
+            int start = still.AsSpan().IndexOf("VP8L"u8);
+            int length = BitConverter.ToInt32(still, start + 4);
+            body.AddRange(RiffChunk("ANMF",
+            [
+                .. Int24(x / 2), .. Int24(0), .. Int24(frameWidth - 1), .. Int24(height - 1), .. Int24(100), 0,
+                .. RiffChunk("VP8L", still.AsSpan(start + 8, length).ToArray()),
+            ]));
+        }
+
+        return RiffChunk("RIFF", [.. body]);
+    }
+
+    private static byte[] Int24(int value) => [(byte)value, (byte)(value >> 8), (byte)(value >> 16)];
+
+    private static byte[] RiffChunk(string type, byte[] data)
+        => [.. System.Text.Encoding.ASCII.GetBytes(type), .. BitConverter.GetBytes(data.Length), .. data,
+            .. data.Length % 2 == 1 ? new byte[1] : []];
+
     private AnimatedImageReader Open(byte[] gif)
     {
         string file = Path.Combine(_directory, "two-frames.gif");
