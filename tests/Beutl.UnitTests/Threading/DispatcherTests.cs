@@ -1,4 +1,6 @@
-﻿using Beutl.Threading;
+﻿using System.Diagnostics;
+using System.Globalization;
+using Beutl.Threading;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.UnitTests.Threading;
@@ -359,6 +361,405 @@ public class DispatcherTests
         dispatcher.Shutdown();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task DispatchAsync_FaultedTask_ForwardsExceptionToUnhandledException(bool continueOnCapturedContext)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        var expected = new InvalidOperationException("Async dispatch failure");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reported = new TaskCompletionSource<(Exception Exception, bool OnDispatcherThread)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            reported.TrySetResult((args.Exception, dispatcher.CheckAccess()));
+        };
+
+        try
+        {
+            dispatcher.Dispatch(async () =>
+            {
+                started.TrySetResult();
+                await gate.Task.ConfigureAwait(continueOnCapturedContext);
+                throw expected;
+            });
+
+            await started.Task.WaitAsync(TestLimits.Hang);
+            // Wait for ObserveAsyncOperation to return with the incomplete task before faulting it.
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+            gate.TrySetResult();
+
+            (Exception actual, bool onDispatcherThread) = await reported.Task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.SameAs(expected));
+                Assert.That(onDispatcherThread, Is.True);
+            });
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task DispatchAsync_FaultedAfterShutdown_TracesUnhandledException()
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        var expected = new InvalidOperationException("Late post-shutdown async dispatch failure");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var traced = new TaskCompletionSource<(TraceEventType EventType, string Message)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var listener = new RecordingTraceListener((eventType, message) =>
+        {
+            if (message.Contains(expected.Message, StringComparison.Ordinal))
+            {
+                traced.TrySetResult((eventType, message));
+            }
+        });
+
+        try
+        {
+            dispatcher.Dispatch(async () =>
+            {
+                started.TrySetResult();
+                await gate.Task.ConfigureAwait(false);
+                throw expected;
+            });
+
+            await started.Task.WaitAsync(TestLimits.Hang);
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+
+            gate.TrySetResult();
+
+            (TraceEventType eventType, string message) = await traced.Task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(eventType, Is.EqualTo(TraceEventType.Error));
+                Assert.That(message, Does.Contain(nameof(InvalidOperationException)));
+            });
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task DispatchAsync_FaultedAfterShutdown_WhenHandled_DoesNotTraceError()
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        var expected = new InvalidOperationException("Handled post-shutdown async dispatch failure");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource();
+        var handled = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int traceCount = 0;
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            handled.TrySetResult(args.Exception);
+        };
+
+        using var listener = new RecordingTraceListener((eventType, message) =>
+        {
+            if (eventType == TraceEventType.Error && message.Contains(expected.Message, StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref traceCount);
+            }
+        });
+
+        try
+        {
+            dispatcher.Dispatch(async () =>
+            {
+                started.TrySetResult();
+                await gate.Task.ConfigureAwait(false);
+                throw expected;
+            });
+
+            await started.Task.WaitAsync(TestLimits.Hang);
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+
+            gate.TrySetResult();
+
+            Exception actual = await handled.Task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.SameAs(expected));
+                Assert.That(Volatile.Read(ref traceCount), Is.EqualTo(0));
+            });
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    public async Task DispatchAsync_CanceledTask_DoesNotRaiseUnhandledException()
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reachedEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Exception? unhandled = null;
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            unhandled = args.Exception;
+            args.Handled = true;
+        };
+
+        try
+        {
+            dispatcher.Dispatch(async () =>
+            {
+                started.TrySetResult();
+                await gate.Task;
+                reachedEnd.TrySetResult();
+                throw new OperationCanceledException();
+            });
+
+            await started.Task.WaitAsync(TestLimits.Hang);
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+            gate.TrySetResult();
+            await reachedEnd.Task.WaitAsync(TestLimits.Hang);
+
+            // Drain any follow-up high-priority exception report if one were posted.
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+
+            Assert.That(unhandled, Is.Null);
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    public async Task ScheduleAsync_FaultedTask_ForwardsExceptionToUnhandledException()
+    {
+        var timeProvider = new FakeTimeProvider();
+        var dispatcher = Dispatcher.Spawn(timeProvider);
+        dispatcher.Thread.IsBackground = true;
+        var expected = new InvalidOperationException("Async schedule failure");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reported = new TaskCompletionSource<(Exception Exception, bool OnDispatcherThread)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        dispatcher.UnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            reported.TrySetResult((args.Exception, dispatcher.CheckAccess()));
+        };
+
+        try
+        {
+            var delay = TimeSpan.FromSeconds(5);
+            dispatcher.Schedule(delay, async () =>
+            {
+                started.TrySetResult();
+                await gate.Task.ConfigureAwait(false);
+                throw expected;
+            });
+
+            // Wait until the dispatcher has drained startup work, then advance the fake clock past the delay.
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+            timeProvider.Advance(delay);
+            await started.Task.WaitAsync(TestLimits.Hang);
+            // Wait for ObserveAsyncOperation to return with the incomplete task before faulting it.
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
+            gate.TrySetResult();
+
+            (Exception actual, bool onDispatcherThread) = await reported.Task.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual, Is.SameAs(expected));
+                Assert.That(onDispatcherThread, Is.True);
+            });
+        }
+        finally
+        {
+            gate.TrySetResult();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [Test]
+    public void Shutdown_CalledMultipleTimes_RaisesShutdownStartedOnce()
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        int shutdownStartedCount = 0;
+        dispatcher.ShutdownStarted += (_, _) =>
+        {
+            Interlocked.Increment(ref shutdownStartedCount);
+            // Re-entrant Shutdown() inside the event handler must also be ignored.
+            dispatcher.Shutdown();
+        };
+
+        dispatcher.Shutdown();
+        dispatcher.Shutdown();
+
+        Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        dispatcher.Shutdown();
+
+        Assert.That(shutdownStartedCount, Is.EqualTo(1));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task InvokeAsync_PendingWhenShutdownOccurs_CompletesAsCanceled(bool returnsValue)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        using var blockerStarted = new ManualResetEventSlim();
+        using var releaseBlocker = new ManualResetEventSlim();
+        bool queuedRan = false;
+
+        try
+        {
+            dispatcher.Dispatch(() =>
+            {
+                blockerStarted.Set();
+                releaseBlocker.Wait(TestLimits.Hang);
+            });
+
+            Assert.That(blockerStarted.Wait(TestLimits.Hang), Is.True);
+
+            Task pending = returnsValue
+                ? dispatcher.InvokeAsync(() => { queuedRan = true; return 42; })
+                : dispatcher.InvokeAsync(() => { queuedRan = true; });
+
+            dispatcher.Shutdown();
+
+            await Assert.ThrowsAsync<TaskCanceledException>(
+                async () => await pending.WaitAsync(TestLimits.Hang));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(pending.IsCanceled, Is.True);
+                Assert.That(queuedRan, Is.False);
+            });
+        }
+        finally
+        {
+            releaseBlocker.Set();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task InvokeAsync_AfterShutdown_ReturnsCanceledTask(bool returnsValue)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        dispatcher.Shutdown();
+        Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+
+        bool invoked = false;
+        Task task = returnsValue
+            ? dispatcher.InvokeAsync(() => { invoked = true; return 42; })
+            : dispatcher.InvokeAsync(() => { invoked = true; });
+
+        await Assert.ThrowsAsync<TaskCanceledException>(
+            async () => await task.WaitAsync(TestLimits.Hang));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(task.IsCanceled, Is.True);
+            Assert.That(invoked, Is.False);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Shutdown_WithExecuteSynchronouslyContinuationWaitingOnAnotherPendingInvoke_DoesNotHang(bool returnsValue)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        using var blockerStarted = new ManualResetEventSlim();
+        using var releaseBlocker = new ManualResetEventSlim();
+
+        try
+        {
+            dispatcher.Dispatch(() =>
+            {
+                blockerStarted.Set();
+                releaseBlocker.Wait(TestLimits.Hang);
+            });
+
+            Assert.That(blockerStarted.Wait(TestLimits.Hang), Is.True);
+
+            Task first = returnsValue
+                ? dispatcher.InvokeAsync(() => 1)
+                : dispatcher.InvokeAsync(() => { });
+            Task second = returnsValue
+                ? dispatcher.InvokeAsync(() => 2)
+                : dispatcher.InvokeAsync(() => { });
+
+            Task continuation = first.ContinueWith(
+                _ =>
+                {
+                    try
+                    {
+                        second.Wait(TestLimits.Hang);
+                    }
+                    catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is TaskCanceledException))
+                    {
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+
+            await Task.Run(dispatcher.Shutdown).WaitAsync(TestLimits.Hang);
+            await continuation.WaitAsync(TestLimits.Hang);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.IsCanceled, Is.True);
+                Assert.That(second.IsCanceled, Is.True);
+            });
+        }
+        finally
+        {
+            releaseBlocker.Set();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
     // Advances a fixed step per GetUtcNow() so a timer deterministically slips past between
     // the dispatcher's flush and wait clock reads.
     private sealed class AdvancingTimeProvider(DateTimeOffset start, TimeSpan step) : TimeProvider
@@ -374,6 +775,67 @@ public class DispatcherTests
                 _now += step;
                 return now;
             }
+        }
+    }
+
+    private sealed class RecordingTraceListener : TraceListener
+    {
+        private readonly Action<TraceEventType, string> _onEvent;
+
+        public RecordingTraceListener(Action<TraceEventType, string> onEvent)
+        {
+            _onEvent = onEvent;
+            Trace.Listeners.Add(this);
+        }
+
+        public override void TraceEvent(
+            TraceEventCache? eventCache,
+            string source,
+            TraceEventType eventType,
+            int id,
+            string? message)
+        {
+            if (message is not null)
+            {
+                _onEvent(eventType, message);
+            }
+        }
+
+        public override void TraceEvent(
+            TraceEventCache? eventCache,
+            string source,
+            TraceEventType eventType,
+            int id,
+            string? format,
+            params object?[]? args)
+        {
+            if (format is null)
+            {
+                return;
+            }
+
+            string message = args is { Length: > 0 }
+                ? string.Format(CultureInfo.InvariantCulture, format, args)
+                : format;
+            _onEvent(eventType, message);
+        }
+
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message)
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Trace.Listeners.Remove(this);
+            }
+
+            base.Dispose(disposing);
         }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 
 namespace Beutl.Threading;
 
@@ -192,7 +193,7 @@ public class Dispatcher
 
     public void Dispatch(Func<Task> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
     {
-        _synchronizationContext.Post(priority, () => operation(), ct);
+        _synchronizationContext.Post(priority, () => ObserveAsyncOperation(operation), ct);
     }
 
     public void Schedule(TimeSpan delay, Action operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
@@ -202,6 +203,40 @@ public class Dispatcher
 
     public void Schedule(TimeSpan delay, Func<Task> operation, DispatchPriority priority = DispatchPriority.Medium, CancellationToken ct = default)
     {
-        _synchronizationContext.PostDelayed(_timeProvider.GetUtcNow() + delay, priority, () => operation(), ct);
+        _synchronizationContext.PostDelayed(_timeProvider.GetUtcNow() + delay, priority, () => ObserveAsyncOperation(operation), ct);
+    }
+
+    private void ObserveAsyncOperation(Func<Task> operation)
+    {
+        Task task = operation();
+        if (task is null || task.IsCompletedSuccessfully || task.IsCanceled)
+            return;
+
+        if (task.IsFaulted)
+        {
+            Exception exception = UnwrapTaskException(task);
+            ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+
+        _ = task.ContinueWith(
+            static (completed, state) => ((Dispatcher)state!).OnAsyncOperationFaulted(completed),
+            this,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private void OnAsyncOperationFaulted(Task faultedTask)
+    {
+        Exception exception = UnwrapTaskException(faultedTask);
+        _synchronizationContext.ReportAsyncException(exception);
+    }
+
+    private static Exception UnwrapTaskException(Task faultedTask)
+    {
+        AggregateException aggregate = faultedTask.Exception!;
+        return aggregate.InnerExceptions.Count == 1
+            ? aggregate.InnerExceptions[0]
+            : aggregate;
     }
 }

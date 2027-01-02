@@ -4,15 +4,19 @@ namespace Beutl.Threading;
 internal sealed class DispatcherOperation
 {
     private static readonly ContextCallback s_runCallback = static state => ((Action)state!)();
+    private readonly Action? _onCancel;
+    private ExecutionContext? _executionContext;
+    private int _completed;
 
-    public DispatcherOperation(Action action, DispatchPriority priority, CancellationToken ct)
+    public DispatcherOperation(Action action, DispatchPriority priority, CancellationToken ct, Action? onCancel = null)
     {
         Action = action;
         Priority = priority;
         Token = ct;
+        _onCancel = onCancel;
         if (!ExecutionContext.IsFlowSuppressed())
         {
-            ExecutionContext = ExecutionContext.Capture();
+            _executionContext = ExecutionContext.Capture();
         }
     }
 
@@ -22,17 +26,24 @@ internal sealed class DispatcherOperation
 
     public CancellationToken Token { get; }
 
-    public ExecutionContext? ExecutionContext { get; }
+    public ExecutionContext? ExecutionContext => _executionContext;
+
+    public bool HasCancelCallback => _onCancel is not null;
 
     public void Run()
     {
+        if (Interlocked.Exchange(ref _completed, 1) != 0)
+            return;
+
+        ExecutionContext? ctx = Interlocked.Exchange(ref _executionContext, null);
         if (Token.IsCancellationRequested)
         {
-            ExecutionContext?.Dispose();
+            ctx?.Dispose();
+            _onCancel?.Invoke();
             return;
         }
 
-        if (ExecutionContext is { } ctx)
+        if (ctx is not null)
         {
             try
             {
@@ -48,5 +59,14 @@ internal sealed class DispatcherOperation
         {
             Action();
         }
+    }
+
+    public void Cancel()
+    {
+        if (Interlocked.Exchange(ref _completed, 1) != 0)
+            return;
+
+        Interlocked.Exchange(ref _executionContext, null)?.Dispose();
+        _onCancel?.Invoke();
     }
 }
