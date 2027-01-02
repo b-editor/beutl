@@ -107,7 +107,19 @@ type Notifications = {
     "error": TurnRef & { error: { message: string }; willRetry: boolean };
 };
 
+export interface CodexElicitation {
+    threadId: string;
+    // Null where Codex could not tell the turn.
+    turnId: string | null;
+    serverName: string;
+    mode: string;
+    message: string;
+    requestedSchema?: { properties?: Record<string, unknown> } | null;
+    _meta?: { codex_approval_kind?: unknown; tool_name?: unknown; tool_title?: unknown; persist?: unknown } | null;
+}
+
 type InboundRequests = {
+    "mcpServer/elicitation/request": CodexElicitation;
     "item/commandExecution/requestApproval": ItemRef & { command?: string | null; reason?: string | null; availableDecisions?: unknown[] | null };
     "item/fileChange/requestApproval": ItemRef & { reason?: string | null };
     "item/permissions/requestApproval": ItemRef & { reason?: string | null; permissions: Record<string, unknown> };

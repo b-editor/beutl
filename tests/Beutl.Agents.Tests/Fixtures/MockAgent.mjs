@@ -27,6 +27,7 @@ const discovering = process.env.BEUTL_MOCK_MODEL_DISCOVERY === "1";
 // What it says to a question that belongs to no thread. How it was asked is noted.
 const answer = process.env.BEUTL_MOCK_ANSWER;
 let active;
+let elicitations = [];
 let turnNumber = 0;
 let unchecked = false;
 let contextMax = 200_000;
@@ -282,10 +283,27 @@ function acp(frame) {
     }
 }
 
+function elicit(notify) {
+    if (!elicitations.length) {
+        notify("turn/completed", { turn: { ...active.turn, status: "completed" } });
+        return;
+    }
+    const [name, params] = elicitations.shift();
+    message("mcpServer/elicitation/request", {
+        threadId: sessionId, turnId: active.turn.id, serverName: "beutl", environmentId: null,
+        mode: "form", requestedSchema: { type: "object", properties: {} }, message: name, ...params,
+    }, "elicit:" + name);
+}
+
 function codex(frame) {
     assert.equal(frame.jsonrpc, undefined);
     const { method, id, params, result } = frame;
     const notify = (method, params) => message(method, { threadId: sessionId, turnId: active.turn.id, ...params });
+    if (typeof id === "string" && id.startsWith("elicit:")) {
+        mark(id + " " + JSON.stringify(result ?? { error: frame.error.code }));
+        elicit(notify);
+        return;
+    }
     if (id === "codex-permission") {
         assert.deepEqual(result, { decision: "acceptForSession" });
         message("item/tool/requestUserInput", {
@@ -497,6 +515,23 @@ function codex(frame) {
                 think("rs_4", ["**Checking a frame**", "**Writing the reply**"], false);
                 notify("item/completed", { item: { type: "agentMessage", id: "message-item", text: "Done" } });
                 notify("turn/completed", { turn: { ...active.turn, status: "completed" } });
+                break;
+            }
+            if (params.input[0].text === "elicit") {
+                const approval = tool_name => ({ codex_approval_kind: "mcp_tool_call", tool_name });
+                elicitations = [
+                    ["once", { _meta: approval("once") }],
+                    ["always", { _meta: approval("always") }],
+                    ["session", { _meta: { ...approval("session"), persist: ["session", "always"] } }],
+                    ["reject", { _meta: approval("reject") }],
+                    ["uncorrelated", { turnId: null, _meta: { codex_approval_kind: "mcp_tool_call", tool_title: "Old tool" } }],
+                    ["stale", { turnId: "another-turn", _meta: approval("stale") }],
+                    ["plain", { _meta: null }],
+                    ["suggestion", { _meta: { codex_approval_kind: "tool_suggestion" } }],
+                    ["fields", { _meta: approval("fields"), requestedSchema: { type: "object", properties: { code: { type: "string" } } } }],
+                    ["url", { mode: "url", requestedSchema: undefined, url: "https://example.com", elicitationId: "e", _meta: approval("url") }],
+                ];
+                elicit(notify);
                 break;
             }
             if (params.input[0].text === "wait") {

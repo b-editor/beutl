@@ -1,5 +1,5 @@
 import { CodexEvents, type ActiveCodexTurn } from "./codexEvents.js";
-import { CodexRpc, CodexRpcError, type CodexInput, type CodexRateLimits, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
+import { CodexRpc, CodexRpcError, type CodexElicitation, type CodexInput, type CodexRateLimits, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
 import { ProviderProcess } from "./process.js";
 import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, CLIENT_INFO, formatPrompt, isAllowed, isoTime, runForAnswer, withTimeout } from "./protocol.js";
 
@@ -39,6 +39,16 @@ function approvalOptions(choices?: unknown[] | null): Permission["options"] {
     if (choices.includes("acceptForSession")) options.push({ decision: "allowAlways", label: "Accept for session" });
     options.push({ decision: "rejectOnce", label: "Decline" });
     return options;
+}
+
+// Codex asks whether an MCP tool may run through an elicitation that it marks, with nothing to fill in.
+function isToolApproval({ mode, _meta, requestedSchema }: CodexElicitation): boolean {
+    return mode === "form" && _meta?.codex_approval_kind === "mcp_tool_call"
+        && Object.keys(requestedSchema?.properties ?? {}).length === 0;
+}
+
+function text(value: unknown): string | undefined {
+    return typeof value === "string" && value ? value : undefined;
 }
 
 function planLimits({ limitName, primary, secondary, credits }: CodexRateLimits): UsageLimit[] {
@@ -351,6 +361,22 @@ export class CodexAdapter implements Adapter {
         const turn = active && params?.threadId === this.threadId
             && (!active.externalId || params.turnId === active.externalId) ? active.turn : undefined;
         switch (method) {
+            case "mcpServer/elicitation/request": {
+                if (!isToolApproval(params)) break;
+                const asking = turn ?? (params.turnId == null && params.threadId === this.threadId ? active?.turn : undefined);
+                const meta = params._meta!;
+                // "always" would write to the user's Codex settings, so only the session is offered.
+                const forSession = meta.persist === "session" || (Array.isArray(meta.persist) && meta.persist.includes("session"));
+                const decision = asking ? await asking.permission({
+                    toolName: text(meta.tool_name) ?? text(meta.tool_title) ?? params.serverName,
+                    mcpServerName: this.host.options.mcpServers.find(server => server.name === params.serverName)?.name,
+                    description: params.message || undefined,
+                    options: approvalOptions(forSession ? ["accept", "acceptForSession"] : ["accept"]),
+                }) : "rejectOnce";
+                if (asking?.signal.aborted) return { action: "cancel", content: null, _meta: null };
+                if (!isAllowed(decision)) return { action: "decline", content: null, _meta: null };
+                return { action: "accept", content: {}, _meta: forSession && decision === "allowAlways" ? { persist: "session" } : null };
+            }
             case "item/commandExecution/requestApproval": {
                 const decision = turn ? await turn.permission({
                     toolName: "Codex command", description: params.command ?? params.reason ?? undefined,
@@ -376,8 +402,7 @@ export class CodexAdapter implements Adapter {
                 }))) : {};
                 return { answers: Object.fromEntries(Object.entries(answers).map(([id, answers]) => [id, { answers }])) };
             }
-            default:
-                throw new CodexRpcError(-32601, "Unsupported Codex app-server request: " + method);
         }
+        throw new CodexRpcError(-32601, "Unsupported Codex app-server request: " + method);
     }
 }

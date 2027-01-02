@@ -405,6 +405,51 @@ public sealed class WorkerAgentRuntimeBridgeTests
             .And.Contain("thread/resume").And.Contain("codex effort=max"));
     }
 
+    [Test]
+    public async Task CodexAsksForMcpToolApprovalsAndRefusesOtherElicitations()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var prompts = new List<AgentPermissionRequest>();
+        bridge.PermissionHandler = (request, _) =>
+        {
+            prompts.Add(request);
+            return Task.FromResult(request.Description switch
+            {
+                "always" or "session" => AgentPermissionDecision.AllowAlways,
+                "reject" => AgentPermissionDecision.RejectOnce,
+                _ => AgentPermissionDecision.AllowOnce
+            });
+        };
+        var session = Session(AgentProviderKind.Codex, "codex");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "elicit"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+
+        const string accepted = """{"action":"accept","content":{},"_meta":null}""";
+        const string declined = """{"action":"decline","content":null,"_meta":null}""";
+        const string refused = """{"error":-32601}""";
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog().Where(line => line.StartsWith("elicit:", StringComparison.Ordinal)), Is.EqualTo(new[]
+            {
+                "elicit:once " + accepted,
+                "elicit:always " + accepted,
+                """elicit:session {"action":"accept","content":{},"_meta":{"persist":"session"}}""",
+                "elicit:reject " + declined,
+                "elicit:uncorrelated " + accepted,
+                "elicit:stale " + declined,
+                "elicit:plain " + refused,
+                "elicit:suggestion " + refused,
+                "elicit:fields " + refused,
+                "elicit:url " + refused
+            }));
+            Assert.That(prompts.Select(prompt => prompt.ToolName), Is.EqualTo(new[] { "once", "always", "session", "reject", "Old tool" }));
+            Assert.That(prompts.Select(prompt => prompt.McpServerName), Has.All.EqualTo("beutl"));
+            Assert.That(prompts.Where(prompt => prompt.Options!.Any(option => option.Decision == AgentPermissionDecision.AllowAlways))
+                .Select(prompt => prompt.ToolName), Is.EqualTo(new[] { "session" }));
+        });
+    }
+
     [TestCase("chatgpt", null, "auto")]
     [TestCase("chatgpt", "none", "none")]
     [TestCase("apiKey", "detailed", "detailed")]
