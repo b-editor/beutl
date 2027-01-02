@@ -31,6 +31,8 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     private class EncodeState
     {
         public long NextPts { get; set; }
+        public long SourceSamplesRead { get; set; }
+        public bool SourceExhausted { get; set; }
     }
 
     public override FFmpegVideoEncoderSettings VideoSettings { get; } = new() { OutputFile = outputFile };
@@ -226,15 +228,18 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
         // Packed input also supports more than AVFrame.data's eight planes.
         AVChannelLayout srcLayout = ToNativeLayout(sampleProvider.ChannelLayout);
+        int srcSampleRate = sampleProvider.SampleRate > 0
+            ? checked((int)sampleProvider.SampleRate)
+            : encoder.SampleRate;
         audioFrame.ChLayout = srcLayout;
         audioFrame.NbSamples = nbsamples;
         audioFrame.Format = (int)AVSampleFormat.AV_SAMPLE_FMT_FLT;
-        audioFrame.SampleRate = encoder.SampleRate;
+        audioFrame.SampleRate = srcSampleRate;
         audioFrame.AllocateBuffer();
 
         // dst: the encoder's format, which resolves Auto (AV_SAMPLE_FMT_NONE) to one the codec supports
         swr = new AudioResampler(
-            srcLayout, encoder.SampleRate, AVSampleFormat.AV_SAMPLE_FMT_FLT,
+            srcLayout, srcSampleRate, AVSampleFormat.AV_SAMPLE_FMT_FLT,
             encoder.ChLayout, encoder.SampleRate, encoder.SampleFmt,
             nbsamples);
     }
@@ -743,30 +748,83 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     private static async ValueTask<MediaFrame?> GetAudioFrame(MediaFrame frame, AudioResampler swr, EncodeState state,
         ISampleProvider sampleProvider)
     {
-        int remaining = (int)Math.Min(frame.NbSamples, sampleProvider.SampleCount - state.NextPts);
-        if (remaining <= 0)
-            return null;
-
-        using var audio = await sampleProvider.ReadNextSamples(frame.NbSamples);
-        if (audio is null)
-            return null;
-
-        if (audio.ChannelCount != frame.ChLayout.nb_channels)
-            throw new InvalidOperationException("The audio buffer does not match the provider channel layout.");
-
-        unsafe
+        if (!swr.NeedsResampling)
         {
-            AudioConversion.Interleave(audio, new Span<float>((void*)frame.Data[0],
-                checked(frame.NbSamples * sampleProvider.ChannelLayout.ChannelCount)));
+            int remaining = (int)Math.Min(frame.NbSamples, sampleProvider.SampleCount - state.NextPts);
+            if (remaining <= 0)
+                return null;
+
+            using var audio = await sampleProvider.ReadNextSamples(frame.NbSamples);
+            if (audio is null)
+                return null;
+
+            if (audio.ChannelCount != frame.ChLayout.nb_channels)
+                throw new InvalidOperationException("The audio buffer does not match the provider channel layout.");
+
+            unsafe
+            {
+                AudioConversion.Interleave(audio, new Span<float>((void*)frame.Data[0],
+                    checked(frame.NbSamples * sampleProvider.ChannelLayout.ChannelCount)));
+            }
+
+            MediaFrame converted = swr.Convert(frame);
+            // The provider pads its last block; only real samples belong to the exported duration.
+            converted.NbSamples = Math.Min(converted.NbSamples, remaining);
+            converted.Pts = state.NextPts;
+            state.NextPts += converted.NbSamples;
+
+            return converted;
         }
 
-        MediaFrame converted = swr.Convert(frame);
-        // The provider pads its last block; only real samples belong to the exported duration.
-        converted.NbSamples = Math.Min(converted.NbSamples, remaining);
-        converted.Pts = state.NextPts;
-        state.NextPts += converted.NbSamples;
+        long totalDstSamples = ffmpeg.av_rescale_rnd(
+            sampleProvider.SampleCount, swr.DstSampleRate, swr.SrcSampleRate, AVRounding.AV_ROUND_NEAR_INF);
+        long dstRemaining = totalDstSamples - state.NextPts;
+        if (dstRemaining <= 0)
+            return null;
 
-        return converted;
+        int targetSamples = (int)Math.Min(swr.MaxSamples, dstRemaining);
+        int srcBlockSize = frame.NbSamples;
+        while (swr.BufferedSamples < targetSamples && !state.SourceExhausted)
+        {
+            long srcRemaining = sampleProvider.SampleCount - state.SourceSamplesRead;
+            if (srcRemaining <= 0)
+            {
+                state.SourceExhausted = true;
+                swr.FlushToFifo();
+                break;
+            }
+
+            using var audio = await sampleProvider.ReadNextSamples(srcBlockSize);
+            if (audio is null)
+            {
+                state.SourceExhausted = true;
+                swr.FlushToFifo();
+                break;
+            }
+
+            if (audio.ChannelCount != frame.ChLayout.nb_channels)
+                throw new InvalidOperationException("The audio buffer does not match the provider channel layout.");
+
+            unsafe
+            {
+                AudioConversion.Interleave(audio, new Span<float>((void*)frame.Data[0],
+                    checked(srcBlockSize * sampleProvider.ChannelLayout.ChannelCount)));
+            }
+
+            int actualSrcSamples = (int)Math.Min(Math.Min(srcBlockSize, audio.SampleCount), srcRemaining);
+            state.SourceSamplesRead += actualSrcSamples;
+            swr.FeedToFifo(frame, actualSrcSamples);
+        }
+
+        int available = swr.BufferedSamples;
+        if (available <= 0)
+            return null;
+
+        int outSamples = Math.Min(targetSamples, available);
+        MediaFrame resampled = swr.ReadFromFifo(outSamples);
+        resampled.Pts = state.NextPts;
+        state.NextPts += resampled.NbSamples;
+        return resampled;
     }
 
     private async ValueTask<bool> WriteAudioFrame(
@@ -901,10 +959,15 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
     {
         private readonly AVChannelLayout _dstChLayout;
         private readonly AVSampleFormat _dstFormat;
+        private readonly int _srcSampleRate;
         private readonly int _dstSampleRate;
         private readonly int _maxSamples;
         private SwrContext* _swrContext;
+        private AVAudioFifo* _fifo;
+        private MediaFrame? _scratchFrame;
+        private int _scratchCapacity;
         private MediaFrame? _outputFrame;
+        private int _outputCapacity;
         private bool _disposed;
 
         public AudioResampler(
@@ -912,6 +975,7 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             AVChannelLayout dstChLayout, int dstSampleRate, AVSampleFormat dstFormat,
             int maxSamples)
         {
+            _srcSampleRate = srcSampleRate;
             _dstSampleRate = dstSampleRate;
             _dstFormat = dstFormat;
             _maxSamples = maxSamples;
@@ -934,6 +998,14 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
                 ffmpeg.swr_init(_swrContext).ThrowIfError();
                 _outputFrame = new MediaFrame();
+
+                if (NeedsResampling)
+                {
+                    _fifo = ffmpeg.av_audio_fifo_alloc(dstFormat, _dstChLayout.nb_channels, maxSamples);
+                    if (_fifo == null)
+                        throw new OutOfMemoryException("Failed to allocate AVAudioFifo.");
+                    _scratchFrame = new MediaFrame();
+                }
             }
             catch
             {
@@ -942,31 +1014,23 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             }
         }
 
+        public int SrcSampleRate => _srcSampleRate;
+
+        public int DstSampleRate => _dstSampleRate;
+
+        public int MaxSamples => _maxSamples;
+
+        public bool NeedsResampling => _srcSampleRate != _dstSampleRate;
+
+        public int BufferedSamples => _fifo != null ? ffmpeg.av_audio_fifo_size(_fifo) : 0;
+
         public MediaFrame Convert(MediaFrame srcFrame)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             MediaFrame output = _outputFrame!;
+            EnsureFrameBuffer(output, ref _outputCapacity, _maxSamples);
+
             AVFrame* dst = output;
-
-            // Reuse the native buffer whenever the encoder did not retain a reference to it.
-            if (dst->buf[0] == null || ffmpeg.av_frame_is_writable(dst) == 0)
-            {
-                output.Unref();
-                fixed (AVChannelLayout* dstLayout = &_dstChLayout)
-                {
-                    ffmpeg.av_channel_layout_copy(&dst->ch_layout, dstLayout).ThrowIfError();
-                }
-
-                dst->format = (int)_dstFormat;
-                dst->sample_rate = _dstSampleRate;
-                dst->nb_samples = _maxSamples;
-                output.AllocateBuffer();
-            }
-            else
-            {
-                dst->nb_samples = _maxSamples;
-            }
-
             AVFrame* src = srcFrame;
             int convertedSamples = ffmpeg.swr_convert(
                 _swrContext,
@@ -977,6 +1041,93 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
             dst->nb_samples = convertedSamples;
             return output;
+        }
+
+        public void FeedToFifo(MediaFrame srcFrame, int inputSamples)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (inputSamples <= 0)
+                return;
+
+            int maxOut = ffmpeg.swr_get_out_samples(_swrContext, inputSamples).ThrowIfError();
+            if (maxOut <= 0)
+                return;
+
+            MediaFrame scratch = _scratchFrame!;
+            EnsureFrameBuffer(scratch, ref _scratchCapacity, maxOut);
+
+            AVFrame* dst = scratch;
+            AVFrame* src = srcFrame;
+            int convertedSamples = ffmpeg.swr_convert(
+                _swrContext,
+                dst->extended_data,
+                maxOut,
+                src->extended_data,
+                inputSamples).ThrowIfError();
+
+            if (convertedSamples > 0)
+            {
+                ffmpeg.av_audio_fifo_write(_fifo, (void**)dst->extended_data, convertedSamples).ThrowIfError();
+            }
+        }
+
+        public void FlushToFifo()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            MediaFrame scratch = _scratchFrame!;
+            while (true)
+            {
+                int maxOut = Math.Max(ffmpeg.swr_get_out_samples(_swrContext, 0).ThrowIfError(), 256);
+                EnsureFrameBuffer(scratch, ref _scratchCapacity, maxOut);
+
+                AVFrame* dst = scratch;
+                int convertedSamples = ffmpeg.swr_convert(
+                    _swrContext,
+                    dst->extended_data,
+                    maxOut,
+                    null,
+                    0).ThrowIfError();
+
+                if (convertedSamples <= 0)
+                    break;
+
+                ffmpeg.av_audio_fifo_write(_fifo, (void**)dst->extended_data, convertedSamples).ThrowIfError();
+            }
+        }
+
+        public MediaFrame ReadFromFifo(int sampleCount)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            MediaFrame output = _outputFrame!;
+            EnsureFrameBuffer(output, ref _outputCapacity, sampleCount);
+
+            AVFrame* dst = output;
+            int read = ffmpeg.av_audio_fifo_read(_fifo, (void**)dst->extended_data, sampleCount).ThrowIfError();
+            dst->nb_samples = read;
+            return output;
+        }
+
+        private void EnsureFrameBuffer(MediaFrame frame, ref int capacity, int requiredSamples)
+        {
+            AVFrame* dst = frame;
+            // Reuse the native buffer whenever the encoder did not retain a reference to it.
+            if (dst->buf[0] == null || ffmpeg.av_frame_is_writable(dst) == 0 || capacity < requiredSamples)
+            {
+                int allocSamples = Math.Max(requiredSamples, _maxSamples);
+                frame.Unref();
+                fixed (AVChannelLayout* dstLayout = &_dstChLayout)
+                {
+                    ffmpeg.av_channel_layout_copy(&dst->ch_layout, dstLayout).ThrowIfError();
+                }
+
+                dst->format = (int)_dstFormat;
+                dst->sample_rate = _dstSampleRate;
+                dst->nb_samples = allocSamples;
+                frame.AllocateBuffer();
+                capacity = allocSamples;
+            }
+
+            dst->nb_samples = requiredSamples;
         }
 
         public void Dispose()
@@ -1000,6 +1151,14 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
             {
                 _outputFrame?.Dispose();
                 _outputFrame = null;
+                _scratchFrame?.Dispose();
+                _scratchFrame = null;
+            }
+
+            if (_fifo != null)
+            {
+                ffmpeg.av_audio_fifo_free(_fifo);
+                _fifo = null;
             }
 
             fixed (AVChannelLayout* dst = &_dstChLayout)

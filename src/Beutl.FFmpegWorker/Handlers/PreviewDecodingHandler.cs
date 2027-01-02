@@ -16,6 +16,8 @@ internal sealed unsafe class PreviewDecodingHandler : IDisposable
     private SwsContext* _scale;
     private (int Width, int Height, int Format) _scaled;
 
+    internal bool IsActive => _settings != null || _buffer != null || _codec != null;
+
     internal IpcMessage Start(IpcMessage message)
     {
         Dispose();
