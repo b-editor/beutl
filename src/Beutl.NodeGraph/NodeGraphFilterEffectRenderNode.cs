@@ -37,11 +37,20 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
         {
             if (inputHasMultipleConsumers)
                 binding.PrepareInputForFanOut();
+            if (graphResource.EvaluationContext is { } evaluationContext)
+            {
+                _compositionContext.InheritFrom(evaluationContext);
+            }
+            else
+            {
+                _compositionContext.DisplayTime = null;
+                _compositionContext.StandInTimeOffset = null;
+                _compositionContext.Conditions = CompositionConditions.Default;
+            }
+
             _compositionContext.Time = graphResource.LastTime;
-            _compositionContext.DisplayTime = graphResource.EvaluationContext?.DisplayTime;
             _compositionContext.DisableResourceShare = graphResource.DisableResourceShare;
-            _compositionContext.StandInTimeOffset = graphResource.EvaluationContext?.StandInTimeOffset;
-            _compositionContext.Conditions = (graphResource.EvaluationContext?.Conditions ?? CompositionConditions.Default) with
+            _compositionContext.Conditions = _compositionContext.Conditions with
             {
                 PreferProxy = graphResource.PreferProxy,
                 PreferredProxyPreset = graphResource.PreferredProxyPreset,

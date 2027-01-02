@@ -284,6 +284,51 @@ public sealed class GraphSnapshotTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void NestedInputRecoversExpressionAndValueWhenParentExpressionIsCleared(bool flushBeforeRecovery)
+    {
+        var model = new GraphModel();
+        var factory = new FactoryNode<Pen>();
+        var brush = new SolidColorBrush();
+        factory.Object.Value.Brush.Value = brush;
+        model.Nodes.Add(factory);
+        var port = Find(factory, brush.Opacity);
+        model.Connect(port, Source(model, 12f));
+
+        var posted = new List<Action>();
+        GraphSnapshot.PostToDocumentThread = posted.Add;
+        try
+        {
+            using var snapshot = new GraphSnapshot();
+            factory.Object.Value.Brush.Expression = Expression.CreateReference<Brush>(Guid.NewGuid());
+            Assert.That(factory.CanConnectInput(port), Is.False);
+            snapshot.Build(model, CompositionContext.Default);
+            if (flushBeforeRecovery)
+            {
+                posted.ForEach(write => write());
+                posted.Clear();
+            }
+
+            factory.Object.Value.Brush.Expression = null;
+            Assert.That(factory.CanConnectInput(port), Is.True);
+            snapshot.MarkDirty();
+            snapshot.Build(model, CompositionContext.Default);
+            snapshot.Evaluate(CompositionContext.Default);
+            posted.ForEach(write => write());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(brush.Opacity.Expression, Is.InstanceOf<NodePortExpression<float>>());
+                Assert.That(((NodePortExpression<float>)brush.Opacity.Expression!).Value, Is.EqualTo(12f));
+            });
+        }
+        finally
+        {
+            GraphSnapshot.PostToDocumentThread = null;
+        }
+    }
+
     [Test]
     public void EvaluationUsesPerSnapshotPortValuesWithoutMutatingSharedDocument()
     {

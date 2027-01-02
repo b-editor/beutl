@@ -194,6 +194,11 @@ public class SimplePropertyTests
         }
 
         public bool IsNodePortSuppressed(IProperty property) => false;
+
+        public IPropertyValueOverride Snapshot() => new SinglePropertyOverride<T>(target, Value);
+
+        public bool ContentEquals(IPropertyValueOverride? other)
+            => other is SinglePropertyOverride<T> that && EqualityComparer<T>.Default.Equals(Value, that.Value);
     }
 }
 

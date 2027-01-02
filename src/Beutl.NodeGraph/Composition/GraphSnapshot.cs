@@ -65,7 +65,7 @@ public sealed class GraphSnapshot : IDisposable
         // document thread, and suppress rejected port expressions locally so this snapshot does
         // not read stale document values before the posted update runs.
         _suppressedProperties.Clear();
-        List<(IConnectionExpressionController Controller, bool Enabled)>? expressionUpdates = null;
+        List<IConnectionExpressionController>? expressionUpdates = null;
         foreach (GraphNode node in model.Nodes)
         {
             foreach (IInputPort input in node.GetConnectedInputs())
@@ -78,7 +78,7 @@ public sealed class GraphSnapshot : IDisposable
 
                 if (input is IConnectionExpressionController expression && expression.NeedsExpressionUpdate(enabled))
                 {
-                    (expressionUpdates ??= []).Add((expression, enabled));
+                    (expressionUpdates ??= []).Add(expression);
                 }
             }
         }
@@ -366,6 +366,9 @@ public sealed class GraphSnapshot : IDisposable
     public void Evaluate(CompositionContext context)
     {
         _portOverrides.Reset(context.PropertyOverrides, _suppressedProperties);
+        CompositionConditions evalConditions = ReferenceEquals(context.Conditions.PropertyOverrides, _portOverrides)
+            ? context.Conditions
+            : context.Conditions with { PropertyOverrides = _portOverrides };
         bool syncDocumentPorts = !context.DisableResourceShare && (context as GraphCompositionContext)?.LoopStep is null;
         List<IDocumentPortValueSynchronizer>? pendingPorts = null;
         List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues = null;
@@ -375,7 +378,7 @@ public sealed class GraphSnapshot : IDisposable
             foreach (var ctx in _contexts)
             {
                 ctx.Inherit(context);
-                ctx.PropertyOverrides = _portOverrides;
+                ctx.Conditions = evalConditions;
                 ctx.Outer = context as GraphCompositionContext;
                 ctx.LoopStep = ctx.Outer?.LoopStep;
 
@@ -750,13 +753,13 @@ public sealed class GraphSnapshot : IDisposable
             Write();
     }
 
-    private static void PostExpressionUpdates(List<(IConnectionExpressionController Controller, bool Enabled)> updates)
+    private static void PostExpressionUpdates(List<IConnectionExpressionController> updates)
     {
         void Write()
         {
-            foreach ((IConnectionExpressionController controller, bool enabled) in updates)
+            foreach (IConnectionExpressionController controller in updates)
             {
-                controller.UpdateExpression(enabled);
+                controller.SyncExpression();
             }
         }
 
@@ -828,6 +831,106 @@ public sealed class GraphSnapshot : IDisposable
         public bool IsNodePortSuppressed(IProperty property)
             => (_suppressed.Count > 0 && _suppressed.Contains(property))
                || (_parent is not null && _parent.IsNodePortSuppressed(property));
+
+        public IPropertyValueOverride? Snapshot()
+        {
+            IPropertyValueOverride? parentSnapshot = _parent?.Snapshot();
+            if (_values.Count == 0 && _suppressed.Count == 0)
+                return parentSnapshot;
+
+            Dictionary<IProperty, object?>? values = null;
+            if (_values.Count > 0)
+            {
+                values = new Dictionary<IProperty, object?>(_values.Count, ReferenceEqualityComparer.Instance);
+                foreach (var (property, itemValue) in _values)
+                {
+                    values[property] = itemValue.GetBoxed();
+                }
+            }
+
+            HashSet<IProperty>? suppressed = _suppressed.Count > 0
+                ? new HashSet<IProperty>(_suppressed, ReferenceEqualityComparer.Instance)
+                : null;
+
+            return new ImmutablePropertyValueOverrides(values, suppressed, parentSnapshot);
+        }
+
+        public bool ContentEquals(IPropertyValueOverride? other) => ReferenceEquals(this, other);
+    }
+
+    private sealed class ImmutablePropertyValueOverrides(
+        Dictionary<IProperty, object?>? values,
+        HashSet<IProperty>? suppressed,
+        IPropertyValueOverride? parent) : IPropertyValueOverride
+    {
+        private readonly Dictionary<IProperty, object?>? _values = values;
+        private readonly HashSet<IProperty>? _suppressed = suppressed;
+        private readonly IPropertyValueOverride? _parent = parent;
+
+        public bool TryGetValue<T>(IProperty<T> property, out T value)
+        {
+            if (_values is not null && _values.TryGetValue(property, out object? raw))
+            {
+                if (raw is T typed)
+                {
+                    value = typed;
+                    return true;
+                }
+
+                if (raw is null && default(T) is null)
+                {
+                    value = default!;
+                    return true;
+                }
+            }
+
+            if (_parent is not null)
+            {
+                return _parent.TryGetValue(property, out value);
+            }
+
+            value = default!;
+            return false;
+        }
+
+        public bool IsNodePortSuppressed(IProperty property)
+            => (_suppressed is not null && _suppressed.Contains(property))
+               || (_parent is not null && _parent.IsNodePortSuppressed(property));
+
+        public IPropertyValueOverride Snapshot() => this;
+
+        public bool ContentEquals(IPropertyValueOverride? other)
+        {
+            if (ReferenceEquals(this, other)) return true;
+            if (other is not ImmutablePropertyValueOverrides that) return false;
+
+            int thisValueCount = _values?.Count ?? 0;
+            int thatValueCount = that._values?.Count ?? 0;
+            if (thisValueCount != thatValueCount) return false;
+
+            int thisSuppressedCount = _suppressed?.Count ?? 0;
+            int thatSuppressedCount = that._suppressed?.Count ?? 0;
+            if (thisSuppressedCount != thatSuppressedCount) return false;
+
+            if (!IPropertyValueOverride.AreEquivalent(_parent, that._parent)) return false;
+
+            if (_values is not null)
+            {
+                foreach (var (property, val) in _values)
+                {
+                    if (!that._values!.TryGetValue(property, out object? otherVal)
+                        || !EqualityComparer<object?>.Default.Equals(val, otherVal))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (_suppressed is not null && !_suppressed.SetEquals(that._suppressed!))
+                return false;
+
+            return true;
+        }
     }
 
     private static void DisposeItemValues(IItemValue[] itemValues, int count, ref ExceptionDispatchInfo? failure)

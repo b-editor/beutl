@@ -78,12 +78,9 @@ public partial class SceneNode : GraphNode
         {
             var node = RequireOriginal();
             // The referenced scene is evaluated at the absolute time Time names, with this
-            // render's settings, whether Time is typed or comes from another node.
-            var sceneContext = new CompositionContext(Time)
-            {
-                DisableResourceShare = context.DisableResourceShare,
-                Conditions = context.Conditions,
-            };
+            // render's settings (including a snapshot of any wired property overrides), whether
+            // Time is typed or comes from another node.
+            var sceneContext = context.Derive(Time, snapshotOverrides: true);
 
             // A scene that contains this graph draws one copy of itself here, as the scene element does.
             _sceneResource ??= new SceneDrawable.Resource();

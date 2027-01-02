@@ -18,16 +18,9 @@ public sealed class GraphCompositionContext : CompositionContext
     /// <summary>The iteration of the shader loop being evaluated, including through groups inside it.</summary>
     internal Nodes.Shaders.ShaderLoopStep? LoopStep { get; set; }
 
-    // What a graph takes from the context it is evaluated under, listed once so that no copy of it falls behind.
-    internal void Inherit(CompositionContext context)
-    {
-        Time = context.Time;
-        DisplayTime = context.DisplayTime;
-        DisableResourceShare = context.DisableResourceShare;
-        Conditions = context.Conditions;
-        StandInTimeOffset = context.StandInTimeOffset;
-        PropertyOverrides = context.PropertyOverrides;
-    }
+    // What a graph takes from the context it is evaluated under, delegated to CompositionContext so every ambient
+    // condition (including PropertyOverrides) stays in sync.
+    internal void Inherit(CompositionContext context) => InheritFrom(context);
 
     public bool HasConnection(IInputPort port)
     {

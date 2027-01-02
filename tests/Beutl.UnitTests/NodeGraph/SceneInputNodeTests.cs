@@ -43,6 +43,45 @@ public sealed class SceneInputNodeTests
     [TearDown]
     public void TearDown() => _harness.Dispose();
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_wired_object_input_carries_its_wired_property_overrides_into_the_referenced_scene(bool isolated)
+    {
+        var card = CreateScene("card");
+        var input = new SceneInput { Name = { Value = "Pen" } };
+        input.PropertyNames.Add(nameof(RectShape.Pen));
+        input.Holder.Value = new RectShape { Pen = { Value = new Beutl.Media.Pen() } };
+        card.Inputs.Add(input);
+        var shape = new RectShape();
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(5) },
+            Uri = new Uri(Path.Combine(_harness.BasePath, "card.belm")),
+        };
+        element.AddObject(shape);
+        card.Children.Add(element);
+        SceneInputOperations.Link(input, [shape.Pen]);
+
+        SceneNode node = AddSceneNode(card);
+        var pen = new FactoryNode<Beutl.Media.Pen>();
+        _graph.Nodes.Add(pen);
+        _graph.Connect(Port(pen, nameof(Beutl.Media.Pen.Thickness)), NodeGraphTestHelpers.Source(_graph, 27f));
+        _graph.Connect((IInputPort)InputPorts(node).Single(), pen.Items.OfType<IOutputPort>().Single());
+
+        using var snapshot = new GraphSnapshot();
+        var ctx = new CompositionContext(MediaTime.FromSeconds(2))
+        {
+            Fonts = TestFonts.Manager,
+            DisableResourceShare = isolated,
+        };
+        snapshot.Build(_graph, ctx);
+        snapshot.Evaluate(ctx);
+
+        var resource = (SceneNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(node))!;
+        var rect = (RectShape.Resource)resource.SceneResource!.Frame!.Value.Objects.Single();
+        Assert.That(rect.Pen!.Thickness, Is.EqualTo(27f));
+    }
+
     [Test]
     public void The_node_has_a_port_for_each_input_in_the_order_of_the_scene()
     {

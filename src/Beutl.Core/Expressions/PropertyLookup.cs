@@ -91,6 +91,7 @@ public class PropertyLookup(ICoreObject root)
             var standInContext = new EvaluationContext(context.Time + substitution.TimeOffset)
             {
                 Substitution = substitution.Outer,
+                PropertyOverrides = context.PropertyOverrides,
             };
             if (!TryReadValue(property, standInContext, out value))
                 return false;
