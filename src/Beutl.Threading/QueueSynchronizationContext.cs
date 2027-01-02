@@ -1,4 +1,5 @@
-﻿using System.Runtime.ExceptionServices;
+﻿using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 
 namespace Beutl.Threading;
 
@@ -345,6 +346,12 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
     {
         var args = new DispatcherUnhandledExceptionEventArgs(exception);
         UnhandledException?.Invoke(dispatcher, args);
+        if (!args.Handled)
+        {
+            Trace.TraceError(
+                "Unhandled exception from dispatched async operation after dispatcher shutdown: {0}",
+                exception);
+        }
     }
 
     public override void Post(SendOrPostCallback d, object? state)
