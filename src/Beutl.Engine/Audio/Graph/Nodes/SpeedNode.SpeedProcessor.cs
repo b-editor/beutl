@@ -9,12 +9,17 @@ public sealed partial class SpeedNode
     {
         private const int BLOCK = 256;
 
+        // Below this the sound is inaudible and the resampler's output rate nears its limits, so the output is
+        // silent while the source position still follows the speed.
+        private const double MinimumAudibleSpeed = 0.001;
+
         private readonly int _sampleRate;
         private readonly int _channels;
         private readonly SpeedNode _speedNode;
         private readonly WdlResampler _rs;
         private bool _staticRateConfigured;
         private float _currentSpeed = 1.0f;
+        private bool _held;
 
         private readonly AudioSourceStream _stream;
 
@@ -40,6 +45,7 @@ public sealed partial class SpeedNode
             _stream.TrackPassthrough(context, sampleCount);
             _currentSpeed = 1f;
             _staticRateConfigured = false;
+            _held = false;
         }
 
         private void ConfigureStaticResampling(float speed)
@@ -67,7 +73,10 @@ public sealed partial class SpeedNode
         {
             bool seek = _stream.Begin(outputStartSeconds, sourceStartSeconds, forceReanchor);
             if (seek)
+            {
                 _rs.Reset();
+                _held = false;
+            }
             return seek;
         }
 
@@ -99,12 +108,23 @@ public sealed partial class SpeedNode
                     && !draining
                     && (configurationChanged || forceReanchor));
 
+            if (speed < MinimumAudibleSpeed)
+            {
+                // Any audible speed that follows differs by more than the tolerance above and re-anchors.
+                _currentSpeed = speed;
+                _staticRateConfigured = true;
+                _held = true;
+                _stream.Complete(context, expectedOut);
+                return new AudioBuffer(_sampleRate, _channels, expectedOut);
+            }
+
             // Re-set the rate after a seek (resampler just reset) or when the constant speed changes.
             // Reset() only on a seek, since it clears the filter history; draining keeps the cursor at
             // the upstream end and changes only the resampling rate.
             if (seek || configurationChanged)
             {
                 ConfigureStaticResampling(speed);
+                _held = false;
             }
 
             var output = new AudioBuffer(_sampleRate, _channels, expectedOut);
@@ -182,6 +202,26 @@ public sealed partial class SpeedNode
                         sumSpeed += speedCurve[framesDone + i];
 
                     double vAvg = sumSpeed / framesThis;
+                    if (vAvg < MinimumAudibleSpeed)
+                    {
+                        dst.AsSpan(framesDone * _channels, framesThis * _channels).Clear();
+                        _held = true;
+                        framesDone += framesThis;
+                        continue;
+                    }
+
+                    if (_held)
+                    {
+                        _held = false;
+                        // A drain goes on from what the resampler holds of the upstream tail.
+                        if (!draining)
+                        {
+                            MediaTime resume = context.TimeRange.Start + MediaTime.FromSamples(framesDone, _sampleRate);
+                            _rs.Reset();
+                            _stream.MoveTo((long)Math.Round(_speedNode.Mapping.MapOutputTimeToSource(resume).ToSeconds() * _sampleRate));
+                        }
+                    }
+
                     ConfigureVariableResampling(vAvg);
 
                     int want = _rs.ResamplePrepare(framesThis, _channels, out Span<float> inBuf);
