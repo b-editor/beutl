@@ -309,7 +309,7 @@ public sealed class App : Application
                 NativeContextMenus.Install();
 
             MainWindows windows = GetWindows();
-            var launches = new LaunchRequests(windows, WaitStartupTask().AsTask(), HandleBeutlLink);
+            var launches = new LaunchRequests(windows, _startUp?.WaitForOpeningProjects() ?? Task.CompletedTask, HandleBeutlLink);
             // A later start asks for a window over the pipe of the links. It is answered once the first window is there.
             Program.ActivationBroker?.SetWindowHandler(launches.AnswerAsync, launches.AnswerLate);
             // The lifetime shows it.
