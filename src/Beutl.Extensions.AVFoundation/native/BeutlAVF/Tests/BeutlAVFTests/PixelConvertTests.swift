@@ -324,4 +324,184 @@ final class PixelConvertTests: XCTestCase {
             }
         }
     }
+
+    func testValidateDestinationBufferRejectsInvalidDimensionsNarrowStrideAndOverflow() {
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: 0, height: 4, bytesPerPixel: 4, destCapacityBytes: 64, destRowBytes: 16)) { error in
+            guard case BeutlAVFError.invalidArgument = error else {
+                XCTFail("Expected invalidArgument, got \(error)"); return
+            }
+        }
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: 4, height: 0, bytesPerPixel: 4, destCapacityBytes: 64, destRowBytes: 16)) { error in
+            guard case BeutlAVFError.invalidArgument = error else {
+                XCTFail("Expected invalidArgument, got \(error)"); return
+            }
+        }
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: 4, height: 4, bytesPerPixel: 4, destCapacityBytes: 64, destRowBytes: 0)) { error in
+            guard case BeutlAVFError.invalidArgument = error else {
+                XCTFail("Expected invalidArgument, got \(error)"); return
+            }
+        }
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: 4, height: 4, bytesPerPixel: 4, destCapacityBytes: -1, destRowBytes: 16)) { error in
+            guard case BeutlAVFError.invalidArgument = error else {
+                XCTFail("Expected invalidArgument, got \(error)"); return
+            }
+        }
+        // Decoded pixel buffer wider than destRowBytes even when total capacity is large enough.
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: 8, height: 4, bytesPerPixel: 4, destCapacityBytes: 1024, destRowBytes: 16)) { error in
+            guard case BeutlAVFError.bufferTooSmall(let required, let actual) = error else {
+                XCTFail("Expected bufferTooSmall, got \(error)"); return
+            }
+            XCTAssertEqual(required, 32)
+            XCTAssertEqual(actual, 16)
+        }
+        // Multiplication overflow in width * bpp and destRowBytes * height.
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: Int.max, height: 2, bytesPerPixel: 4, destCapacityBytes: Int.max, destRowBytes: Int.max)) { error in
+            guard case BeutlAVFError.invalidArgument = error else {
+                XCTFail("Expected invalidArgument, got \(error)"); return
+            }
+        }
+        XCTAssertThrowsError(try PixelConvert.validateDestinationBuffer(
+            width: 4, height: Int.max / 2, bytesPerPixel: 4, destCapacityBytes: Int.max, destRowBytes: 16)) { error in
+            guard case BeutlAVFError.invalidArgument = error else {
+                XCTFail("Expected invalidArgument, got \(error)"); return
+            }
+        }
+    }
+
+    func testCopyToBGRA8888AndRGBA16RejectNarrowDestRowBytes() throws {
+        let width = 8
+        let height = 2
+        let argb = try makeARGBPixelBuffer(width: width, height: height) { _, base, rowBytes in
+            memset(base, 0xAB, rowBytes)
+        }
+
+        var destination = [UInt8](repeating: 0xCC, count: width * height * 8)
+        let narrowSdrRowBytes = (width - 1) * 4
+        try destination.withUnsafeMutableBytes { destPtr in
+            XCTAssertThrowsError(try PixelConvert.copyToBGRA8888(
+                pixelBuffer: argb,
+                destBuffer: destPtr.baseAddress!,
+                destCapacityBytes: destPtr.count,
+                destRowBytes: narrowSdrRowBytes)) { error in
+                guard case BeutlAVFError.bufferTooSmall(let required, let actual) = error else {
+                    XCTFail("Expected bufferTooSmall, got \(error)"); return
+                }
+                XCTAssertEqual(required, width * 4)
+                XCTAssertEqual(actual, narrowSdrRowBytes)
+            }
+        }
+        XCTAssertTrue(destination.allSatisfy { $0 == 0xCC }, "Rejected copy must not modify destination buffer")
+
+        var hdrBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(
+            kCFAllocatorDefault, width, height,
+            kCVPixelFormatType_64RGBALE,
+            [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary,
+            &hdrBuffer)
+        XCTAssertEqual(status, kCVReturnSuccess)
+        guard let hdr = hdrBuffer else { throw XCTSkip("cannot allocate CV64RGBALE buffer") }
+
+        let narrowHdrRowBytes = (width - 1) * 8
+        try destination.withUnsafeMutableBytes { destPtr in
+            XCTAssertThrowsError(try PixelConvert.copyToRGBA16161616(
+                pixelBuffer: hdr,
+                destBuffer: destPtr.baseAddress!,
+                destCapacityBytes: destPtr.count,
+                destRowBytes: narrowHdrRowBytes)) { error in
+                guard case BeutlAVFError.bufferTooSmall(let required, let actual) = error else {
+                    XCTFail("Expected bufferTooSmall, got \(error)"); return
+                }
+                XCTAssertEqual(required, width * 8)
+                XCTAssertEqual(actual, narrowHdrRowBytes)
+            }
+        }
+        XCTAssertTrue(destination.allSatisfy { $0 == 0xCC }, "Rejected HDR copy must not modify destination buffer")
+    }
+
+    func testCopyBGRAIntoPixelBufferValidatesDimensionsAndRowBytes() throws {
+        let width = 4
+        let height = 2
+        var pixelBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(
+            kCFAllocatorDefault, width, height,
+            kCVPixelFormatType_32BGRA,
+            [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary,
+            &pixelBuffer)
+        XCTAssertEqual(status, kCVReturnSuccess)
+        guard let pb = pixelBuffer else { throw XCTSkip("cannot allocate CV32BGRA buffer") }
+
+        let paddedRowBytes = width * 4 + 12
+        var source = [UInt8](repeating: 0xEE, count: paddedRowBytes * height)
+        for row in 0..<height {
+            for col in 0..<width {
+                let offset = row * paddedRowBytes + col * 4
+                source[offset + 0] = UInt8(row * 16 + col)
+                source[offset + 1] = UInt8(col * 3)
+                source[offset + 2] = UInt8(row * 7)
+                source[offset + 3] = 0xFF
+            }
+        }
+
+        // Mismatched width, mismatched height, narrow rowBytes, and non-positive bounds must fail.
+        try source.withUnsafeBytes { srcPtr in
+            XCTAssertThrowsError(try PixelConvert.copyBGRAIntoPixelBuffer(
+                source: srcPtr.baseAddress!, width: width + 1, height: height,
+                srcRowBytes: paddedRowBytes, bytesPerPixel: 4, into: pb)) { error in
+                guard case BeutlAVFError.invalidArgument = error else {
+                    XCTFail("Expected invalidArgument, got \(error)"); return
+                }
+            }
+            XCTAssertThrowsError(try PixelConvert.copyBGRAIntoPixelBuffer(
+                source: srcPtr.baseAddress!, width: width, height: height + 1,
+                srcRowBytes: paddedRowBytes, bytesPerPixel: 4, into: pb)) { error in
+                guard case BeutlAVFError.invalidArgument = error else {
+                    XCTFail("Expected invalidArgument, got \(error)"); return
+                }
+            }
+            XCTAssertThrowsError(try PixelConvert.copyBGRAIntoPixelBuffer(
+                source: srcPtr.baseAddress!, width: width, height: height,
+                srcRowBytes: width * 4 - 4, bytesPerPixel: 4, into: pb)) { error in
+                guard case BeutlAVFError.invalidArgument = error else {
+                    XCTFail("Expected invalidArgument, got \(error)"); return
+                }
+            }
+            XCTAssertThrowsError(try PixelConvert.copyBGRAIntoPixelBuffer(
+                source: srcPtr.baseAddress!, width: 0, height: height,
+                srcRowBytes: paddedRowBytes, bytesPerPixel: 4, into: pb)) { error in
+                guard case BeutlAVFError.invalidArgument = error else {
+                    XCTFail("Expected invalidArgument, got \(error)"); return
+                }
+            }
+        }
+
+        // Valid padded source copies cleanly into the pooled buffer.
+        try source.withUnsafeBytes { srcPtr in
+            try PixelConvert.copyBGRAIntoPixelBuffer(
+                source: srcPtr.baseAddress!, width: width, height: height,
+                srcRowBytes: paddedRowBytes, bytesPerPixel: 4, into: pb)
+        }
+
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        let pbRowBytes = CVPixelBufferGetBytesPerRow(pb)
+        guard let base = CVPixelBufferGetBaseAddress(pb)?.assumingMemoryBound(to: UInt8.self) else {
+            XCTFail("pixel buffer base address nil"); return
+        }
+        for row in 0..<height {
+            for col in 0..<width {
+                let s = row * paddedRowBytes + col * 4
+                let d = row * pbRowBytes + col * 4
+                XCTAssertEqual(base[d + 0], source[s + 0])
+                XCTAssertEqual(base[d + 1], source[s + 1])
+                XCTAssertEqual(base[d + 2], source[s + 2])
+                XCTAssertEqual(base[d + 3], source[s + 3])
+            }
+        }
+    }
 }

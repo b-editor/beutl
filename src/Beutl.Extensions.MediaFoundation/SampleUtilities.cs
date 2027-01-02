@@ -1,6 +1,6 @@
 ﻿// https://github.com/amate/MFVideoReader
 
-using System.Diagnostics;
+using System.IO;
 
 using Vortice.MediaFoundation;
 
@@ -12,6 +12,10 @@ namespace Beutl.Extensions.MediaFoundation.Decoding;
 
 public class SampleUtilities
 {
+    internal delegate void Lock2DAction(out nint scan0, out int pitch);
+
+    internal delegate void LockLinearAction(out nint data, out int maxLength, out int currentLength);
+
     /// <summary>
     /// Copies the sample into <paramref name="buf"/> as tightly packed rows of <paramref name="rowBytes"/> bytes.
     /// </summary>
@@ -25,51 +29,137 @@ public class SampleUtilities
     /// </param>
     public static unsafe int SampleCopyToBuffer(IMFSample pSample, nint buf, int copyBufferSize, int rowBytes)
     {
-        Debug.Assert(rowBytes <= 0 || copyBufferSize % rowBytes == 0, "copyBufferSize must be a whole number of rows.");
+        ArgumentNullException.ThrowIfNull(pSample);
+        ValidateCopyArguments(buf, copyBufferSize, rowBytes);
+        if (copyBufferSize == 0)
+            return 0;
+
         using IMFMediaBuffer spBuffer = pSample.ConvertToContiguousBuffer();
-        if (rowBytes > 0 && copyBufferSize % rowBytes == 0)
+        if (rowBytes > 0)
         {
             using IMF2DBuffer? buffer2D = spBuffer.QueryInterfaceOrNull<IMF2DBuffer>();
             if (buffer2D != null)
             {
-                buffer2D.Lock2D(out nint scan0, out int pitch);
-                try
-                {
-                    int rows = copyBufferSize / rowBytes;
-                    if (pitch == rowBytes)
-                    {
-                        Buffer.MemoryCopy((void*)scan0, (void*)buf, copyBufferSize, copyBufferSize);
-                    }
-                    else
-                    {
-                        // scan0 is the first (top) row and pitch may be negative for bottom-up images,
-                        // so scan0 + y * pitch addresses row y in both cases.
-                        for (int y = 0; y < rows; y++)
-                        {
-                            Buffer.MemoryCopy(
-                                (void*)(scan0 + (nint)y * pitch),
-                                (void*)(buf + (nint)y * rowBytes),
-                                rowBytes,
-                                rowBytes);
-                        }
-                    }
-                }
-                finally
-                {
-                    buffer2D.Unlock2D();
-                }
-
-                return copyBufferSize;
+                return CopyLocked2D(
+                    (out nint scan0, out int pitch) => buffer2D.Lock2D(out scan0, out pitch),
+                    () => buffer2D.Unlock2D(),
+                    buf,
+                    copyBufferSize,
+                    rowBytes);
             }
         }
 
-        spBuffer.Lock(out nint pData, out _, out int currentLength);
+        return CopyLockedLinear(
+            (out nint pData, out int maxLength, out int currentLength) => spBuffer.Lock(out pData, out maxLength, out currentLength),
+            () => spBuffer.Unlock(),
+            buf,
+            copyBufferSize);
+    }
 
-        Debug.Assert(copyBufferSize <= currentLength);
-        Buffer.MemoryCopy((void*)pData, (void*)buf, copyBufferSize, copyBufferSize);
+    internal static void ValidateCopyArguments(nint destination, int copyBufferSize, int rowBytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(copyBufferSize);
+        ArgumentOutOfRangeException.ThrowIfNegative(rowBytes);
+        if (copyBufferSize > 0 && destination == nint.Zero)
+            throw new ArgumentException("Destination buffer pointer cannot be zero.", nameof(destination));
+        if (rowBytes > 0 && copyBufferSize % rowBytes != 0)
+            throw new ArgumentException("copyBufferSize must be a whole number of rows.", nameof(copyBufferSize));
+    }
 
-        spBuffer.Unlock();
+    internal static int CopyLocked2D(
+        Lock2DAction lock2D,
+        Action unlock2D,
+        nint destination,
+        int copyBufferSize,
+        int rowBytes)
+    {
+        ValidateCopyArguments(destination, copyBufferSize, rowBytes);
+        if (copyBufferSize == 0)
+            return 0;
 
+        lock2D(out nint scan0, out int pitch);
+        try
+        {
+            return Copy2DBuffer(scan0, pitch, destination, copyBufferSize, rowBytes);
+        }
+        finally
+        {
+            unlock2D();
+        }
+    }
+
+    internal static int CopyLockedLinear(
+        LockLinearAction lockBuffer,
+        Action unlockBuffer,
+        nint destination,
+        int copyBufferSize)
+    {
+        ValidateCopyArguments(destination, copyBufferSize, rowBytes: 0);
+        if (copyBufferSize == 0)
+            return 0;
+
+        lockBuffer(out nint pData, out _, out int currentLength);
+        try
+        {
+            return CopyLinearBuffer(pData, currentLength, destination, copyBufferSize);
+        }
+        finally
+        {
+            unlockBuffer();
+        }
+    }
+
+    internal static unsafe int Copy2DBuffer(nint scan0, int pitch, nint destination, int copyBufferSize, int rowBytes)
+    {
+        ValidateCopyArguments(destination, copyBufferSize, rowBytes);
+        if (copyBufferSize == 0)
+            return 0;
+
+        if (rowBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(rowBytes), rowBytes, "Row byte size must be positive for a 2D copy.");
+
+        if (scan0 == nint.Zero)
+            throw new InvalidDataException("2D sample buffer returned a null base address.");
+
+        if (Math.Abs((long)pitch) < rowBytes)
+            throw new InvalidDataException($"2D sample buffer pitch ({pitch}) is smaller than the row size ({rowBytes} bytes).");
+
+        int rows = copyBufferSize / rowBytes;
+        if (pitch == rowBytes)
+        {
+            Buffer.MemoryCopy((void*)scan0, (void*)destination, copyBufferSize, copyBufferSize);
+        }
+        else
+        {
+            // scan0 is the first (top) row and pitch may be negative for bottom-up images,
+            // so scan0 + y * pitch addresses row y in both cases.
+            for (int y = 0; y < rows; y++)
+            {
+                Buffer.MemoryCopy(
+                    (void*)(scan0 + (nint)y * pitch),
+                    (void*)(destination + (nint)y * rowBytes),
+                    rowBytes,
+                    rowBytes);
+            }
+        }
+
+        return copyBufferSize;
+    }
+
+    internal static unsafe int CopyLinearBuffer(nint source, int sourceLength, nint destination, int copyBufferSize)
+    {
+        ValidateCopyArguments(destination, copyBufferSize, rowBytes: 0);
+        if (copyBufferSize == 0)
+            return 0;
+
+        if (source == nint.Zero)
+            throw new InvalidDataException("Sample buffer returned a null base address.");
+
+        if (sourceLength < copyBufferSize)
+            throw new InvalidDataException(
+                $"Sample buffer is smaller than expected ({sourceLength} bytes available, {copyBufferSize} bytes required).");
+
+        Buffer.MemoryCopy((void*)source, (void*)destination, copyBufferSize, copyBufferSize);
         return copyBufferSize;
     }
 }

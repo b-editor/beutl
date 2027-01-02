@@ -117,11 +117,19 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
     {
         int funcCopyBuffer(IMFSample sample)
         {
-            return SampleUtilities.SampleCopyToBuffer(
-                sample,
-                buf,
-                _mediaInfo.Yuy2BufferSize,
-                _mediaInfo.StorageSize.Width * MFFrameBufferSize.Yuy2BytesPerPixel);
+            try
+            {
+                return SampleUtilities.SampleCopyToBuffer(
+                    sample,
+                    buf,
+                    _mediaInfo.Yuy2BufferSize,
+                    _mediaInfo.StorageSize.Width * MFFrameBufferSize.Yuy2BytesPerPixel);
+            }
+            catch (InvalidDataException ex)
+            {
+                _logger.LogWarning(ex, "Media Foundation sample buffer did not match expected frame bounds.");
+                return 0;
+            }
         }
 
         frame = Math.Max(frame, _firstFrame);
