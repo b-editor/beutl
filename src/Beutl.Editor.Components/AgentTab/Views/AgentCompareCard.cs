@@ -102,7 +102,7 @@ internal sealed class AgentCompareCard : Border
 
     private Task LoadAsync(CancellationToken ct)
         => AgentUiImageSource.LoadAsync([_node.Before.Image, _node.After.Image], _services.ProjectDirectory,
-            DecodeExtent, DecodeExtent, ct, loaded => SetImages(loaded[0], loaded[1], failed: true));
+            DecodeExtent, DecodeExtent, ct, loaded => SetImages(loaded[0], loaded[1], failed: true), _services.MovedFiles);
 
     // failed shows placeholders for the images that did not load.
     private void SetImages((string? Path, Bitmap? Bitmap) before, (string? Path, Bitmap? Bitmap) after, bool failed)

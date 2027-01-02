@@ -409,6 +409,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
         for (int i = 0; i < CurrentTargets.Count; i++)
         {
             EffectTarget target = CurrentTargets[i];
+            // Only the callback about to run can say so again.
+            target.HasOwnCompleteBounds = false;
             if (target.CompleteBounds is not { } complete)
                 continue;
 
@@ -433,6 +435,9 @@ public sealed partial class FilterEffectExecutor : IDisposable
         for (int i = 0; i < CurrentTargets.Count; i++)
         {
             EffectTarget target = CurrentTargets[i];
+            if (target.HasOwnCompleteBounds)
+                continue;
+
             PartBounds part = i < parts.Length ? parts[i] : default;
             if (part.Target is null || !(oneForOne || ReferenceEquals(target, part.Target)))
             {
@@ -467,7 +472,9 @@ public sealed partial class FilterEffectExecutor : IDisposable
                 continue;
             }
 
-            Rect bounds = target.ContentBounds ?? placement.Restore(target.Bounds);
+            // A callback that clipped a part put the edges back itself, by those of the whole value.
+            Rect bounds = target.ContentBounds
+                ?? (target.HasOwnCompleteBounds ? target.Bounds : placement.Restore(target.Bounds));
             // A target that knows where its content lies is described by its raster even where its bounds are already
             // the content's, so the next flush ahead of a callback that keeps placement lays it out again and goes on
             // tracking its content.

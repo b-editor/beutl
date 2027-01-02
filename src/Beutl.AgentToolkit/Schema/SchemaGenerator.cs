@@ -95,6 +95,8 @@ public sealed partial class SchemaGenerator
         ["card3d"] = [nameof(DrawableObject3D)],
         ["texture"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
         ["texturesource"] = [nameof(ImageTextureSource), nameof(DrawableTextureSource)],
+        ["layer"] = [nameof(TimelineLayer)],
+        ["layers"] = [nameof(TimelineLayer)],
         ["marker"] = [nameof(SceneMarker), nameof(ElementMarker)],
         ["markers"] = [nameof(SceneMarker), nameof(ElementMarker)]
     };

@@ -36,7 +36,7 @@ public sealed class DocumentAdapter(Media.FontManager fonts)
         SchemaVersion.EnsureKnown(document);
         JsonObject payload = (JsonObject)document.DeepClone();
         payload.Remove(SchemaVersion.PropertyName);
-        DeclarativeDocumentApplier applier = readFromFiles ? new(fonts) { KeepsIncomingElementFiles = true } : _applier;
+        DeclarativeDocumentApplier applier = readFromFiles ? new(fonts) { KeepsIncomingElementFiles = true, ReadsPortsWhole = true } : _applier;
         applier.Apply((CoreObject)root, payload);
     }
 

@@ -85,7 +85,10 @@ internal sealed partial class AgentSurfaceView : UserControl
         // A card inside a tool row has the tool as its DataContext; it resolves images against the same project.
         string? projectDirectory = item?.ProjectDirectory ?? (DataContext as AgentToolItem)?.ProjectDirectory;
         var services = new AgentUiSurfaceServices(CurrentChoices, projectDirectory, ApplyOptionAsync,
-            CompleteFormAsync, GetFrameRate, surface.Title);
+            CompleteFormAsync, GetFrameRate, surface.Title)
+        {
+            MovedFiles = item?.MovedFiles ?? (DataContext as AgentToolItem)?.MovedFiles
+        };
         BodyHost.Content = AgentUiNodeRenderer.Render(surface.Body, OnActionInvoked, services);
 
         ActionsPanel.Children.Clear();

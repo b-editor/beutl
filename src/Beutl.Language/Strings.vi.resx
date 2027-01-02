@@ -1974,13 +1974,13 @@
     <value>Khung hình chính tiếp theo</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Tua đến khung hình chính tiếp theo trong phần tử đã chọn (hoặc trong toàn cảnh nếu chưa chọn phần tử nào).</value>
+    <value>Tua đến khung hình chính tiếp theo trong phần tử đã chọn (hoặc trong toàn cảnh nếu chưa chọn phần tử nào). Khi con trỏ nằm trên một thuộc tính có khung hình chính hoặc khi đang chỉnh sửa một số của thuộc tính đó, chỉ các khung hình chính của thuộc tính đó được tính.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Khung hình chính trước</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Tua đến khung hình chính trước trong phần tử đã chọn (hoặc trong toàn cảnh nếu chưa chọn phần tử nào).</value>
+    <value>Tua đến khung hình chính trước trong phần tử đã chọn (hoặc trong toàn cảnh nếu chưa chọn phần tử nào). Khi con trỏ nằm trên một thuộc tính có khung hình chính hoặc khi đang chỉnh sửa một số của thuộc tính đó, chỉ các khung hình chính của thuộc tính đó được tính.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Không có khung hình chính để tua đến.</value>

@@ -13,6 +13,8 @@ internal static class VisualizerPaint
     /// </summary>
     public static void ConfigureFill(SKPaint paint, ImmediateCanvas canvas, in Rect bounds, Brush.Resource fill)
     {
+        // A solid color leaves a shader that an earlier brush set on the paint.
+        paint.Reset();
         canvas.CreateBrushConstructor(bounds, fill, BlendMode.SrcOver).ConfigurePaint(paint);
         paint.Style = SKPaintStyle.Fill;
     }
@@ -24,6 +26,8 @@ internal static class VisualizerPaint
     public static void ConfigureStroke(
         SKPaint paint, ImmediateCanvas canvas, in Rect bounds, Brush.Resource fill, float thickness)
     {
+        // A solid color leaves a shader that an earlier brush set on the paint.
+        paint.Reset();
         canvas.CreateBrushConstructor(bounds, fill, BlendMode.SrcOver).ConfigurePaint(paint);
         paint.Style = SKPaintStyle.Stroke;
         paint.StrokeCap = SKStrokeCap.Round;

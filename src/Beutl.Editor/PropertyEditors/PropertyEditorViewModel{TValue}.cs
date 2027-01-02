@@ -456,6 +456,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         if (Mirrors((editor, shift) => editor.InsertKeyFrame(keyTime + shift))) return;
         if (!IsElementEditable) return;
         if (GetAnimation() is not KeyFrameAnimation<TValue> kfAnimation) return;
+        if (AnimationOperations.FindKeyFrame(kfAnimation, keyTime, Logger, AnimationOwner, EditingScene, atPlayhead: true) != null) return;
 
         var keyframe = AnimationOperations.InsertKeyFrame(
             animation: kfAnimation,
@@ -481,7 +482,7 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         if (IsDisposed || GetAnimation() is not KeyFrameAnimation<TValue> kfAnimation) return;
         // Check the keyframe itself: removing another one while it holds an easing that could not be
         // read leaves the element protected, so that removal would not be saved.
-        if (AnimationOperations.FindKeyFrame(kfAnimation, keyTime, Logger, AnimationOwner, EditingScene) is not { } keyframe
+        if (AnimationOperations.FindKeyFrame(kfAnimation, keyTime, Logger, AnimationOwner, EditingScene, atPlayhead: true) is not { } keyframe
             || !CanReplace(keyframe)) return;
 
         if (kfAnimation.KeyFrames.Count == 1 && PropertyAdapter is IAnimatablePropertyAdapter<TValue> animatableProperty)

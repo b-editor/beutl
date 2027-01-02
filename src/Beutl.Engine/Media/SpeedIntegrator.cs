@@ -41,6 +41,9 @@ public sealed class SpeedIntegrator : IDisposable
         }
     }
 
+    // Whether SpeedTransform leaves every speed of zero or above as it is, so that a ramp between two stays exact.
+    internal bool KeepsNonNegativeSpeeds { get; init; }
+
     /// <summary>
     /// Prepares the cache for the animation and invalidates it if the animation or its keys changed.
     /// </summary>
@@ -173,7 +176,8 @@ public sealed class SpeedIntegrator : IDisposable
                 return new Piece(Factor(from.Value), 0);
             }
 
-            if (easing is LinearEasing && _speedTransform == null)
+            if (easing is LinearEasing
+                && (_speedTransform == null || (KeepsNonNegativeSpeeds && from.Value >= 0 && to.Value >= 0)))
                 return new Piece(from.Value / 100d, (to.Value - (double)from.Value) / 100d);
         }
 

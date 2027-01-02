@@ -1824,13 +1824,13 @@
     <value>Siguiente fotograma clave</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Ir al siguiente fotograma clave dentro del elemento seleccionado (o de toda la escena si no hay ninguno).</value>
+    <value>Ir al siguiente fotograma clave dentro del elemento seleccionado (o de toda la escena si no hay ninguno). Mientras el puntero está sobre una propiedad con fotogramas clave, o se edita un número de ella, solo se tienen en cuenta los suyos.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Fotograma clave anterior</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Ir al fotograma clave anterior dentro del elemento seleccionado (o de toda la escena si no hay ninguno).</value>
+    <value>Ir al fotograma clave anterior dentro del elemento seleccionado (o de toda la escena si no hay ninguno). Mientras el puntero está sobre una propiedad con fotogramas clave, o se edita un número de ella, solo se tienen en cuenta los suyos.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>No hay fotograma clave al que ir.</value>

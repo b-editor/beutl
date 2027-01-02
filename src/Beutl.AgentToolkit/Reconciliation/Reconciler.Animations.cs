@@ -65,7 +65,8 @@ public sealed partial class Reconciler
         string elementStart,
         string elementName,
         string path,
-        List<ValidationOutcome> validation)
+        List<ValidationOutcome> validation,
+        bool isAnimations = false)
     {
         if (node is JsonObject obj)
         {
@@ -79,13 +80,18 @@ public sealed partial class Reconciler
 
             foreach (KeyValuePair<string, JsonNode?> pair in obj)
             {
+                // The tracks of a component animation keep their shorthand until they are applied.
+                JsonNode? child = isAnimations && pair.Value is JsonArray entries
+                    ? new JsonObject { [KeyFrameShorthand.PropertyName] = entries.DeepClone() }
+                    : pair.Value;
                 AddRelativeKeyFrameRangeWarningsInNode(
-                    pair.Value,
+                    child,
                     elementLength,
                     elementStart,
                     elementName,
                     $"{path}/{pair.Key}",
-                    validation);
+                    validation,
+                    isAnimations: !isAnimations && pair.Key == "Animations");
             }
         }
         else if (node is JsonArray array)
@@ -228,6 +234,7 @@ public sealed partial class Reconciler
             return false;
         }
 
+        KeyFrameShorthand.WrapBareArrays(animations);
         bool expanded = false;
         foreach ((string propertyName, JsonNode? animationNode) in animations.ToArray())
         {
@@ -259,6 +266,7 @@ public sealed partial class Reconciler
         return node switch
         {
             JsonObject obj => KeyFrameShorthand.IsShorthand(obj)
+                              || KeyFrameShorthand.HasBareArray(obj)
                               || IsUntypedNewAnimationOwner(obj)
                               || obj.Any(pair => NeedsAnimationPreparation(pair.Value)),
             JsonArray array => array.Any(NeedsAnimationPreparation),

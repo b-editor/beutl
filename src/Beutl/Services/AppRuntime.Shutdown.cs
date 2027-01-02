@@ -21,13 +21,15 @@ internal sealed partial class AppRuntime
     private readonly Action<BeutlApiApplication> _shutdownHandoff;
     private readonly Func<TimeSpan, Task>? _waitForPackageInstallerIdle;
     private PackageInstaller? _packageInstallerForShutdown;
-    private Action? _updateOnQuit;
+    private UpdateOnQuit? _updateOnQuit;
     // 1 while a restart's close is in flight or accepted, so the package hand-off carries the restart on.
     private int _restartRequested;
     // 1 when a restart should relaunch Beutl directly if no package changes wait to be applied.
     private int _relaunchDirectly;
     // 1 once an update installer has started during this shutdown, so a direct relaunch does not race it.
     private int _updateStarted;
+    // Who restarts Beutl when a scheduled update could, decided once for the installer and the hand-off.
+    private bool? _packageChangesAtHandoff;
 
     // Whether the package hand-off carries a restart on.
     public bool IsRestartRequested
@@ -94,11 +96,14 @@ internal sealed partial class AppRuntime
         }
     }
 
-    // What to start once the session is saved and Beutl is on its way out, or null for nothing.
-    public void SetUpdateOnQuit(Action? startInstaller)
+    // What to start once the session is saved and Beutl is on its way out, or null for nothing. startInstallerAndRelaunch
+    // starts the same installer so that it starts Beutl again, for when Beutl is relaunching.
+    public void SetUpdateOnQuit(Action? startInstaller, Action? startInstallerAndRelaunch = null)
     {
-        Volatile.Write(ref _updateOnQuit, startInstaller);
+        Volatile.Write(ref _updateOnQuit, startInstaller is null ? null : new UpdateOnQuit(startInstaller, startInstallerAndRelaunch));
     }
+
+    private sealed record UpdateOnQuit(Action Start, Action? StartAndRelaunch);
 
     // Whether an installer waits for the last window: that of an update whose exit is under way, or the one to start when
     // Beutl quits.
@@ -134,12 +139,24 @@ internal sealed partial class AppRuntime
 
     private void StartUpdateOnQuit()
     {
+        // Who restarts Beutl depends on the package changes, which package work can still queue until it is idle.
+        // CompleteShutdownAsync starts this update then.
+        if (IsRestartRequested && IsDirectRelaunchRequested && Volatile.Read(ref _updateOnQuit) is { StartAndRelaunch: not null })
+            return;
+
+        StartUpdateOnQuit(hasPackageChanges: true);
+    }
+
+    private void StartUpdateOnQuit(bool hasPackageChanges)
+    {
         try
         {
             // Once only: a save that fails after this step can leave the close to be tried again.
-            if (Interlocked.Exchange(ref _updateOnQuit, null) is { } startInstaller)
+            if (Interlocked.Exchange(ref _updateOnQuit, null) is { } update)
             {
-                startInstaller();
+                // The hand-off leaves a direct relaunch to the installer. With package changes the package tools carry it on.
+                bool relaunches = IsRestartRequested && IsDirectRelaunchRequested && !hasPackageChanges;
+                ((relaunches ? update.StartAndRelaunch : null) ?? update.Start)();
                 Volatile.Write(ref _updateStarted, 1);
             }
         }
@@ -200,6 +217,23 @@ internal sealed partial class AppRuntime
             _logger.LogError(ex, "Failed to wait for package operations during shutdown.");
         }
 
+        if (_startInstaller is null && Volatile.Read(ref _updateOnQuit) is not null)
+        {
+            // Without knowing, the package tools carry the restart on, which they do with or without changes.
+            bool hasPackageChanges = true;
+            try
+            {
+                hasPackageChanges = HasPackageChanges(ApiApplication.GetResource<PackageChangesQueue>());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to read the package changes during shutdown.");
+            }
+
+            _packageChangesAtHandoff = hasPackageChanges;
+            StartUpdateOnQuit(hasPackageChanges);
+        }
+
         try
         {
             _shutdownHandoff(ApiApplication);
@@ -229,11 +263,14 @@ internal sealed partial class AppRuntime
                 IsRestartRequested,
                 SessionId,
                 IsDirectRelaunchRequested,
-                updateStarted: Volatile.Read(ref _updateStarted) != 0) is { } startInfo)
+                updateStarted: Volatile.Read(ref _updateStarted) != 0,
+                decidedPackageChanges: _packageChangesAtHandoff) is { } startInfo)
         {
             using Process? _ = Process.Start(startInfo);
         }
     }
+
+    private static bool HasPackageChanges(PackageChangesQueue queue) => queue.GetInstalls().Any() || queue.GetUninstalls().Any();
 
     // What Beutl starts on its way out: the package tools when changes wait for them or Beutl is restarting,
     // or nothing. A restart always goes through them, even with nothing to apply: they wait for this process
@@ -244,9 +281,10 @@ internal sealed partial class AppRuntime
         string sessionId,
         bool relaunchDirectly = false,
         int? processId = null,
-        bool updateStarted = false)
+        bool updateStarted = false,
+        bool? decidedPackageChanges = null)
     {
-        bool hasPackageChanges = queue.GetInstalls().Any() || queue.GetUninstalls().Any();
+        bool hasPackageChanges = decidedPackageChanges ?? HasPackageChanges(queue);
         if (!restart && !hasPackageChanges)
         {
             return null;

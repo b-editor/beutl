@@ -147,6 +147,12 @@ URL이 의심스러우면 열지 않는 것이 좋습니다.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>확장 기능이 자동으로 업데이트되었습니다</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>확장 기능 업데이트가 준비되었습니다</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Beutl을 다시 시작하면 다운로드한 확장 기능 업데이트({0}개)가 적용됩니다. 다시 시작하지 않으면 다음 실행 시 적용됩니다.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>'{0}'이(가) 성공적으로 제거되었습니다.</value>
   </data>

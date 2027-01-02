@@ -5,6 +5,7 @@ using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.NodeGraph;
@@ -116,6 +117,38 @@ public class NodePortOwnershipTests
 
         exposed.Color.Value = Colors.Blue;
         graph.Disconnect(connection!);
+
+        Assert.That(shape.Fill.Property.GetValue(), Is.SameAs(original));
+        Assert.That(original.Color.Value, Is.EqualTo(Colors.Red));
+    }
+
+    [Test]
+    public void Editing_a_brush_exposed_by_a_group_does_not_change_the_inner_input()
+    {
+        var graph = new GraphModel();
+        using var scene = NodeGraphTestHelpers.AttachToScene(graph, "group-input-copy");
+        var group = new GroupNode();
+        graph.Nodes.Add(group);
+        var inputs = new GroupInput();
+        var shape = new GeometryShapeNode();
+        var original = new SolidColorBrush(Colors.Red);
+        shape.Fill.Property!.SetValue(original);
+        group.Group.Value.Nodes.Add(inputs);
+        group.Group.Value.Nodes.Add(shape);
+
+        Assert.That(inputs.AddNodePort(shape.Fill, out Connection? connection), Is.True);
+        INodeMember port = group.Items.Single();
+        var exposed = (SolidColorBrush)port.Property!.GetValue()!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exposed, Is.Not.SameAs(original));
+            Assert.That(exposed.Id.Value, Is.Not.EqualTo(original.Id.Value));
+            Assert.That(exposed.HierarchicalParent, Is.SameAs(port));
+            Assert.That(exposed.Color.Value, Is.EqualTo(Colors.Red));
+        }
+
+        exposed.Color.Value = Colors.Blue;
+        group.Group.Value.Disconnect(connection!);
 
         Assert.That(shape.Fill.Property.GetValue(), Is.SameAs(original));
         Assert.That(original.Color.Value, Is.EqualTo(Colors.Red));

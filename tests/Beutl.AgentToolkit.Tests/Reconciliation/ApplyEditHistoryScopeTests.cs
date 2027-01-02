@@ -565,6 +565,11 @@ public sealed class ApplyEditHistoryScopeTests
         animated.Opacity.SetKeyFrameAnimation(easings);
         Element markedElement = AddObjectElement(scene, animated);
 
+        foreach (TimelineLayer layer in instances.OfType<TimelineLayer>())
+        {
+            scene.Layers.Add(layer);
+        }
+
         foreach (SceneMarker marker in instances.OfType<SceneMarker>())
         {
             scene.Markers.Add(marker);

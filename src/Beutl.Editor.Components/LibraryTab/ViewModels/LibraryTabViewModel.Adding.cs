@@ -51,8 +51,8 @@ public sealed partial class LibraryTabViewModel
         {
             case LibraryKind.Elements:
                 (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, editorContext.GetRequiredService<Scene>());
-                if (!await ElementAdding.AddAndSelectAsync(editorContext, LibraryElementDescription.Create(
-                        _libraryService, libraryItemId, entry.Type, start, s_defaultElementLength, layer), editsText: true))
+                if (!await ElementAdding.AddAndSelectAsync(editorContext, PlayheadPlacement.SkipLockedLayers(LibraryElementDescription.Create(
+                        _libraryService, libraryItemId, entry.Type, start, s_defaultElementLength, layer)), editsText: true))
                 {
                     return false;
                 }

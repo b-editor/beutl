@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Narration;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,10 +72,10 @@ public sealed partial class SceneEditorExtension
             [new("Ctrl+Right"), new("Alt+Right", OSPlatform.OSX)], editor => editor.SeekToAdjacentMarker(forward: true)),
         KeyCommand("editor.previousMarker", Strings.PreviousMarker, Strings.PreviousMarker_Description,
             [new("Ctrl+Left"), new("Alt+Left", OSPlatform.OSX)], editor => editor.SeekToAdjacentMarker(forward: false)),
-        KeyCommand("editor.nextKeyFrame", Strings.NextKeyFrame, Strings.NextKeyFrame_Description,
+        KeyCommand(FieldKeyFrameNavigation.NextCommandId, Strings.NextKeyFrame, Strings.NextKeyFrame_Description,
             [new("Ctrl+Shift+Right"), new("Cmd+Shift+Right", OSPlatform.OSX)],
             editor => editor.SeekToAdjacentKeyFrame(forward: true)),
-        KeyCommand("editor.previousKeyFrame", Strings.PreviousKeyFrame,
+        KeyCommand(FieldKeyFrameNavigation.PreviousCommandId, Strings.PreviousKeyFrame,
             Strings.PreviousKeyFrame_Description, [new("Ctrl+Shift+Left"), new("Cmd+Shift+Left", OSPlatform.OSX)],
             editor => editor.SeekToAdjacentKeyFrame(forward: false)),
         KeyCommand("editor.shuttleForward", Strings.ShuttleForward, Strings.ShuttleForward_Description,

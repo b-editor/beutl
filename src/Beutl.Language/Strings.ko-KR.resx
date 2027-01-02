@@ -1824,13 +1824,13 @@
     <value>다음 키프레임</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>선택한 요소 내의 다음 키프레임으로 이동합니다(없으면 장면 전체).</value>
+    <value>선택한 요소 내의 다음 키프레임으로 이동합니다(없으면 장면 전체). 키프레임이 있는 속성 위에 포인터가 있거나 그 숫자를 편집하는 동안에는 해당 속성의 키프레임만 대상이 됩니다.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>이전 키프레임</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>선택한 요소 내의 이전 키프레임으로 이동합니다(없으면 장면 전체).</value>
+    <value>선택한 요소 내의 이전 키프레임으로 이동합니다(없으면 장면 전체). 키프레임이 있는 속성 위에 포인터가 있거나 그 숫자를 편집하는 동안에는 해당 속성의 키프레임만 대상이 됩니다.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>이동할 키프레임이 없습니다.</value>

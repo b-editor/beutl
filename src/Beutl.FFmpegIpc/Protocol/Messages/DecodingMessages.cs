@@ -53,6 +53,9 @@ public sealed class OpenFileResponse
     public int AudioNumChannels { get; set; }
     public uint AudioSpeakerMask { get; set; } // 0 means discrete channels without speaker positions
 
+    // Whether the worker answers ReadVideoRequest.FindVideoEndLimit. False from an older worker.
+    public bool CanFindVideoEnd { get; set; }
+
     // リングバッファ情報
     public int VideoRingBufferSlotCount { get; set; } // 0 when the file has no video
     public long VideoRingBufferSlotSize { get; set; }
@@ -63,6 +66,10 @@ public sealed class ReadVideoRequest
     public int ReaderId { get; set; }
     public int Frame { get; set; }
     public bool AllowKeyframe { get; set; }
+
+    // When positive, the worker decodes on from Frame toward this frame instead of returning one, and answers
+    // with VideoEnd.
+    public long FindVideoEndLimit { get; set; }
 }
 
 public sealed class ReadVideoResponse
@@ -81,6 +88,12 @@ public sealed class ReadVideoResponse
     // リサイズ時に更新されたリングバッファのサイズ情報
     public long? RingBufferSlotSize { get; set; }
     public int? RingBufferSlotCount { get; set; }
+
+    // The answer to FindVideoEndLimit, or null when the worker cannot tell.
+    public long? VideoEnd { get; set; }
+
+    // VideoEnd is only where the search paused; ask again from there.
+    public bool VideoEndPending { get; set; }
 }
 
 public sealed class ReadAudioRequest

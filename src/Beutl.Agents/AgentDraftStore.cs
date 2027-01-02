@@ -40,6 +40,27 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public Task SaveByKeyAsync(string projectPath, string draftKey, AgentDraft? draft, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, draftKey, entry => entry with { Draft = draft }, cancellationToken);
 
+    // Gives each stored draft of the project what update makes of it, all at once. Nothing is written when none changes.
+    public async Task UpdateAllAsync(
+        string projectPath, Func<string, AgentDraft, AgentDraft> update, CancellationToken cancellationToken = default)
+    {
+        string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
+        await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
+        string path = Path.Combine(directory, "drafts.json");
+        var entries = await ReadAsync(path, cancellationToken).ConfigureAwait(false);
+        bool changed = false;
+        foreach ((string key, AgentDraftEntry entry) in entries.ToArray())
+        {
+            if (entry.Draft is not { } draft || update(key, draft) is var updated && ReferenceEquals(updated, draft))
+                continue;
+            entries[key] = entry with { Draft = updated };
+            changed = true;
+        }
+
+        if (changed)
+            await AgentThreadStore.WriteJsonAtomicAsync(path, entries, cancellationToken).ConfigureAwait(false);
+    }
+
     public Task RecordPromptAsync(
         string projectPath, Guid threadId, string prompt, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, Key(threadId), entry => entry.History.LastOrDefault() == prompt

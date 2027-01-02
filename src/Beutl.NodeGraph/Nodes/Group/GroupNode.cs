@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.NodeGraph.Composition;
+using Beutl.ProjectSystem;
 using Beutl.Reactive;
 using Beutl.Serialization;
 
@@ -254,8 +255,12 @@ public partial class GroupNode : GraphNode
         var originalInputPort = ((IOutputPort)item).Connections.FirstOrDefault().Value?.Input.Value.Value;
         if (originalInputPort is IInputPort { Property: { } inputProperty })
         {
-            object? value = inputProperty.GetValue();
+            object? value = ObjectRegeneration.CopyOwnedValue(inputProperty.GetValue());
             inputNodePort.Property?.SetValue(value);
+        }
+        else if (originalInputPort is SceneNode.IInputValuePort placed)
+        {
+            inputNodePort.Property?.SetValue(ObjectRegeneration.CopyOwnedValue(placed.ReadShown()));
         }
 
         var outputNodePortCount = Group.Value.Output.Value?.Items.Count ?? 0;
