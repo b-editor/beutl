@@ -497,8 +497,13 @@ public sealed partial class FilterEffectContext : IDisposable
             CustomFilterEffectOptions.AccessesTarget);
     }
 
+    /// <param name="transformSamplingBounds">
+    /// Where the callback reads, as in <see cref="CustomEffectWithSamplingBounds{T}"/>, or <see langword="null"/> when it
+    /// needs each value whole.
+    /// </param>
     internal void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
-        Func<T, Rect, Rect> transformBounds, CustomFilterEffectOptions options)
+        Func<T, Rect, Rect> transformBounds, CustomFilterEffectOptions options,
+        Func<T, Rect, Rect>? transformSamplingBounds = null)
         where T : IEquatable<T>
     {
         _depthMetadata = null;
@@ -506,6 +511,7 @@ public sealed partial class FilterEffectContext : IDisposable
         {
             Options = options,
             RecordingClockOffset = _recordingClockOffset,
+            TransformSamplingBounds = transformSamplingBounds,
         });
     }
 
