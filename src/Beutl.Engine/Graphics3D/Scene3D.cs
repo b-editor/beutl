@@ -193,8 +193,13 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
     {
         private readonly PooledList<int> _lightsVersion = [];
         private readonly PooledList<int> _objectsVersion = [];
+        private Renderer3D? _renderer;
 
-        internal Renderer3D? Renderer { get; set; }
+        internal Renderer3D? Renderer
+        {
+            get => Volatile.Read(ref _renderer);
+            set => Volatile.Write(ref _renderer, value);
+        }
 
         // The last preview frame failed while executing and drew the placeholder instead of the scene.
         internal bool ShowsPlaceholder { get; set; }
@@ -240,10 +245,21 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
 
         partial void PostDispose(bool disposing)
         {
+            Renderer3D? renderer = Interlocked.Exchange(ref _renderer, null);
+            if (renderer is not null)
+            {
+                if (disposing)
+                {
+                    GpuResourceRelease.Run(RenderThread.Dispatcher, renderer.Dispose);
+                }
+                else
+                {
+                    GpuResourceRelease.DispatchFinalizer(RenderThread.Dispatcher, renderer.Dispose);
+                }
+            }
+
             if (disposing)
             {
-                Renderer?.Dispose();
-                Renderer = null;
                 for (int i = _lightsVersion.Count; i < Lights.Count; i++)
                 {
                     Lights[i].Dispose();

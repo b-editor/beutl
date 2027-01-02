@@ -1,4 +1,6 @@
-﻿using Beutl.Graphics.Backend;
+﻿using Beutl.Composition;
+using Beutl.Graphics.Backend;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics3D;
 using Moq;
 
@@ -7,6 +9,39 @@ namespace Beutl.UnitTests.Engine.Graphics3D;
 [TestFixture]
 public sealed class RendererDisposalFailureTests
 {
+    [Test]
+    public void Scene3DResource_Dispose_MarshalsRenderer3DDisposalToRenderThread()
+    {
+        var owners = new List<Owner>();
+        Mock<IGraphicsContext> context = CreateContext(owners);
+        int disposedOnRenderThread = 0;
+        var compiler = new Mock<IShaderCompiler>();
+        compiler.Setup(c => c.CompileToSpirv(It.IsAny<string>(), It.IsAny<ShaderStage>(), It.IsAny<string>()))
+            .Returns(new byte[] { 1, 2, 3, 4 });
+        compiler.As<IDisposable>().Setup(c => c.Dispose()).Callback(() =>
+        {
+            if (RenderThread.Dispatcher.CheckAccess())
+                Interlocked.Increment(ref disposedOnRenderThread);
+        });
+        context.Setup(c => c.CreateShaderCompiler()).Returns(compiler.Object);
+
+        var scene3D = new Scene3D();
+        Scene3D.Resource resource = scene3D.ToResource(CompositionContext.Default);
+        var renderer = new Renderer3D(context.Object);
+        renderer.Initialize(16, 16);
+        resource.Renderer = renderer;
+
+        // Disposing off the render thread must marshal Renderer3D.Dispose() onto RenderThread.Dispatcher.
+        Assert.That(RenderThread.Dispatcher.CheckAccess(), Is.False);
+        resource.Dispose();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resource.Renderer, Is.Null);
+            Assert.That(Volatile.Read(ref disposedOnRenderThread), Is.EqualTo(1));
+        });
+    }
+
     [Test]
     public void Dispose_AttemptsEveryAllocatedOwnerAndPreservesAllFailures()
     {

@@ -994,23 +994,48 @@ public sealed partial class SceneCompositor : ICompositor
     {
         bool matte = context is CompositorContext { IsMatteSource: true };
         var cache = matte ? _matteResourceCache : _resourceCache;
-        if (!cache.TryGetValue(obj, out var entry))
+        EngineObject.Resource? existing = null;
+        lock (_resourceCacheLock)
         {
-            var resource = obj.ToResource(context);
-            entry = new ResourceEntry(resource, AddDetachedHandler(obj, matte));
-            cache.Add(obj, entry);
-        }
-        else if (entry.Resource.IsDisposed)
-        {
-            entry.Resource = obj.ToResource(context);
-        }
-        else
-        {
-            bool _ = false;
-            entry.Resource.Reconcile(obj, context, ref _);
+            if (cache.TryGetValue(obj, out var entry) && !entry.Resource.IsDisposed)
+            {
+                existing = entry.Resource;
+            }
         }
 
-        return entry.Resource;
+        if (existing is not null)
+        {
+            bool _ = false;
+            existing.Reconcile(obj, context, ref _);
+            return existing;
+        }
+
+        EngineObject.Resource created = obj.ToResource(context);
+        EngineObject.Resource? redundant = null;
+        lock (_resourceCacheLock)
+        {
+            if (cache.TryGetValue(obj, out var entry))
+            {
+                if (entry.Resource.IsDisposed)
+                {
+                    entry.Resource = created;
+                }
+                else
+                {
+                    redundant = created;
+                    created = entry.Resource;
+                }
+            }
+            else
+            {
+                // Subscribe and insert under _resourceCacheLock so an edit-thread detach cannot fire before cache.Add.
+                entry = new ResourceEntry(created, AddDetachedHandler(obj, matte));
+                cache.Add(obj, entry);
+            }
+        }
+
+        redundant?.Dispose();
+        return created;
     }
 
     private EventHandler<HierarchyAttachmentEventArgs> AddDetachedHandler(EngineObject obj, bool matte)
