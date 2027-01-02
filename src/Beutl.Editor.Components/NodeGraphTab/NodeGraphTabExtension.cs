@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
 using FluentAvalonia.UI.Controls;
@@ -37,11 +38,13 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
         new ContextCommandDefinition<NodeGraphView>(DeleteCommandId, Strings.Delete, "",
             [new("Delete"), new("Delete", OSPlatform.OSX), new("Back", OSPlatform.OSX)])
         {
-            CanExecuteOn = (_, execution) => execution.KeyEventArgs is not null && !execution.IsFromTextInput,
+            CanExecuteOn = (view, execution) => execution.KeyEventArgs is not null
+                ? !execution.IsFromTextInput
+                : view.FindNodes(source: null).Any(node => node.Delete.CanExecute()),
             ExecuteOnAsync = (view, execution) =>
             {
-                var key = execution.KeyEventArgs!;
-                key.Handled = view.DeleteSelectedNodes(key.Source);
+                bool deleted = view.DeleteSelectedNodes(execution.KeyEventArgs?.Source);
+                execution.KeyEventArgs?.Handled = deleted;
                 return Task.CompletedTask;
             }
         },
@@ -49,10 +52,14 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
         Fit(FitSelectionCommandId, Strings.GraphFitSelection, "Shift+F", selection: true),
         new ContextCommandDefinition<NodeGraphView>(RenameCommandId, Strings.Rename, "", [new("F2")])
         {
-            CanExecuteOn = (view, execution) => execution is { KeyEventArgs: { } key, IsFromTextInput: false } && view.FindNodeToRename(key.Source) is not null,
+            CanExecuteOn = (view, execution) => !execution.IsFromTextInput && view.FindNodeToRename(execution.KeyEventArgs?.Source) is not null,
             ExecuteOnAsync = (view, execution) =>
             {
-                view.FindNodeToRename(execution.KeyEventArgs!.Source)?.StartRename();
+                if (view.FindNodeToRename(execution.KeyEventArgs?.Source) is not { } node) return Task.CompletedTask;
+
+                if (execution.KeyEventArgs is not null) node.StartRename();
+                // The palette gives the focus back as it closes, which would take it from the box for the name.
+                else Dispatcher.UIThread.Post(node.StartRename, DispatcherPriority.ContextIdle);
                 return Task.CompletedTask;
             }
         },
@@ -60,7 +67,7 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
         Nodes(CopyCommandId, Strings.Copy, "C", (view, nodes) => view.CopyNodesAsync(nodes), edits: false),
         new ContextCommandDefinition<NodeGraphView>(PasteCommandId, Strings.Paste, "", WithCommand("V"))
         {
-            CanExecuteOn = (view, execution) => execution is { KeyEventArgs: not null, IsFromTextInput: false } && view.CanEditNodes,
+            CanExecuteOn = (view, execution) => !execution.IsFromTextInput && view.CanEditNodes,
             ExecuteOnAsync = (view, _) => view.PasteNodesAsync(atPointer: false)
         },
         Nodes(DuplicateCommandId, Strings.Duplicate, "D", (view, nodes) =>
@@ -77,15 +84,15 @@ public sealed class NodeGraphTabExtension : ToolTabExtension
         string id, string name, string key, Func<NodeGraphView, GraphNodeViewModel[], Task> run, bool edits)
         => new(id, name, "", WithCommand(key))
         {
-            CanExecuteOn = (view, execution) => execution is { KeyEventArgs: { } args, IsFromTextInput: false }
-                && (!edits || view.CanEditNodes) && view.FindNodes(args.Source).Length > 0,
-            ExecuteOnAsync = (view, execution) => run(view, view.FindNodes(execution.KeyEventArgs!.Source))
+            CanExecuteOn = (view, execution) => !execution.IsFromTextInput
+                && (!edits || view.CanEditNodes) && view.FindNodes(execution.KeyEventArgs?.Source).Length > 0,
+            ExecuteOnAsync = (view, execution) => run(view, view.FindNodes(execution.KeyEventArgs?.Source))
         };
 
     private static ContextCommandDefinition<NodeGraphView> Fit(string id, string name, string gesture, bool selection)
         => new(id, name, "", [new(gesture)])
         {
-            CanExecuteOn = (view, execution) => execution.KeyEventArgs is not null && !execution.IsFromTextInput && view.CanFit(selection),
+            CanExecuteOn = (view, execution) => !execution.IsFromTextInput && view.CanFit(selection),
             ExecuteOnAsync = (view, _) =>
             {
                 view.Fit(selection);

@@ -1,6 +1,9 @@
 ﻿using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Beutl.Api.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 using Beutl.Helpers;
 using Beutl.Services;
@@ -120,9 +123,28 @@ public class BeutlToolDockable : Tool, IDisposable
         _contents.Add(new WeakReference<Control>(content));
     }
 
+    // When the user last clicked or focused the tab, to tell several tabs of one tool apart.
+    internal long LastInteraction { get; private set; }
+
+    // What the commands of the tool run on, where that is a part of its view. Null while the tab does not show.
+    internal object? FindCommandTarget()
+    {
+        foreach (WeakReference<Control> reference in _contents)
+        {
+            if (reference.TryGetTarget(out Control? content) && content is ICommandTargetView view
+                && content.IsAttachedToVisualTree() && content.IsEffectivelyVisible)
+            {
+                return view.CommandTarget;
+            }
+        }
+
+        return null;
+    }
+
     internal void RecordInteraction()
     {
         if (_isDisposed) return;
+        LastInteraction = Stopwatch.GetTimestamp();
         _usage.Interact();
         EditViewModel?.Usage?.ActivateTool(this, _usage.Tool);
     }

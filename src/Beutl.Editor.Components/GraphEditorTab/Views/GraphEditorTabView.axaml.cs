@@ -2,15 +2,18 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
-public partial class GraphEditorTabView : UserControl
+public partial class GraphEditorTabView : UserControl, ICommandTargetView
 {
     public GraphEditorTabView()
     {
         InitializeComponent();
     }
+
+    object ICommandTargetView.CommandTarget => GraphView;
 
     protected override void OnPointerEntered(PointerEventArgs e)
     {

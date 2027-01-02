@@ -8,6 +8,9 @@ public interface ICommandPaletteHandlerProvider
 {
     // The open context that runs the extension's commands: the view model of the window, an editor or a tool context.
     object? Resolve(Type extensionType);
+
+    // The part of the extension's open tool tab that runs its commands, where its context does not. Null while no such tab shows.
+    object? ResolveView(Type extensionType) => null;
 }
 
 internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProvider
@@ -59,4 +62,7 @@ internal sealed class CommandPaletteHandlerProvider : ICommandPaletteHandlerProv
 
         return null;
     }
+
+    public object? ResolveView(Type extensionType)
+        => _shownTab.Value?.Context.Value is EditViewModel editor ? editor.DockHost.FindCommandTarget(extensionType) : null;
 }

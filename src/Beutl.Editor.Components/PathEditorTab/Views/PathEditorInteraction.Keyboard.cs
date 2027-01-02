@@ -25,18 +25,23 @@ internal sealed partial class PathEditorInteraction
         Shortcut("pan", Strings.PanView, Gestures(Key.Space, optional: AllModifiers), (path, key) =>
         {
             // PathPointDragBehavior runs a thumb's drag, and SkipUpdatePosition is what shows it.
-            path._space.Press(key, path._pointer == null && !path._view.SkipUpdatePosition);
+            path._space.Press(key!, path._pointer == null && !path._view.SkipUpdatePosition);
             path.UpdateCursor();
-        }),
+        }, keyOnly: true),
         Shortcut("selectAll", Strings.SelectAll, WithCommand(Key.A), path => path.SelectAllAnchors()),
-        Shortcut("cancel", Strings.Cancel, Gestures(Key.Escape, optional: Shift), path => path.ExitTool(rollback: true)),
+        Shortcut("cancel", Strings.Cancel, Gestures(Key.Escape, optional: Shift), (path, _) => path.ExitTool(rollback: true),
+            keyOnly: true),
         Shortcut("finish", Strings.FinishEditing, Gestures(Key.Enter, optional: Shift), path => path.ExitTool(rollback: false)),
         SelectTool("move", Strings.PathEditor_MoveTool, Key.V, PathEditorTool.Move),
         SelectTool("pen", Strings.PathEditor_PenTool, Key.P, PathEditorTool.Pen),
         SelectTool("bend", Strings.PathEditor_BendTool, Key.B, PathEditorTool.Bend),
         SelectTool("hand", Strings.PathEditor_HandTool, Key.H, PathEditorTool.Hand),
         Shortcut("delete", Strings.Delete, [.. Gestures(Key.Delete, optional: Shift), .. Gestures(Key.Back, optional: Shift)],
-            (path, key) => key.Handled = path.DeleteSelectedAnchors()),
+            (path, key) =>
+        {
+            bool deleted = path.DeleteSelectedAnchors();
+            key?.Handled = deleted;
+        }, needsSelection: true, edits: true),
         Nudge("nudgeLeft", Strings.PathEditor_NudgeLeft, Key.Left, new(-1, 0), 1),
         Nudge("nudgeRight", Strings.PathEditor_NudgeRight, Key.Right, new(1, 0), 1),
         Nudge("nudgeUp", Strings.PathEditor_NudgeUp, Key.Up, new(0, -1), 1),
@@ -49,7 +54,7 @@ internal sealed partial class PathEditorInteraction
         Shortcut("fitAll", Strings.GraphFitAll, [.. Gestures(Key.D1, Shift), .. Gestures(Key.F)], path => path._fit!(false),
             path => path._fit is not null),
         Shortcut("fitSelection", Strings.GraphFitSelection, [.. Gestures(Key.D2, Shift), .. Gestures(Key.F, Shift)], path => path._fit!(true),
-            path => path._fit is not null),
+            path => path._fit is not null, needsSelection: true),
         Shortcut("resetZoom", Strings.ResetZoom, Gestures(Key.D0, optional: Shift), path => path._zoom!(0, default),
             path => path._zoom is not null),
         // Avalonia matches the keypad Add/Subtract keys to OemPlus/OemMinus as well.
@@ -58,17 +63,23 @@ internal sealed partial class PathEditorInteraction
     ];
 
     private static ContextCommandDefinition Shortcut(string id, string name, ContextCommandKeyGesture[] gestures,
-        Action<PathEditorInteraction> run, Func<PathEditorInteraction, bool>? canExecute = null)
-        => Shortcut(id, name, gestures, (path, _) => run(path), canExecute);
+        Action<PathEditorInteraction> run, Func<PathEditorInteraction, bool>? canExecute = null, bool needsSelection = false)
+        => Shortcut(id, name, gestures, (path, _) => run(path), canExecute, needsSelection);
 
+    // The key is null for the palette, which greys a command out that would do nothing.
     private static ContextCommandDefinition Shortcut(string id, string name, ContextCommandKeyGesture[] gestures,
-        Action<PathEditorInteraction, KeyEventArgs> run, Func<PathEditorInteraction, bool>? canExecute = null)
+        Action<PathEditorInteraction, KeyEventArgs?> run, Func<PathEditorInteraction, bool>? canExecute = null,
+        bool needsSelection = false, bool edits = false, bool keyOnly = false)
         => new ContextCommandDefinition<PathEditorInteraction>($"pathEditor.{id}", name, "", gestures)
         {
-            CanExecuteOn = (path, execution) => execution.KeyEventArgs is not null && (canExecute?.Invoke(path) ?? true),
+            IsKeyOnly = keyOnly,
+            CanExecuteOn = (path, execution) => (canExecute?.Invoke(path) ?? true)
+                && (execution.KeyEventArgs is not null
+                    || (path.Context?.PathFigure.Value is not null && (!edits || path.CanEdit)
+                        && (!needsSelection || path._view.GetSelectedAnchors().Length > 0))),
             ExecuteOnAsync = (path, execution) =>
             {
-                run(path, execution.KeyEventArgs!);
+                run(path, execution.KeyEventArgs);
                 return Task.CompletedTask;
             }
         };
@@ -80,9 +91,17 @@ internal sealed partial class PathEditorInteraction
         => Shortcut(id, string.Format(name, amount), Gestures(key, amount == 1 ? None : Shift),
             (path, args) =>
             {
-                args.Handled = path.NudgeSelection(direction * amount);
-                if (args.Handled) path._nudgeKeys.Add(args.Key);
-            });
+                bool moved = path.NudgeSelection(direction * amount);
+                if (args is null)
+                {
+                    path.CommitNudge();
+                    return;
+                }
+
+                // Released keys end the move, so a held one is one step.
+                args.Handled = moved;
+                if (moved) path._nudgeKeys.Add(args.Key);
+            }, needsSelection: true, edits: true);
 
     private static ContextCommandDefinition Zoom(string id, string name, Key key, double ratio)
         => Shortcut(id, name, Gestures(key, optional: Shift),

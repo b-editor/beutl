@@ -56,6 +56,16 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
             .FirstOrDefault(ctx => ctx.Extension.GetType() == extensionType);
     }
 
+    // Of the tabs that show, the one the user was in last.
+    internal object? FindCommandTarget(Type extensionType)
+    {
+        return Factory.EnumerateTools()
+            .Where(tool => tool.ToolContext.Extension.GetType() == extensionType)
+            .OrderByDescending(tool => tool.LastInteraction)
+            .Select(tool => tool.FindCommandTarget())
+            .FirstOrDefault(target => target is not null);
+    }
+
     internal BeutlToolDockable? FindDockable(IToolContext tool)
         => Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool);
 
