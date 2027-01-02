@@ -48,6 +48,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class CombinedEditorTests
 {
+    // These tests are about rows that stand as one.
+    [SetUp]
+    public void JoinPairsByDefault() => Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.IgnoresDefaultSeparationForTests = true;
+
+    [TearDown]
+    public void RestorePairDefaults() => Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.IgnoresDefaultSeparationForTests = false;
+
     private static IPropertyEditorContext[] CreateContexts(EngineObject owner)
     {
         var contexts = new List<IPropertyEditorContext>();
@@ -1555,6 +1562,45 @@ public sealed class CombinedEditorTests
             InlineAnimationLayerViewModel inline = timeline.Inlines.Single();
             Assert.That(inline.Header, Is.EqualTo(Strings.Size));
             Assert.That(inline.Property.Animation, Is.SameAs(combined.GetAnimation()));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public async Task Opening_a_field_menu_on_a_separated_combined_row_keeps_it_separated()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"combined-field-menu-{Guid.NewGuid():N}");
+        var shape = new RectShape();
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
+        Element element = editor.Scene.Children.Single();
+        ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(element);
+        using var tab = new ElementPropertyTabViewModel(editor);
+        tab.Element.Value = element;
+        var combined = tab.Items[0].Properties.OfType<SizeRow>().First();
+        var menu = new PropertyEditorMenu { DataContext = combined, IsField = true };
+        var window = new Window { Width = 320, Height = 240, Content = menu };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            combined.SeparateComponents();
+            HeadlessTestHelpers.Render(3);
+
+            Button button = menu.GetVisualDescendants().OfType<Button>().First();
+            var flyout = (FAMenuFlyout)button.ContextFlyout!;
+            flyout.ShowAt(window);
+            HeadlessTestHelpers.Render(3);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(menu.FindMenuItem("separateComponentsItem")!.IsVisible, Is.False);
+                Assert.That(menu.FindMenuItem("unseparateComponentsItem")!.IsVisible, Is.True);
+                Assert.That(menu.FindMenuItem("startMovementItem")!.IsVisible, Is.False);
+                Assert.That(menu.FindMenuItem("editAnimationItem")!.IsVisible, Is.False);
+                Assert.That(flyout.Items.OfType<FAToggleMenuFlyoutItem>().Single(i => i.Name == "uniformEditorToggle").IsVisible, Is.False);
+            });
+            flyout.Hide();
         }
         finally { window.Close(); }
     }

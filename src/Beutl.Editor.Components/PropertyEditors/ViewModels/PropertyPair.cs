@@ -18,14 +18,14 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 // The two or three properties that CombinedEditorAttribute joins, as the property panel, the inline view and the graph
 // editor see them. Each property keeps its own value and keyframes. While they have the same keyframe times and easings
-// and share one expression or have none they stand as one, unless the user separated them: Animation then gives the
-// keyframes of their one value, which is only a view of the properties and is never saved.
+// and share one expression or have none they stand as one, unless the user separated them or their attribute starts them
+// apart: Animation then gives the keyframes of their one value, which is only a view of the properties and is never saved.
 internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPropertyAdapter
 {
     private static readonly ConditionalWeakTable<IProperty, object> s_pairs = [];
     private static readonly object s_noPair = new();
 
-    private bool _restoredSeparation;
+    private bool _hasChosenSeparation;
 
     protected PropertyPair(IReadOnlyList<IAnimatablePropertyAdapter> adapters, string displayName, string expressionExample)
     {
@@ -33,6 +33,8 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
         Adapters = adapters;
         DisplayName = displayName;
         ExpressionExample = expressionExample;
+        IsSeparatedByDefault = !IgnoresDefaultSeparationForTests
+            && Properties[0].GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is { IsSeparatedByDefault: true };
     }
 
     public static PropertyPair? Find(IPropertyAdapter adapter) => adapter as PropertyPair ?? Find(adapter.GetEngineProperty());
@@ -90,12 +92,21 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     public string ExpressionExample { get; }
 
-    // The user separated the properties.
+    // For tests of joined rows that use objects whose properties start apart.
+    internal static bool IgnoresDefaultSeparationForTests { get; set; }
+
+    // What CombinedEditorAttribute says of the properties until the user chooses.
+    public bool IsSeparatedByDefault { get; }
+
+    // Whether KeepsSeparated follows what the attribute says, as nobody has chosen it yet.
+    public bool FollowsDefaultSeparation => IsSeparatedByDefault && !_hasChosenSeparation;
+
+    // The user separated the properties, or nobody chose and they start apart.
     public ReactivePropertySlim<bool> KeepsSeparated { get; } = new();
 
     public void SetKeepsSeparated(bool keepsSeparated)
     {
-        _restoredSeparation = true;
+        _hasChosenSeparation = true;
         KeepsSeparated.Value = keepsSeparated;
     }
 
@@ -126,7 +137,7 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
     // The panel's saved state of the properties, which must not undo a choice made since by an editor that is still open.
     public void RestoreSeparation(bool keepsSeparated)
     {
-        if (!_restoredSeparation)
+        if (!_hasChosenSeparation)
             SetKeepsSeparated(keepsSeparated);
     }
 
@@ -351,6 +362,22 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         {
             _followedPair = followed;
             _followedSubscription.Disposable = followed?.IsSeparated.Skip(1).Subscribe(_ => ScheduleUpdate());
+        }
+
+        if (FollowsDefaultSeparation)
+        {
+            // What already acts as one was joined by someone, so it starts as one.
+            bool startsApart = followed == null && !ShareOneExpression()
+                && Properties[0].GetOwnerObject() is not IHierarchical { HierarchicalParent: SceneInputContent };
+            _syncing = true;
+            try
+            {
+                KeepsSeparated.Value = startsApart;
+            }
+            finally
+            {
+                _syncing = false;
+            }
         }
 
         bool canStand = CanStand();

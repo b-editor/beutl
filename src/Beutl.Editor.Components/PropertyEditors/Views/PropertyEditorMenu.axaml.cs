@@ -118,6 +118,12 @@ public sealed partial class PropertyEditorMenu : UserControl
         }
     }
 
+    // Uses the field-style flyout menu (start movement, reset at bottom, all properties) while keeping the
+    // visible MoreVertical button when set without IsField (e.g. the heading above separated components).
+    internal bool UsesFieldMenuLayout { get; init; }
+
+    private bool UsesFieldMenu => IsField || UsesFieldMenuLayout;
+
     // Whether a field shows the diamond while its value does not move, as those of numbers do.
     internal bool ShowsAtRest { get; init; }
 
@@ -413,7 +419,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(uniformEditorToggle),
             IsVisible = false,
-            Text = IsField ? Strings.SameValueForAll : Strings.UniformValue,
+            Text = UsesFieldMenu ? Strings.SameValueForAll : Strings.UniformValue,
             [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsUniformEditorEnabled.Value") { Mode = BindingMode.TwoWay }
         };
 
@@ -618,7 +624,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(copyGetPropertyCodeItem);
         MenuFlyout.Items.Add(copyPropertyPathSubItem);
         MenuFlyout.Items.Add(copyGetPropertyCodeSubItem);
-        if (IsField) ArrangeFieldMenu();
+        if (UsesFieldMenu) ArrangeFieldMenu();
 
         SyncMenuForDataContext();
     }
@@ -846,11 +852,9 @@ public sealed partial class PropertyEditorMenu : UserControl
     {
         EnsureMenuInitialized();
         RefreshResetItems();
-        if (IsField)
+        if (UsesFieldMenu)
         {
-            UpdateActionVisibility(
-                DataContext as PropertyEditorViewModel,
-                (DataContext as PropertyEditorViewModel)?.SeparatedComponents.Value is not null);
+            UpdateActionVisibility(DataContext as PropertyEditorViewModel, (DataContext as PropertyEditorViewModel)?.IsSeparated == true);
             RefreshFieldMenu();
         }
 

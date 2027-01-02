@@ -111,6 +111,8 @@ public sealed class SceneInputPickingTests
     {
         using PickingHost host = await PickingHost.OpenAsync(() => new RectShape());
         var shape = (RectShape)host.SourceObject;
+        Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.Find(shape.Width)!.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Settle();
         int before = host.Editor.HistoryManager.UndoCount;
 
         await ClickAddInputAsync(host);

@@ -200,9 +200,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         if (!FollowsLocked) row.OnDeleteRequested();
     }
 
-    public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
+    public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX), 0);
 
-    public void FlipVertically() => Flip(_scale.Find(_scale.Target?.ScaleY));
+    public void FlipVertically() => Flip(_scale.Find(_scale.Target?.ScaleY), 1);
 
     public override void Dispose()
     {
@@ -376,14 +376,22 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             ? key.Value.Value < 0
             : property?.Value < 0;
 
-    private static void Flip(PropertyEditorViewModel? editor)
+    private static void Flip(PropertyEditorViewModel? editor, int componentIndex)
     {
-        if (editor is not PropertyEditorViewModel<float> { IsDisposed: false } scale
-            || scale.Mirrors((other, _) => Flip(other))
-            || !scale.CanEdit.Value)
+        if (editor is not { IsDisposed: false }
+            || editor.Mirrors((other, _) => Flip(other, componentIndex))
+            || !editor.CanEdit.Value)
         {
             return;
         }
+
+        PropertyEditorViewModel<float>? scale = editor switch
+        {
+            PropertyEditorViewModel<float> single => single,
+            CombinedEditorViewModel<float, Graphics.Point, (float, float)> combined => combined.Components[componentIndex],
+            _ => null,
+        };
+        if (scale is null) return;
 
         // A scale that moves is flipped all the way.
         if (scale.GetAnimation() is { KeyFrames.Count: > 0 } animation)
@@ -396,7 +404,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             scale.PropertyAdapter.SetValue(-scale.PropertyAdapter.GetValue());
         }
 
-        scale.Commit();
+        editor.Commit();
     }
 
     // One of the transforms the fields edit, and the editors of its properties.

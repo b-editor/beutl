@@ -56,7 +56,7 @@ public sealed partial class ElementPanelTests
             }));
             Assert.That(panel.Placement.Fields.Cast<PropertyEditorViewModel>().Select(field => field.HeaderWithoutUnit), Is.EqualTo(new[]
             {
-                GraphicsStrings.TranslateTransform_X, GraphicsStrings.TranslateTransform_Y,
+                GraphicsStrings.Position,
                 GraphicsStrings.Scale, GraphicsStrings.Rotation,
             }));
             Assert.That(panel.FieldNames(2), Is.EqualTo(new[]
@@ -143,7 +143,7 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(transforms, Is.EqualTo(new Transform[] { rotation }), "Showing an object does not change it.");
             Assert.That(panel.History.HasPendingOperations, Is.False);
-            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(4));
+            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(3));
             Assert.That(panel.Placement.Units.All(unit => unit.HasFields), Is.True);
         });
 
@@ -162,10 +162,10 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(transforms, Is.EqualTo(new Transform[] { rotation }));
-            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(4));
+            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(3));
         });
 
-        panel.Type((PropertyEditorViewModel)panel.Placement.Fields[1], "7");
+        panel.Type(Nested(panel, panel.Placement.Fields[0], 1), "7");
         Assert.That((transforms[0] as TranslateTransform)?.Y.Value, Is.EqualTo(7), "The field works again after the undo.");
 
         panel.History.Undo();
@@ -198,7 +198,7 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var scale = panel.Transforms.OfType<ScaleTransform>().Single();
-        IPropertyEditorContext shared = panel.Placement.Fields[2];
+        IPropertyEditorContext shared = panel.Placement.Fields[1];
         PropertyEditorHostCommand command = ((PropertyEditorViewModel)shared).HostCommand!;
         Assert.That(command.IsAvailable(), Is.True);
 
@@ -206,14 +206,14 @@ public sealed partial class ElementPanelTests
         await panel.RestAsync();
         Assert.Multiple(() =>
         {
-            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(6));
-            Assert.That(panel.Placement.Fields[2], Is.SameAs(shared));
+            Assert.That(panel.Placement.Fields, Has.Count.EqualTo(4));
+            Assert.That(panel.Placement.Fields[1], Is.SameAs(shared));
             Assert.That(command.IsAvailable(), Is.False);
         });
 
         panel.Type(scale.ScaleX, "80");
         panel.Type(scale.ScaleX, "100");
-        Assert.That(panel.Placement.Fields, Has.Count.EqualTo(6), "A field does not vanish while its value passes the default.");
+        Assert.That(panel.Placement.Fields, Has.Count.EqualTo(4), "A field does not vanish while its value passes the default.");
     }
 
     [AvaloniaTest]
@@ -397,6 +397,53 @@ public sealed partial class ElementPanelTests
             Assert.That(places[0].Width, Is.EqualTo(apart.Bounds.Width));
             Assert.That(places[1].Top, Is.EqualTo(places[2].Top).And.EqualTo(places[0].Bottom + 8));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_separated_components_uses_the_field_layout_and_keeps_its_button()
+    {
+        var mosaic = new MosaicEffect();
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), mosaic));
+        OpenHeadings(panel.View);
+        await panel.RestAsync();
+        PropertyEditorViewModel origin = panel.Editor(mosaic.Origin);
+        origin.SeparateComponents();
+        await panel.RestAsync();
+
+        ComponentEditors apart = panel.View.GetVisualDescendants().OfType<ComponentEditors>()
+            .Single(editors => editors.Combined?.DataContext == origin);
+        PropertyEditorMenu headerMenu = apart.GetVisualDescendants().OfType<PropertyEditorMenu>()
+            .Single(menu => menu.IsEffectivelyVisible && ReferenceEquals(menu.DataContext, origin));
+        Button button = headerMenu.GetVisualDescendants().OfType<Button>().First();
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        HeadlessTestHelpers.Render(3);
+        var flyout = (FAMenuFlyout)button.ContextFlyout!;
+        try
+        {
+            FAMenuFlyoutItem unseparate = headerMenu.FindMenuItem("unseparateComponentsItem")!;
+            FAMenuFlyoutItem reset = headerMenu.FindMenuItem("resetItem")!;
+            FAMenuFlyoutItem all = headerMenu.FindMenuItem("allPropertiesItem")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(headerMenu.IsVisible, Is.True);
+                Assert.That(headerMenu.IsField, Is.False);
+                Assert.That(headerMenu.UsesFieldMenuLayout, Is.True);
+                Assert.That(unseparate.IsVisible, Is.True);
+                Assert.That(headerMenu.FindMenuItem("separateComponentsItem")!.IsVisible, Is.False);
+                Assert.That(headerMenu.FindMenuItem("startMovementItem")!.IsVisible, Is.False);
+                Assert.That(headerMenu.FindMenuItem("editAnimationItem")!.IsVisible, Is.False);
+                Assert.That(flyout.Items.OfType<FAToggleMenuFlyoutItem>().Single(i => i.Name == "uniformEditorToggle").IsVisible, Is.False);
+                Assert.That(all.IsVisible, Is.True);
+                Assert.That(flyout.Items.IndexOf(reset), Is.GreaterThan(flyout.Items.IndexOf(unseparate)));
+            });
+            all.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            HeadlessTestHelpers.Render(2);
+            Assert.That(panel.Tab.ShowsAllProperties.Value, Is.True);
+        }
+        finally
+        {
+            flyout.Hide();
+        }
     }
 
     // Older projects can hold one effect without a group around it.
@@ -661,7 +708,7 @@ public sealed partial class ElementPanelTests
         });
 
         Assert.That(panel.Tab.Reveal(panel.Transforms[0], nameof(TranslateTransform.Y)), Is.True);
-        Assert.That(revealed, Is.SameAs(panel.Placement.Fields[1]));
+        Assert.That(revealed, Is.SameAs(panel.Placement.Fields[0]));
     }
 
     [AvaloniaTest]
@@ -1024,9 +1071,8 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(order.Where(property => HasField(property) && panel.Field(property).IsNameCut).Select(property => property.Name),
                 Is.Empty);
-            Assert.That(Bounds(emitter.EmitterWidth).Y, Is.EqualTo(Bounds(emitter.EmitterHeight).Y));
-            Assert.That(Bounds(emitter.EmitterWidth).X, Is.LessThan(Bounds(emitter.EmitterHeight).X));
-            Assert.That(Bounds(emitter.TurbulenceStrength).Width, Is.GreaterThan(Bounds(emitter.EmitterWidth).Width * 2));
+            Assert.That(panel.Field(emitter.EmitterWidth), Is.SameAs(panel.Field(emitter.EmitterHeight)));
+            Assert.That(Bounds(emitter.TurbulenceStrength).Width, Is.EqualTo(Bounds(emitter.EmitterWidth).Width).Within(1));
         });
 
         Avalonia.Rect before = Bounds(emitter.EmitterWidth);
@@ -1035,8 +1081,9 @@ public sealed partial class ElementPanelTests
         Assert.That(Bounds(emitter.EmitterWidth), Is.EqualTo(before));
 
         bool HasField(IProperty property)
-            => panel.Tab.Items[0].Fields.Find(emitter, property.Name) is PropertyEditorViewModel viewModel
-               && panel.View.GetVisualDescendants().OfType<PropertyEditor>().Any(editor => editor.DataContext == viewModel);
+            => panel.Tab.Items[0].Fields.Find(emitter, property.Name) is PropertyEditorViewModel
+               && panel.Editor(property) is var viewModel
+               && panel.View.GetVisualDescendants().OfType<PropertyEditor>().Any(editor => editor.DataContext == viewModel && editor.IsEffectivelyVisible);
 
         Avalonia.Rect Bounds(IProperty property)
         {
@@ -1131,17 +1178,40 @@ public sealed partial class ElementPanelTests
         }
 
         public IEnumerable<string> FieldNames(int section)
-            => ((FieldsSectionViewModel)Sections[section]).Fields.Cast<PropertyEditorViewModel>().Select(field => field.HeaderWithoutUnit);
+            => ((FieldsSectionViewModel)Sections[section]).Fields.Cast<PropertyEditorViewModel>()
+                .SelectMany(field => Parts(field) is { Length: > 0 } parts ? parts : [field])
+                .Select(field => field.HeaderWithoutUnit);
+
+        // The editors that show the properties of a row while they stand apart.
+        private PropertyEditorViewModel[] Parts(PropertyEditorViewModel row)
+            => row.EditedProperties.Count < 2 ? [] :
+            [
+                .. View.GetVisualDescendants().OfType<PropertyEditor>()
+                    .Where(editor => editor.IsEffectivelyVisible)
+                    .Select(editor => editor.DataContext)
+                    .OfType<PropertyEditorViewModel>()
+                    .Where(part => ReferenceEquals(part.PartOf, row)),
+            ];
 
         // The control of the field that edits property.
         public PropertyEditor Field(IProperty property) => Field(Editor(property));
 
         public PropertyEditorViewModel Editor(IProperty property)
-            => (PropertyEditorViewModel)Tab.Items[0].Fields.Find(property.GetOwnerObject()!, property.Name)!;
+        {
+            var found = (PropertyEditorViewModel)Tab.Items[0].Fields.Find(property.GetOwnerObject()!, property.Name)!;
+            return View.GetVisualDescendants().OfType<PropertyEditor>()
+                .Select(editor => editor.DataContext)
+                .OfType<PropertyEditorViewModel>()
+                .FirstOrDefault(vm => ReferenceEquals(vm.PartOf, found)
+                    && vm.EngineProperties.Contains(property)
+                    && FieldOrNull(vm)?.IsEffectivelyVisible == true)
+                ?? found;
+        }
 
         public void Type(IProperty property, string text) => Type(Editor(property), text);
 
-        public void Type(PropertyEditorViewModel viewModel, string text) => Type(Field(viewModel), text);
+        public void Type(PropertyEditorViewModel viewModel, string text)
+            => Type(Field(FieldOrNull(viewModel) is null ? Parts(viewModel).FirstOrDefault() ?? viewModel : viewModel), text);
 
         // Types text into a field as the user does: a click on the field, the text, and Enter.
         public void Type(PropertyEditor field, string text)
@@ -1177,7 +1247,10 @@ public sealed partial class ElementPanelTests
         }
 
         private PropertyEditor Field(PropertyEditorViewModel viewModel)
+            => FieldOrNull(viewModel) ?? throw new InvalidOperationException($"No visible editor for {viewModel.Header}.");
+
+        private PropertyEditor? FieldOrNull(PropertyEditorViewModel viewModel)
             => View.GetVisualDescendants().OfType<PropertyEditor>()
-                .First(editor => ReferenceEquals(editor.DataContext, viewModel) && editor.IsEffectivelyVisible);
+                .FirstOrDefault(editor => ReferenceEquals(editor.DataContext, viewModel) && editor.IsEffectivelyVisible);
     }
 }
