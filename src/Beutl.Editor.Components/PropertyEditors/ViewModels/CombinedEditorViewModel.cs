@@ -19,7 +19,7 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 // as TEdit. Each property keeps its own value and keyframes: an editor of each reads and writes the values, and the row's
 // keyframe commands run on all of them. While PropertyPair says they stand apart the row cannot stand for them, so each
 // takes a row of its own.
-public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorViewModel<TValue, T, TEdit>
+public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorViewModel<TValue, T, TEdit>, ICombinedEditor
     where T : struct, INumber<T>
     where TValue : struct
     where TEdit : struct
@@ -81,6 +81,8 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     internal override IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => _separatedProperties;
 
     internal override bool IsSeparated => _separatedProperties.Value is not null;
+
+    void ICombinedEditor.JoinForCommand(bool joins) => _adapter.JoinForCommand(joins);
 
     internal override bool CanLinkToSceneInput() => !_adapter.IsSeparated.Value && base.CanLinkToSceneInput();
 
@@ -308,6 +310,13 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     }
 }
 
+internal interface ICombinedEditor
+{
+    // For an editor that no control shows: its commands treat the properties as one whenever they can stand as one, while
+    // whatever shows them keeps them as they are.
+    void JoinForCommand(bool joins);
+}
+
 // The properties as the one value of the row, which is PropertyPair unless the row is in a node.
 internal sealed class CombinedPropertyAdapter<T, TValue>
     : IPropertyAdapter<TValue>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
@@ -317,6 +326,7 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
     private readonly IAnimatablePropertyAdapter<T> _first;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly ReactivePropertySlim<bool> _isSeparated = new();
+    private readonly ReactivePropertySlim<bool> _joinsForCommand = new();
 
     public CombinedPropertyAdapter(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties)
     {
@@ -326,6 +336,16 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
         Components = [.. properties.Select(property => new NumberEditorViewModel<T>(property))];
         Pair.IsSeparated.Subscribe(_ => Update()).AddTo(_subscriptions);
         IsInNode.Subscribe(_ => Update()).AddTo(_subscriptions);
+        Pair.CanStandAsOne.Subscribe(_ => Update()).AddTo(_subscriptions);
+    }
+
+    public void JoinForCommand(bool joins)
+    {
+        if (_subscriptions.IsDisposed || _joinsForCommand.Value == joins) return;
+
+        Pair.JoinForCommand(joins);
+        _joinsForCommand.Value = joins;
+        Update();
     }
 
     public PropertyPair<T, TValue> Pair { get; }
@@ -353,22 +373,24 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
     // The row's commands replace each property's keyframes through its editor.
     public IKeyFrameAnimation? Animation
     {
-        get => _isSeparated.Value ? null : Pair.Animation;
+        get => _isSeparated.Value ? null : _joinsForCommand.Value ? Pair.CommandAnimation.Value : Pair.Animation;
         set => throw new NotSupportedException();
     }
 
-    public IObservable<IKeyFrameAnimation?> ObserveAnimation => PropertyPair.NullWhile(_isSeparated, Pair.ObserveAnimation);
+    public IObservable<IKeyFrameAnimation?> ObserveAnimation => PropertyPair.NullWhile(_isSeparated, _joinsForCommand
+        .Select(joins => joins ? Pair.CommandAnimation : Pair.ObserveAnimation).Switch());
 
     // The row's commands replace each property's expression through its editor.
     public IExpression? Expression
     {
-        get => _isSeparated.Value ? null : Pair.Expression;
+        get => _isSeparated.Value ? null : _joinsForCommand.Value ? Pair.CommandExpression : Pair.Expression;
         set => throw new NotSupportedException();
     }
 
     public bool HasExpression => Expression != null;
 
-    public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, Pair.ObserveExpression);
+    public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, _joinsForCommand
+        .Select(joins => joins ? Pair.ObserveCommandExpression : Pair.ObserveExpression).Switch());
 
     public IObservable<bool> ObserveIsLinked
         => _isSeparated
@@ -454,16 +476,18 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
 
     public void Dispose()
     {
+        JoinForCommand(false);
         _subscriptions.Dispose();
         foreach (NumberEditorViewModel<T> component in Components)
             component.Dispose();
         IsInNode.Dispose();
+        _joinsForCommand.Dispose();
         _isSeparated.Dispose();
     }
 
     private void Update()
     {
         if (!_subscriptions.IsDisposed)
-            _isSeparated.Value = Pair.IsSeparated.Value || IsInNode.Value;
+            _isSeparated.Value = (_joinsForCommand.Value ? !Pair.CanStandAsOne.Value : Pair.IsSeparated.Value) || IsInNode.Value;
     }
 }

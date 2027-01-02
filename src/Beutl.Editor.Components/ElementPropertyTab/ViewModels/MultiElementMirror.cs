@@ -355,7 +355,6 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     {
         private readonly IReadOnlyList<IPropertyEditorContext?> _contexts;
         private readonly ShiftedClock _clock;
-        private PropertyPair? _pair;
 
         private TargetEditor(
             Element target, PropertyEditorViewModel editor, MediaTime shift, bool joinsWithEdit,
@@ -424,22 +423,18 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             // A default the host gave the editor shown, such as a pin's rest position, reads the property it is the
             // default of, so the target's editor takes it too and finds the target's own.
             found.DefaultValueOverride = editor.DefaultValueOverride;
-            var made = new TargetEditor(target, found, shift, joinsWithEdit, contexts, clock)
-            {
-                _pair = editor.EditedProperties.Count > 1 ? PropertyPair.Find(found.EditedProperties[0]) : null,
-            };
+            var made = new TargetEditor(target, found, shift, joinsWithEdit, contexts, clock);
             made.FollowJoining(editor);
             return made;
         }
 
         // The properties of another element may stand apart on their own, and take the commands of a joined row as one.
         public void FollowJoining(PropertyEditorViewModel shown)
-            => _pair?.JoinForCommand(PropertyPair.Find(shown.EditedProperties[0]) is { IsSeparated.Value: false });
+            => (Editor as ICombinedEditor)?.JoinForCommand(PropertyPair.Find(shown.EditedProperties[0]) is { IsSeparated.Value: false });
 
         public void Dispose()
         {
             Dispose(_contexts);
-            _pair?.JoinForCommand(false);
             _clock.Dispose();
         }
 

@@ -60,10 +60,15 @@ public sealed partial class ElementPanelTests
         var shown = (RectShape)panel.Object;
         PropertyPair.Find(shown.Width)!.SetKeepsSeparated(false);
         HeadlessTestHelpers.Render(3);
+        RectShape[] shapes = [.. panel.Elements.Select(element => (RectShape)element.Objects[0])];
+        int changes = 0;
+        IDisposable[] watchers = [.. shapes.Select(shape =>
+            PropertyPair.Find(shape.Width)!.IsSeparated.Subscribe(separated => changes += separated ? 0 : 1))];
 
         panel.Editor(shown.Width).RemoveKeyFrame(MediaTime.FromSeconds(0.5));
         HeadlessTestHelpers.Render(3);
-        RectShape[] shapes = [.. panel.Elements.Select(element => (RectShape)element.Objects[0])];
+        foreach (IDisposable watcher in watchers) watcher.Dispose();
+        Assert.That(changes, Is.Zero, "What shows the other elements keeps their properties apart.");
         Assert.That(shapes.SelectMany(shape => new[] { shape.Width, shape.Height })
             .Select(property => ((IKeyFrameAnimation)property.GetPropertyAnimation()!).KeyFrames.Count), Is.All.EqualTo(1));
         Assert.That(shapes.Select(shape => PropertyPair.Find(shape.Width)!.IsSeparated.Value), Is.All.True,
