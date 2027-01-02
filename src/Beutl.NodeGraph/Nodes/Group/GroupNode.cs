@@ -258,6 +258,10 @@ public partial class GroupNode : GraphNode
             object? value = ObjectRegeneration.CopyOwnedValue(inputProperty.GetValue());
             inputNodePort.Property?.SetValue(value);
         }
+        else if (originalInputPort is SceneNode.IInputValuePort placed)
+        {
+            inputNodePort.Property?.SetValue(ObjectRegeneration.CopyOwnedValue(placed.ReadShown()));
+        }
 
         var outputNodePortCount = Group.Value.Output.Value?.Items.Count ?? 0;
         Items.Insert(outputNodePortCount + index, inputNodePort);
