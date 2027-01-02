@@ -561,8 +561,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         Element[] eligible = [.. sources.Where(element => ElementDuplicateService.IsEligibleSource(Scene, element))];
         if (eligible.Length == 0) return DuplicateOutcome.Failed;
 
-        (TimeRange range, _, int maxZIndex) = DuplicateHelper.ComputePlacementRange(eligible);
-        if (ElementPlacementHelper.FindFreeLayer(Scene, eligible, maxZIndex + 1) is not { } layer)
+        (TimeRange range, _, _) = DuplicateHelper.ComputePlacementRange(eligible);
+        if (ElementPlacementHelper.FindLayerBesideSources(Scene, eligible) is not { } layer)
             return DuplicateOutcome.Failed;
 
         return service.DuplicateAtClickedPosition(Scene, eligible, range.Start, layer, null);

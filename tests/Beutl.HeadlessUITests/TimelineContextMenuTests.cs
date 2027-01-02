@@ -84,6 +84,27 @@ public sealed class TimelineContextMenuTests
     }
 
     [AvaloniaTest]
+    [TestCase(1)]
+    [TestCase(10)]
+    public async Task Duplicate_command_keeps_copies_outside_the_original_group(int rows)
+    {
+        using TimelineTestHost host = await CreateHostAsync(clipCount: 2);
+        Element original = host.Scene.Children.Single(e => e.ZIndex.Value == 0);
+        original.Objects.Clear();
+        original.AddObject(new Beutl.Graphics.DrawableGroup());
+        original.Objects.OfType<PortalObject>().Single().Count.Value = rows;
+        HeadlessTestHelpers.Settle();
+        GroupElement group = GroupElement.Of(original)!.Value;
+        Assert.That(group.GetMembers(host.Scene).Select(e => e.ZIndex.Value), Is.EqualTo(new[] { 1 }));
+        host.Model.SelectElement(host.Model.GetViewModelFor(original)!);
+
+        host.Model.Duplicate.Execute();
+
+        Assert.That(host.Scene.Children.Select(e => e.ZIndex.Value), Is.EquivalentTo(new[] { 0, 1, rows + 1, rows + 2 }));
+        Assert.That(group.GetMembers(host.Scene).Select(e => e.ZIndex.Value), Is.EqualTo(new[] { 1 }));
+    }
+
+    [AvaloniaTest]
     public async Task Duplicate_command_places_the_copy_beside_the_selection()
     {
         using TimelineTestHost host = await CreateHostAsync();

@@ -1,4 +1,5 @@
-﻿using Beutl.Logging;
+﻿using Beutl.Collections.Pooled;
+using Beutl.Logging;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
@@ -134,6 +135,74 @@ internal static class ElementPlacementHelper
         for (int i = 0; i < MaxSearchSteps; i++)
         {
             if (IsPlacementFree(scene, range, layer + i, rowOffsets, lockedRows)) return layer + i;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first layer after <paramref name="sources"/> where copies of them have room, kept together, at the time they are at,
+    /// or <see langword="null"/> when none was found. The rows that groups hold count, empty ones too: the copies start after
+    /// those of the sources, and a copied group takes in nothing that is there already and shares no rows with a group that
+    /// does not hold its source.
+    /// </summary>
+    internal static int? FindLayerBesideSources(Scene scene, IReadOnlyList<Element> sources)
+    {
+        (TimeRange range, int minZIndex, int maxZIndex) = DuplicateHelper.ComputePlacementRange(sources);
+        GroupElement[] groups = [.. sources.Select(GroupElement.Of).OfType<GroupElement>()];
+        long last = groups.Aggregate((long)maxZIndex, (end, group) => Math.Max(end, group.LastLayer));
+        if (last >= int.MaxValue) return null;
+        if (groups.Length == 0) return FindFreeLayer(scene, sources, maxZIndex + 1);
+
+        long extent = last - minZIndex;
+        HashSet<int> rowOffsets = sources.Select(element => element.ZIndex.Value - minZIndex).ToHashSet();
+        HashSet<int> lockedRows = GetLockedRows(scene);
+        // A group can have any number of rows, so only what is there at its time is looked at.
+        (GroupElement Group, long Offset, Element[] Beside, GroupElement[] Others)[] copies =
+        [
+            .. groups.Select(group =>
+            {
+                using var candidates = new PooledList<Element>();
+                scene.ElementIndex.Query(group.Element.Range.Start, group.Element.Range.End, candidates);
+                Element[] beside = [.. candidates.Where(other => other.ZIndex.Value > last && group.Span.TakesIn(other, other.Range))];
+                GroupElement[] others =
+                [
+                    .. scene.GroupElements.Where(other => other.LastLayer > last
+                                                          && other.Element.Range.Intersects(group.Element.Range)
+                                                          && !other.Holds(group.Element))
+                ];
+                return (group, (long)group.Layer - minZIndex, beside, others);
+            })
+        ];
+
+        long layer = last + 1;
+        for (int i = 0; i < MaxSearchSteps && layer + extent < int.MaxValue; i++)
+        {
+            if (!IsPlacementFree(scene, range, (int)layer, rowOffsets, lockedRows))
+            {
+                layer++;
+                continue;
+            }
+
+            long next = layer;
+            foreach ((GroupElement group, long offset, Element[] beside, GroupElement[] others) in copies)
+            {
+                long first = layer + offset;
+                long end = first + group.Rows;
+                foreach (Element other in beside)
+                {
+                    int row = other.ZIndex.Value;
+                    if (row > first && row <= end) next = Math.Max(next, row - offset);
+                }
+
+                foreach (GroupElement other in others)
+                {
+                    if (other.Layer <= end && other.LastLayer >= first) next = Math.Max(next, other.LastLayer + 1 - offset);
+                }
+            }
+
+            if (next == layer) return (int)layer;
+            layer = next;
         }
 
         return null;
