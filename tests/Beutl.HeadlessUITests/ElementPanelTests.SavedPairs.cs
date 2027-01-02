@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
+using Beutl.Animation;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
@@ -53,18 +54,45 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_joined_size_removes_a_keyframe_from_every_selected_element()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(Animated, Animated);
+        var shown = (RectShape)panel.Object;
+        PropertyPair.Find(shown.Width)!.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Render(3);
+
+        panel.Editor(shown.Width).RemoveKeyFrame(MediaTime.FromSeconds(0.5));
+        HeadlessTestHelpers.Render(3);
+        RectShape[] shapes = [.. panel.Elements.Select(element => (RectShape)element.Objects[0])];
+        Assert.That(shapes.SelectMany(shape => new[] { shape.Width, shape.Height })
+            .Select(property => ((IKeyFrameAnimation)property.GetPropertyAnimation()!).KeyFrames.Count), Is.All.EqualTo(1));
+        Assert.That(shapes.Select(shape => PropertyPair.Find(shape.Width)!.IsSeparated.Value), Is.All.True,
+            "The other elements keep their own choice.");
+
+        static RectShape Animated()
+        {
+            var shape = new RectShape();
+            Animate(shape.Width, (0, 100), (0.5, 60));
+            Animate(shape.Height, (0, 100), (0.5, 60));
+            return shape;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_flip_leaves_an_axis_that_follows_another_property()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
         var scale = panel.Transforms.OfType<ScaleTransform>().Single();
-        scale.ScaleX.Expression = new ReferenceExpression<float>(shape.Id.Value, nameof(RectShape.Width));
+        var link = new ReferenceExpression<float>(shape.Id.Value, nameof(RectShape.Width));
+        scale.ScaleX.Expression = link;
         panel.History.Commit("test setup");
         HeadlessTestHelpers.Render(3);
 
         panel.Placement.FlipHorizontally();
         panel.Placement.FlipVertically();
         Assert.That(scale.ScaleX.Value, Is.EqualTo(100));
+        Assert.That(scale.ScaleX.Expression, Is.SameAs(link));
         Assert.That(scale.ScaleY.Value, Is.EqualTo(-100));
     }
 }

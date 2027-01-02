@@ -104,6 +104,18 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
     // The user separated the properties, or nobody chose and they start apart.
     public ReactivePropertySlim<bool> KeepsSeparated { get; } = new();
 
+    // While an editor that no control shows runs the commands of a joined row of another element on these properties.
+    public bool JoinsForCommand { get; private set; }
+
+    public void JoinForCommand(bool joins)
+    {
+        if (JoinsForCommand == joins) return;
+
+        JoinsForCommand = joins;
+        BeginEdit();
+        EndEdit();
+    }
+
     public void SetKeepsSeparated(bool keepsSeparated)
     {
         _hasChosenSeparation = true;
@@ -381,7 +393,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
         }
 
         bool canStand = CanStand();
-        bool separated = KeepsSeparated.Value || !canStand;
+        bool separated = (KeepsSeparated.Value && !JoinsForCommand) || !canStand;
         _canStandAsOne.Value = canStand;
         KeyFrameAnimation<T>[]? animations = separated ? null : Animations();
         if (animations != null)

@@ -134,6 +134,19 @@ public sealed class SceneInputPickingTests
     }
 
     [AvaloniaTest]
+    public async Task An_unused_side_of_a_size_is_no_choice()
+    {
+        using PickingHost host = await PickingHost.OpenAsync(() => new Beutl.Graphics.Particles.ParticleEmitter
+        {
+            EmitterShape = { Value = Beutl.Graphics.Particles.EmitterShape.Line },
+        });
+        var emitter = (Beutl.Graphics.Particles.ParticleEmitter)host.SourceObject;
+        using var choices = new Beutl.Editor.Components.SceneInputs.ViewModels.SceneInputChoicesViewModel(host.Editor, host.SourceElement, emitter);
+        IProperty[] offered = [.. choices.Frequent.Concat(choices.Others).SelectMany(choice => choice.Properties)];
+        Assert.That(offered, Has.Member(emitter.EmitterWidth).And.No.Member(emitter.EmitterHeight));
+    }
+
+    [AvaloniaTest]
     public async Task A_separated_size_that_one_input_drives_offers_no_choice_for_each_side()
     {
         using PickingHost host = await PickingHost.OpenAsync(() => new RectShape());

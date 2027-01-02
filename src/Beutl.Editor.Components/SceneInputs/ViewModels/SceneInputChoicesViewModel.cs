@@ -105,6 +105,7 @@ internal sealed class SceneInputChoicesViewModel : IDisposable
                     .. from property in joined.EngineProperties
                        where property.GetOwnerObject() is EngineObject
                        from row in CreateRow((EngineObject)property.GetOwnerObject()!, property, null, services)
+                       where row is not IOptionalEditor { HasContent.Value: false }
                        select row,
                 ];
             case PropertyEditorViewModel row:
