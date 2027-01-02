@@ -15,6 +15,8 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
 {
     private static readonly ILogger s_logger = Log.CreateLogger<FFmpegProxyGenerator>();
 
+    private const int DenseTailProbes = 32;
+
     private const string StillImageSkipReason = "Still images are not eligible for proxy generation.";
 
     private static readonly JsonSerializerOptions s_jsonOptions = new()
@@ -275,7 +277,8 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
     }
 
     // Some containers declare only a duration that also covers their audio, so the frame count derived from it can run
-    // past the last video frame. Only the tail is tested here; an unreadable frame before it still fails the encode.
+    // past the last video frame. Only a tail in which no readable frame turns up is cut off; an unreadable frame
+    // before that tail still fails the encode.
     private static long CountReadableFrames(MediaReader reader, long frameCount, CancellationToken cancellationToken)
     {
         if (CanRead(frameCount - 1)) return frameCount;
@@ -287,6 +290,17 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
             long middle = readable + (unreadable - readable) / 2;
             if (CanRead(middle)) readable = middle + 1;
             else unreadable = middle;
+        }
+
+        // A reader reports a decode error and the end of the stream alike, so look for video after the gap. Reads
+        // past the end can be costly: test every frame near the gap and ever fewer farther from it.
+        long step = 1;
+        for (long frame = readable + 1; frame < frameCount - 1; frame += step)
+        {
+            if (CanRead(frame))
+                return frameCount;
+            if (frame - readable >= DenseTailProbes)
+                step += Math.Max(1, step / 2);
         }
 
         return readable;

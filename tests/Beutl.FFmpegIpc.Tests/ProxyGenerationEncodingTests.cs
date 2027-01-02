@@ -83,6 +83,34 @@ public sealed class ProxyGenerationEncodingTests
         }
     }
 
+    [TestCase(8, 5, 5)]
+    [TestCase(10, 5, 7)]
+    public async Task GenerateAsync_FailsOnAnUnreadableFrameBeforeTheEndOfAnEstimatedVideo(int frameCount, int first, int last)
+    {
+        DecodingWorkerTestHelpers.RequireDecodingWorker();
+        string root = Directory.CreateTempSubdirectory("beutl-proxy-gap-").FullName;
+        try
+        {
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(new SyntheticVideoDecoderInfo(default, estimated: true, frameCount: frameCount,
+                isUnreadable: frame => frame >= first && frame <= last));
+            var store = new ProxyStore(root);
+            var generator = new FFmpegProxyGenerator(store, decoders);
+            string source = Path.Combine(root, "source" + SyntheticVideoDecoderInfo.Extension);
+            File.WriteAllBytes(source, [1, 2, 3, 4]);
+            var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Half);
+
+            var error = await Assert.CatchAsync<Exception>(async () => await generator.GenerateAsync(job));
+
+            Assert.That(error!.ToString(), Does.Contain($"Could not decode source frame {first}."));
+            Assert.That(store.TryGet(job.Source, job.Preset), Is.Null);
+        }
+        finally
+        {
+            TestFolders.Delete(root);
+        }
+    }
+
     [TestCase("deinterlace-tff.mp4", 120, 240)]
     [TestCase("deinterlace-offset-tff.mp4", 15, 29)]
     public async Task GenerateAsync_UsesTheSameFieldGridAsLiveDecode(string fileName, int inputFrames, int outputFrames)
@@ -296,7 +324,7 @@ public sealed class ProxyGenerationEncodingTests
         SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())),
         size.Width, size.Height);
 
-    private sealed class SyntheticVideoDecoderInfo(VideoColorTags tags, bool estimated = false) : IDecoderInfo
+    private sealed class SyntheticVideoDecoderInfo(VideoColorTags tags, bool estimated = false, int frameCount = 4, Func<int, bool>? isUnreadable = null) : IDecoderInfo
     {
         public const string Extension = ".proxysynthvideo";
 
@@ -305,7 +333,7 @@ public sealed class ProxyGenerationEncodingTests
         public MediaReader? Open(string file, MediaOptions options)
         {
             return Path.GetExtension(file).Equals(Extension, StringComparison.OrdinalIgnoreCase)
-                ? new SyntheticVideoReader(new PixelSize(64, 48), new Rational(12, 1), 4, tags, estimated)
+                ? new SyntheticVideoReader(new PixelSize(64, 48), new Rational(12, 1), frameCount, tags, estimated, isUnreadable)
                 : null;
         }
 
@@ -314,7 +342,7 @@ public sealed class ProxyGenerationEncodingTests
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    private sealed class SyntheticVideoReader(PixelSize frameSize, Rational frameRate, int frameCount, VideoColorTags tags, bool estimated) : MediaReader
+    private sealed class SyntheticVideoReader(PixelSize frameSize, Rational frameRate, int frameCount, VideoColorTags tags, bool estimated, Func<int, bool>? isUnreadable) : MediaReader
     {
         private readonly BitmapColorSpace _colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(tags.Transfer, tags.Primaries);
 
@@ -333,7 +361,7 @@ public sealed class ProxyGenerationEncodingTests
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            if (frame < 0 || frame >= frameCount)
+            if (frame < 0 || frame >= frameCount || isUnreadable?.Invoke(frame) == true)
             {
                 image = null;
                 return false;
