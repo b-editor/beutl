@@ -81,11 +81,22 @@ export type CodexItem = ParentRef & (
     | { type: "mcpToolCall"; id: string; server: string; tool: string; arguments?: unknown; status: ToolState; result?: { content?: unknown[] } }
     | { type: "dynamicToolCall"; id: string; tool: string; arguments?: unknown; status: ToolState; contentItems?: unknown[] }
     | { type: "imageGeneration"; id: string; status: string; savedPath?: string; result?: string }
+    | { type: "subAgentActivity"; id: string; kind: string; agentThreadId: string }
     | { type: "collabAgentToolCall"; id: string; tool: string; status: ToolState; senderThreadId?: string;
         receiverThreadIds?: string[]; prompt?: string | null; model?: string | null; agentType?: string | null;
         agentsStates?: Record<string, { status: string; message?: string | null }> });
 
+interface CodexSubAgentSource { thread_spawn?: { parent_thread_id?: string } | null }
+
+export interface CodexThread {
+    id: string;
+    // Only a subagent has one. An older Codex tells it in source alone.
+    parentThreadId?: string | null;
+    source?: string | { subagent?: string | CodexSubAgentSource; subAgent?: string | CodexSubAgentSource } | null;
+}
+
 type Notifications = {
+    "thread/started": { thread: CodexThread };
     "turn/started": { threadId: string; turn: CodexTurn };
     "turn/completed": { threadId: string; turn: CodexTurn };
     "item/started": TurnRef & ParentRef & { item: CodexItem };
@@ -138,6 +149,7 @@ interface Requests {
     "thread/resume": [ThreadOptions & { threadId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     // Through lastTurnId, inclusive.
     "thread/fork": [ThreadOptions & { threadId: string; lastTurnId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
+    "thread/read": [{ threadId: string; includeTurns: boolean }, { thread: CodexThread }];
     "thread/compact/start": [{ threadId: string }, object];
     "config/read": [{ cwd: string }, { config: { model_reasoning_summary?: string | null; model_provider?: string | null } }];
     "account/read": [{ refreshToken: boolean }, { account?: { type: string } | null }];

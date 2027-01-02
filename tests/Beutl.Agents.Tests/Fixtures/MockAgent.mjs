@@ -28,6 +28,9 @@ const discovering = process.env.BEUTL_MOCK_MODEL_DISCOVERY === "1";
 const answer = process.env.BEUTL_MOCK_ANSWER;
 let active;
 let elicitations = [];
+let awaitsElicitation = false;
+// What Codex knows of the parents of threads, as thread/read tells.
+const threadParents = { "unannounced-child": "child-thread", "other-child": "other-root" };
 let turnNumber = 0;
 let unchecked = false;
 let contextMax = 200_000;
@@ -288,7 +291,11 @@ function elicit(notify) {
         notify("turn/completed", { turn: { ...active.turn, status: "completed" } });
         return;
     }
-    const [name, params] = elicitations.shift();
+    const [name, params, method] = elicitations.shift();
+    if (method) {
+        message(method, { itemId: name, reason: name, ...params }, "elicit:" + name);
+        return;
+    }
     message("mcpServer/elicitation/request", {
         threadId: sessionId, turnId: active.turn.id, serverName: "beutl", environmentId: null,
         mode: "form", requestedSchema: { type: "object", properties: {} }, message: name, ...params,
@@ -301,7 +308,8 @@ function codex(frame) {
     const notify = (method, params) => message(method, { threadId: sessionId, turnId: active.turn.id, ...params });
     if (typeof id === "string" && id.startsWith("elicit:")) {
         mark(id + " " + JSON.stringify(result ?? { error: frame.error.code }));
-        elicit(notify);
+        if (awaitsElicitation) notify("turn/completed", { turn: { ...active.turn, status: "interrupted" } });
+        else elicit(notify);
         return;
     }
     if (id === "codex-permission") {
@@ -367,6 +375,15 @@ function codex(frame) {
             sessionId = "codex-forked-session";
             reply(id, { thread: { id: sessionId } });
             break;
+        case "thread/read": {
+            assert.ok(!params.includeTurns);
+            mark("thread/read " + params.threadId);
+            const parent = threadParents[params.threadId];
+            if (parent) reply(id, { thread: { id: params.threadId, source: { subagent: { thread_spawn: { parent_thread_id: parent, depth: 1 } } } } });
+            else if (params.threadId === "other-root") reply(id, { thread: { id: params.threadId, parentThreadId: null, source: "appServer" } });
+            else send({ id, error: { code: -32600, message: "thread not loaded: " + params.threadId } });
+            break;
+        }
         case "model/list": {
             assert.equal(params.includeHidden, false);
             const secondPage = params.cursor === "next";
@@ -534,6 +551,41 @@ function codex(frame) {
                 elicit(notify);
                 break;
             }
+            if (params.input[0].text === "elicit and wait") {
+                awaitsElicitation = true;
+                elicitations = [["pending", { _meta: { codex_approval_kind: "mcp_tool_call", tool_name: "pending", persist: ["session"] } }]];
+                elicit(notify);
+                break;
+            }
+            if (params.input[0].text.startsWith("elicit from subagents")) {
+                const child = { threadId: "child-thread", turnId: "child-turn" };
+                const ask = (name, from) => [name, { ...from, _meta: { codex_approval_kind: "mcp_tool_call", tool_name: name } }];
+                if (params.input[0].text.endsWith("again")) {
+                    elicitations = [ask("later", { ...child, turnId: "later-child-turn" })];
+                    elicit(notify);
+                    break;
+                }
+                notify("item/completed", { item: { type: "collabAgentToolCall", id: "spawn", tool: "spawnAgent", senderThreadId: sessionId,
+                    receiverThreadIds: ["child-thread"], status: "completed", prompt: "Review", agentsStates: {} } });
+                notify("item/completed", { ...child, item: { type: "subAgentActivity", id: "activity", kind: "started",
+                    agentThreadId: "grandchild-thread", agentPath: "/root/a/b" } });
+                message("thread/started", { thread: { id: "announced-child", parentThreadId: sessionId, source: "vscode" } });
+                message("thread/started", { thread: { id: "unrelated", parentThreadId: null, source: "vscode" } });
+                elicitations = [
+                    ask("child", child),
+                    ask("uncorrelated", { ...child, turnId: null }),
+                    ask("grandchild", { threadId: "grandchild-thread", turnId: "grandchild-turn" }),
+                    ask("announced", { threadId: "announced-child", turnId: "announced-turn" }),
+                    ask("unannounced", { threadId: "unannounced-child", turnId: "unannounced-turn" }),
+                    ["command", child, "item/commandExecution/requestApproval"],
+                    ["file", child, "item/fileChange/requestApproval"],
+                    ["permissions", { ...child, permissions: { network: { enabled: true } } }, "item/permissions/requestApproval"],
+                    ask("foreign", { threadId: "other-child", turnId: active.turn.id }),
+                    ask("unknown", { threadId: "unrelated", turnId: null }),
+                ];
+                elicit(notify);
+                break;
+            }
             if (params.input[0].text === "wait") {
                 notify("item/agentMessage/delta", { itemId: "waiting", delta: "waiting" });
                 break;
@@ -583,7 +635,7 @@ function codex(frame) {
             assert.equal(params.turnId, active.turn.id);
             mark(method);
             reply(id, {});
-            notify("turn/completed", { turn: { ...active.turn, status: "interrupted" } });
+            if (!awaitsElicitation) notify("turn/completed", { turn: { ...active.turn, status: "interrupted" } });
             break;
         default:
             throw new Error("Unexpected Codex frame " + JSON.stringify(frame));

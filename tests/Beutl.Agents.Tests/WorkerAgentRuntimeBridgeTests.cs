@@ -450,6 +450,78 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    [Test]
+    public async Task CodexCancelsAnMcpToolApprovalThatIsPendingWhenTheTurnStops()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.PermissionHandler = async (_, token) =>
+        {
+            requested.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            catch (OperationCanceledException)
+            {
+                // A late approval must not reach Codex.
+            }
+            return AgentPermissionDecision.AllowAlways;
+        };
+        var session = Session(AgentProviderKind.Codex, "codex");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "elicit and wait");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await requested.Task.WaitAsync(_timeout.Token);
+        await bridge.CancelTurnAsync(turn.ThreadId, turn.TurnId, _timeout.Token);
+
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
+        Assert.That(ReadMockLog().Where(line => line.StartsWith("elicit:", StringComparison.Ordinal)),
+            Is.EqualTo(new[] { """elicit:pending {"action":"cancel","content":null,"_meta":null}""" }));
+    }
+
+    [Test]
+    public async Task CodexAsksForApprovalsOfItsSubagents()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var prompts = new List<string?>();
+        bridge.PermissionHandler = (request, _) =>
+        {
+            prompts.Add(request.Description);
+            return Task.FromResult(AgentPermissionDecision.AllowOnce);
+        };
+        var session = Session(AgentProviderKind.Codex, "codex");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "elicit from subagents"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        result = await bridge.RunTurnAsync(Turn(session, "elicit from subagents again"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+
+        const string accepted = """{"action":"accept","content":{},"_meta":null}""";
+        const string declined = """{"action":"decline","content":null,"_meta":null}""";
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog().Where(line => line.StartsWith("elicit:", StringComparison.Ordinal)), Is.EqualTo(new[]
+            {
+                "elicit:child " + accepted,
+                "elicit:uncorrelated " + accepted,
+                "elicit:grandchild " + accepted,
+                "elicit:announced " + accepted,
+                "elicit:unannounced " + accepted,
+                """elicit:command {"decision":"accept"}""",
+                """elicit:file {"decision":"accept"}""",
+                """elicit:permissions {"permissions":{"network":{"enabled":true}},"scope":"turn"}""",
+                "elicit:foreign " + declined,
+                "elicit:unknown " + declined,
+                "elicit:later " + accepted
+            }));
+            Assert.That(prompts, Is.EqualTo(new[]
+            {
+                "child", "uncorrelated", "grandchild", "announced", "unannounced", "command", "file", "permissions", "later"
+            }));
+        });
+    }
+
     [TestCase("chatgpt", null, "auto")]
     [TestCase("chatgpt", "none", "none")]
     [TestCase("apiKey", "detailed", "detailed")]
