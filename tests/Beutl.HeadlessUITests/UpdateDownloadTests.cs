@@ -36,7 +36,7 @@ public sealed class UpdateDownloadTests
     }
 
     private static UpdateDialogViewModel ViewModel(string url, string? sha256 = null, HttpClient? client = null,
-        string type = "installer") => new(new AppUpdateResponse
+        string type = "installer", TimeProvider? clock = null) => new(new AppUpdateResponse
         {
             LatestVersion = "2.0.0",
             Url = null,
@@ -52,10 +52,7 @@ public sealed class UpdateDownloadTests
             Version = "2.0.0",
             Standalone = "false",
             Type = type,
-        }), claimUpdateFolders: () => true)
-    {
-        ReconnectDelays = [TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero],
-    };
+        }), claimUpdateFolders: () => true, timeProvider: clock ?? new ImmediateClock());
 
     private static HttpResponseMessage Response(params byte[] content) => new(HttpStatusCode.OK)
     {
@@ -474,12 +471,16 @@ public sealed class UpdateDownloadTests
     }
 
     private static HttpResponseMessage Rest(int from, string? tag = null)
+        => Partial(new ByteArrayContent(s_payload[from..]), from, s_payload.Length, tag);
+
+    private static HttpResponseMessage BrokenRest(int from, int delivered, int length)
+        => Partial(new StreamContent(new BreakingStream(new byte[delivered])), from, length, "\"a\"");
+
+    private static HttpResponseMessage Partial(HttpContent content, int from, int length, string? tag)
     {
-        var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
-        {
-            Content = new ByteArrayContent(s_payload[from..]),
-        };
-        response.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, s_payload.Length - 1, s_payload.Length);
+        var response = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = content };
+        content.Headers.ContentLength = length - from;
+        content.Headers.ContentRange = new ContentRangeHeaderValue(from, length - 1, length);
         return Tagged(response, tag);
     }
 
@@ -551,6 +552,36 @@ public sealed class UpdateDownloadTests
     }
 
     [Test]
+    public async Task ReconnectDelaysStartOverAfterFurtherProgress()
+    {
+        HttpResponseMessage progress = Partial(
+            new StreamContent(new BreakingStream(s_payload[2..4])), 2, s_payload.Length, "\"a\"");
+        using var handler = new ScriptedHandler(Broken(2, "\"a\""), null, null, progress, null, null, null);
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+        var clock = new ImmediateClock();
+
+        Assert.That(await ViewModel(Url, client: client, clock: clock).DownloadFile(cache), Is.Null);
+        Assert.That(handler.Offsets, Is.EqualTo(new long?[] { null, 2, 2, 2, 4, 4, 4 }));
+        Assert.That(clock.Delays.Select(delay => delay.TotalSeconds), Is.EqualTo(new double[] { 1, 5, 15, 1, 5, 15 }));
+    }
+
+    [Test]
+    public async Task DownloadThatKeepsProgressingReconnectsAtMostTenTimes()
+    {
+        HttpResponseMessage first = Broken(1, "\"a\"");
+        first.Content.Headers.ContentLength = 100;
+        HttpResponseMessage?[] script =
+            [first, .. Enumerable.Range(1, 12).Select(from => BrokenRest(from, 1, 100))];
+        using var handler = new ScriptedHandler(script);
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+
+        Assert.That(await ViewModel(Url, client: client).DownloadFile(cache), Is.Null);
+        Assert.That(handler.Offsets, Has.Count.EqualTo(11));
+    }
+
+    [Test]
     public async Task DownloadThatKeepsBreakingOffGivesUp()
     {
         using var handler = new ScriptedHandler(Broken(2), null, null, null, Response(s_payload));
@@ -577,6 +608,18 @@ public sealed class UpdateDownloadTests
 
         Assert.That(await ViewModel(Url, client: client).DownloadFile(cache), Is.Null);
         Assert.That(handler.Offsets, Has.Count.EqualTo(2));
+    }
+
+    // Records each delay and ends it at once.
+    private sealed class ImmediateClock : TimeProvider
+    {
+        public List<TimeSpan> Delays { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Delays.Add(dueTime);
+            return System.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
     }
 
     // Answers in order; a null answer fails to connect.

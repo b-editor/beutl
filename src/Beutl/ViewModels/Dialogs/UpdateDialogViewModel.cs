@@ -792,7 +792,7 @@ public class UpdateDialogViewModel
                         // A connection that got further than any before starts the count again, within a bound.
                         failures = totalBytesRead > furthest || reconnects == 0 ? 0 : failures + 1;
                         furthest = Math.Max(furthest, totalBytesRead);
-                        if (failures >= ReconnectDelays.Length || reconnects++ >= MaximumReconnects)
+                        if (failures >= s_reconnectDelays.Length || reconnects++ >= MaximumReconnects)
                         {
                             throw new DownloadInterruptedException(interruption!);
                         }
@@ -801,7 +801,7 @@ public class UpdateDialogViewModel
                             "The update download broke off after {Bytes} bytes; asking for it again", totalBytesRead);
                         if (current != response) current?.Dispose();
                         current = null;
-                        await Task.Delay(ReconnectDelays[failures], _timeProvider, ct).ConfigureAwait(false);
+                        await Task.Delay(s_reconnectDelays[failures], _timeProvider, ct).ConfigureAwait(false);
                     }
                 }
                 finally
@@ -864,7 +864,7 @@ public class UpdateDialogViewModel
     }
 
     // How long to wait before asking again for a download that broke off.
-    internal TimeSpan[] ReconnectDelays { get; init; } =
+    private static readonly TimeSpan[] s_reconnectDelays =
         [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
 
     private const int MaximumReconnects = 10;
