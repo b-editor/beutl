@@ -21,6 +21,11 @@ internal interface IFrameInterpolationProvider
 
     // The matte of the frame that FindFrames gives, from those of the two frames, or null where it gives none.
     BackgroundMatte? FindMatte(in FrameInterpolationRequest request, VideoFramePair pair, BackgroundMatte before, BackgroundMatte after);
+
+    // A preview draws a frame of this size again that FindFrames gave before.
+    void Reused(PixelSize size)
+    {
+    }
 }
 
 // Frame is the one before the moment, as MediaFrame has it, and Phase and Step are those of the VideoInterpolation. Folder is that of the

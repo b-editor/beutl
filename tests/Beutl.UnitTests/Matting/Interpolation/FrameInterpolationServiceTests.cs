@@ -10,6 +10,7 @@ using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.RuntimeComponents;
 using Beutl.UnitTests.TestInfrastructure;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.UnitTests.Matting.Interpolation;
 
@@ -344,22 +345,24 @@ public sealed class FrameInterpolationServiceTests
             new Models { Name = null },
             size =>
             {
-                if (size.Width == 16)
+                if (size.Width == 16 && Interlocked.Increment(ref first) == 1)
                 {
-                    Interlocked.Increment(ref first);
                     asked.Set();
+                    if (!ready.Wait(s_limit))
+                        throw new TimeoutException();
                 }
 
-                if (!ready.Wait(s_limit))
-                    throw new TimeoutException();
                 return new Live();
             },
             () => MovingSquareVideo.CreateDecoders(_videos), Path.Combine(_folder, "cache"));
 
+        // The size that came first is the one that stays.
+        FindOfWidth(96, waits: true);
+        FindOfWidth(32, waits: true);
+        FindOfWidth(48, waits: true);
         Task<IReadOnlyList<InterpolatedFrame>?> render = Task.Run(() => FindOfWidth(16, waits: true));
         Assert.That(asked.Wait(s_limit), Is.True);
-        FindOfWidth(32, waits: false);
-        FindOfWidth(48, waits: false);
+        FindOfWidth(64, waits: true);
         ready.Set();
         IReadOnlyList<InterpolatedFrame>? made = await render.WaitAsync(s_limit);
 
@@ -374,6 +377,359 @@ public sealed class FrameInterpolationServiceTests
             using var pair = new VideoFramePair(frame => Ref<Bitmap>.Create(DrawTransparent(frame, width)));
             return Find(service, new FrameMoment(1, 32), waits, pair: pair);
         }
+    }
+
+    [Test]
+    public void A_preview_of_three_sizes_keeps_two_until_one_of_them_rests()
+    {
+        var time = new FakeTimeProvider();
+        var created = new ConcurrentQueue<int>();
+        var late = new ManualResetEventSlim();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(size =>
+        {
+            created.Enqueue(size.Width);
+            if (size.Width == 48)
+                late.Set();
+            return new Live();
+        }, time);
+        live.Changed += () => changes.Release();
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        // Each size tells when it starts and when it is ready.
+        for (int i = 0; i < 4; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.That(FindOfWidth(live, 16), Is.Not.Null);
+            Assert.That(FindOfWidth(live, 32), Is.Not.Null);
+            Assert.That(FindOfWidth(live, 48), Is.Null);
+            time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.That(created, Is.EqualTo(new[] { 16, 32 }));
+        Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Done));
+
+        // Drawn together with the others, it would only take the place of one of them.
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.That(late.Wait(100), Is.False);
+
+        // Once it is drawn without them, it gets ready.
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.That(late.Wait(s_limit), Is.True);
+        Assert.That(live.PrepareAsync(new PixelSize(48, 16), CancellationToken.None).Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+    }
+
+    [TestCase(16, 32, 48, 1)]
+    [TestCase(48, 32, 16, 1)]
+    [TestCase(32, 48, 16, 1)]
+    [TestCase(16, 32, 48, 100)]
+    public void A_still_preview_of_three_sizes_does_not_take_turns_with_them(int first, int second, int third, int moments)
+    {
+        var time = new FakeTimeProvider();
+        int created = 0;
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live();
+        }, time);
+        live.Changed += () => changes.Release();
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        WaitForChanges(4);
+        Draw();
+
+        for (int i = 0; i < 5; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(10));
+            Draw();
+        }
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.That(changes.Wait(100), Is.False);
+        Assert.That(created, Is.EqualTo(2));
+
+        // With one of the others gone, and its frames drawn from what was made before, there is room.
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+        live.Reused(new PixelSize(32, 16));
+        time.Advance(TimeSpan.FromSeconds(10));
+        WaitForChanges(2);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 32), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(3));
+
+        void Draw()
+        {
+            foreach (int width in new[] { first, second, third })
+            {
+                for (int i = 0; i < moments; i++)
+                    FindOfWidth(live, width, frame: 1 + (i / 20), phase: 32 + (i % 20));
+            }
+        }
+
+        void WaitForChanges(int count)
+        {
+            for (int i = 0; i < count; i++)
+                Assert.That(changes.Wait(s_limit), Is.True);
+        }
+    }
+
+    [Test]
+    public void A_still_preview_that_is_asked_to_draw_again_keeps_its_sizes()
+    {
+        var time = new FakeTimeProvider();
+        int created = 0, asked = 0;
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live();
+        }, time);
+        live.Changed += () => changes.Release();
+        live.AsksToDrawAgain += () =>
+        {
+            asked++;
+            Draw();
+        };
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Draw();
+        for (int i = 0; i < 10; i++)
+            time.Advance(TimeSpan.FromSeconds(5));
+        Assert.That((asked, created), Is.EqualTo((1, 2)));
+
+        // Playing on with the three asks for nothing more.
+        for (int i = 0; i < 30; i++)
+        {
+            Draw();
+            time.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.That(created, Is.EqualTo(2));
+        Assert.That(asked, Is.LessThanOrEqualTo(2));
+
+        // Playing on with the third alone gets it ready without a pause.
+        for (int i = 0; i < 40; i++)
+        {
+            FindOfWidth(live, 48);
+            time.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+
+        void Draw()
+        {
+            foreach (int width in new[] { 48, 16, 32 })
+                FindOfWidth(live, width);
+        }
+    }
+
+    [Test]
+    public void Another_size_asked_for_while_the_preview_is_to_draw_again_gets_ready()
+    {
+        var time = new FakeTimeProvider();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ => new Live(), time);
+        live.Changed += () => changes.Release();
+        // The user has moved on before the preview was drawn again.
+        live.AsksToDrawAgain += () => FindOfWidth(live, 64);
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+
+        for (int i = 0; i < 15; i++)
+            time.Advance(TimeSpan.FromSeconds(2));
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 64), Is.Not.Null);
+    }
+
+    [TestCase(1)]
+    [TestCase(5)]
+    public void A_size_left_out_after_moving_on_gets_ready_once_the_others_rest(int seconds)
+    {
+        var time = new FakeTimeProvider();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ => new Live(), time);
+        live.Changed += () => changes.Release();
+        live.AsksToDrawAgain += () => FindOfWidth(live, 48);
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        time.Advance(TimeSpan.FromSeconds(seconds));
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+
+        for (int i = 0; i < 8; i++)
+            time.Advance(TimeSpan.FromSeconds(2));
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_size_that_took_long_to_get_ready_counts_as_used_as_soon_as_it_is(bool fails)
+    {
+        var time = new HookedTime();
+        var go = new ManualResetEventSlim();
+        var hold = new ManualResetEventSlim();
+        using var changes = new SemaphoreSlim(0);
+        LiveInterpolation? live = null;
+        bool admitted = false;
+        live = new LiveInterpolation(size =>
+        {
+            if (size.Width == 32)
+            {
+                if (!go.Wait(s_limit))
+                    throw new TimeoutException();
+                time.Advance(TimeSpan.FromSeconds(20));
+                // The other size stays in use meanwhile.
+                _ = live!.PrepareAsync(new PixelSize(16, 16), CancellationToken.None);
+                // Asks for a third size where the clock is read only after this one can be seen as ready.
+                time.BeforeReading = () =>
+                {
+                    if (live.State == MediaAnalysisState.Running)
+                        return;
+                    time.BeforeReading = null;
+                    AskForThird();
+                };
+                if (fails)
+                    throw new InvalidOperationException("No.");
+            }
+            else if (size.Width == 48)
+            {
+                hold.Wait(s_limit);
+            }
+
+            return new Live();
+        }, time);
+        try
+        {
+            live.Changed += () => changes.Release();
+            Assert.That(live.PrepareAsync(new PixelSize(16, 16), CancellationToken.None).Wait(s_limit), Is.True);
+            Assert.That(FindOfWidth(live, 32), Is.Null);
+            go.Set();
+            for (int i = 0; i < 4; i++)
+                Assert.That(changes.Wait(s_limit), Is.True);
+            time.BeforeReading = null;
+            AskForThird();
+
+            Assert.That(admitted, Is.False);
+        }
+        finally
+        {
+            go.Set();
+            hold.Set();
+            live.Dispose();
+        }
+
+        void AskForThird()
+        {
+            FindOfWidth(live!, 48);
+            admitted |= live!.State == MediaAnalysisState.Running;
+        }
+    }
+
+    [Test]
+    public void A_render_that_waits_keeps_three_sizes_that_it_draws_together()
+    {
+        int created = 0;
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live();
+        }, new FakeTimeProvider());
+
+        for (int i = 0; i < 4; i++)
+        {
+            foreach (int width in new[] { 16, 32, 48 })
+                Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        }
+
+        Assert.That(created, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void Sizes_beyond_two_are_let_go_of_once_they_rest_without_another_request()
+    {
+        var time = new FakeTimeProvider();
+        using var released = new SemaphoreSlim(0);
+        using var changes = new SemaphoreSlim(0);
+        int created = 0;
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live(() => released.Release());
+        }, time);
+        live.Changed += () => changes.Release();
+        foreach (int width in new[] { 16, 32, 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        // Each size tells when it starts and when it is ready.
+        for (int i = 0; i < 8; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+
+        // They are still in use when it first looks.
+        time.Advance(TimeSpan.FromSeconds(6));
+        foreach (int width in new[] { 16, 32, 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        time.Advance(TimeSpan.FromSeconds(6));
+        Assert.That(released.CurrentCount, Is.Zero);
+        // Those that were let go of may not have been disposed yet, but would be made anew.
+        foreach (int width in new[] { 16, 32, 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(4));
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.That(released.Wait(s_limit), Is.True);
+        Assert.That(released.Wait(s_limit), Is.True);
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.That(released.Wait(100), Is.False);
+        // The two that were used last stay.
+        foreach (int width in new[] { 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(4));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Letting_go_of_a_size_that_failed_tells_that_the_state_changed(bool asksAgain)
+    {
+        var time = new FakeTimeProvider();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(
+            size => size.Width == 16 ? throw new InvalidOperationException("No.") : new Live(), time);
+        live.Changed += () => changes.Release();
+        Assert.That(FindOfWidth(live, 16), Is.Null);
+        foreach (int width in new[] { 32, 48 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Failed));
+
+        if (asksAgain)
+        {
+            time.Advance(TimeSpan.FromSeconds(6));
+            Assert.That(FindOfWidth(live, 48, waits: true), Is.Not.Null);
+            // The timer comes after the next request.
+            time.Advance(TimeSpan.FromSeconds(3));
+            Assert.That(FindOfWidth(live, 64, waits: true), Is.Not.Null);
+            for (int i = 0; i < 2; i++)
+                Assert.That(changes.Wait(s_limit), Is.True);
+            time.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        if (asksAgain)
+            Assert.That(FindOfWidth(live, 48, waits: true), Is.Not.Null);
+        else
+            time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Done));
+        Assert.That(changes.Wait(s_limit), Is.True);
     }
 
     [Test]
@@ -461,6 +817,13 @@ public sealed class FrameInterpolationServiceTests
         pair ??= CreatePair();
         pair.MoveTo(moment.Frame);
         return ((IFrameInterpolationProvider)service).FindFrames(Request(moment, waits, step), pair);
+    }
+
+    private IReadOnlyList<InterpolatedFrame>? FindOfWidth(LiveInterpolation live, int width, bool waits = false, int phase = 32, int frame = 1)
+    {
+        using var pair = new VideoFramePair(number => Ref<Bitmap>.Create(DrawTransparent(number, width)));
+        pair.MoveTo(frame);
+        return live.FindFrames(Request(new FrameMoment(frame, phase), waits), pair);
     }
 
     private static VideoFramePair CreatePair()
@@ -573,8 +936,28 @@ public sealed class FrameInterpolationServiceTests
         }
     }
 
+    private sealed class HookedTime : TimeProvider
+    {
+        private readonly FakeTimeProvider _time = new();
+
+        public volatile Action? BeforeReading;
+
+        public override long TimestampFrequency => _time.TimestampFrequency;
+
+        public void Advance(TimeSpan delta) => _time.Advance(delta);
+
+        public override long GetTimestamp()
+        {
+            BeforeReading?.Invoke();
+            return _time.GetTimestamp();
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => _time.CreateTimer(callback, state, dueTime, period);
+    }
+
     // Lays the two frames over each other, and makes them opaque as macOS does.
-    private sealed class Live : ILiveInterpolator
+    private sealed class Live(Action? disposed = null) : ILiveInterpolator
     {
         public Bitmap[] Make(Bitmap before, Bitmap after, ReadOnlySpan<float> times)
         {
@@ -589,8 +972,6 @@ public sealed class FrameInterpolationServiceTests
             return made;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => disposed?.Invoke();
     }
 }

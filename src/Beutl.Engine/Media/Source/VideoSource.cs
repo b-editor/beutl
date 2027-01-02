@@ -210,8 +210,12 @@ public sealed class VideoSource : MediaSource
             pair.MoveTo(frame);
             if (phase == 0)
                 return false;
-            if (pair.TryGetMade(interpolation.Kind, phase, out _))
+            if (pair.TryGetMade(interpolation.Kind, phase, out Ref<Bitmap>? kept))
+            {
+                if (!waits && interpolation.Kind != FrameInterpolation.Blend)
+                    _loadedDecoders?.FrameInterpolation?.Reused(new PixelSize(kept.Value.Width, kept.Value.Height));
                 return true;
+            }
 
             if (interpolation.Kind == FrameInterpolation.Blend)
             {
