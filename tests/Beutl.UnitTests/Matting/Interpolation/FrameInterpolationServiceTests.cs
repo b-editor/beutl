@@ -542,6 +542,43 @@ public sealed class FrameInterpolationServiceTests
         Assert.That(created, Is.EqualTo(4));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Letting_go_of_a_size_that_failed_tells_that_the_state_changed(bool asksAgain)
+    {
+        var time = new FakeTimeProvider();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(
+            size => size.Width == 16 ? throw new InvalidOperationException("No.") : new Live(), time);
+        live.Changed += () => changes.Release();
+        Assert.That(FindOfWidth(live, 16), Is.Null);
+        foreach (int width in new[] { 32, 48 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Failed));
+
+        if (asksAgain)
+        {
+            time.Advance(TimeSpan.FromSeconds(6));
+            Assert.That(FindOfWidth(live, 48, waits: true), Is.Not.Null);
+            // The timer comes after the next request.
+            time.Advance(TimeSpan.FromSeconds(3));
+            Assert.That(FindOfWidth(live, 64, waits: true), Is.Not.Null);
+            for (int i = 0; i < 2; i++)
+                Assert.That(changes.Wait(s_limit), Is.True);
+            time.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        if (asksAgain)
+            Assert.That(FindOfWidth(live, 48, waits: true), Is.Not.Null);
+        else
+            time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Done));
+        Assert.That(changes.Wait(s_limit), Is.True);
+    }
+
     [Test]
     public void Only_the_colors_go_through_the_system_so_the_transparency_is_made_apart()
     {

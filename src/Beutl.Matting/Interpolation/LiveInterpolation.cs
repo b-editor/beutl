@@ -31,6 +31,8 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     private ITimer? _later;
     private long _started;
     private bool _isDisposed;
+    // A size that failed was let go of, which may have changed the state.
+    private bool _droppedFailure;
 
     // Raised on any thread when it is ready for another size, or failed to be.
     public event Action? Changed;
@@ -163,6 +165,18 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     // Null for a preview where all the sizes that can be kept are in use: taking turns with them would get none of them ready.
     private Task<ILiveInterpolator>? Start(PixelSize size, bool waits)
     {
+        try
+        {
+            return StartCore(size, waits);
+        }
+        finally
+        {
+            TellIfNoLongerFailed();
+        }
+    }
+
+    private Task<ILiveInterpolator>? StartCore(PixelSize size, bool waits)
+    {
         Entry entry;
         lock (_lock)
         {
@@ -241,9 +255,25 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         {
             if (!IsResting(_sizes[i]))
                 continue;
+            _droppedFailure |= _sizes[i].Interpolator.IsFaulted;
             Release(_sizes[i].Interpolator);
             _sizes.RemoveAt(i);
         }
+    }
+
+    // Outside the lock, as whoever listens may ask again.
+    private void TellIfNoLongerFailed()
+    {
+        lock (_lock)
+        {
+            if (!_droppedFailure)
+                return;
+            _droppedFailure = false;
+            if (_isDisposed || _sizes.Exists(static item => item.Interpolator.IsFaulted))
+                return;
+        }
+
+        Changed?.Invoke();
     }
 
     // A preview that stands still does not ask again by itself, and neither does a render that has ended.
@@ -254,6 +284,12 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     }
 
     private void LookAgain()
+    {
+        LookAgainCore();
+        TellIfNoLongerFailed();
+    }
+
+    private void LookAgainCore()
     {
         PixelSize size;
         lock (_lock)
