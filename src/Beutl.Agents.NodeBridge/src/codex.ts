@@ -1,5 +1,5 @@
 import { CodexEvents, type ActiveCodexTurn } from "./codexEvents.js";
-import { CodexRpc, CodexRpcError, type CodexInput, type CodexRateLimits, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
+import { CodexRpc, CodexRpcError, type CodexElicitation, type CodexInput, type CodexNotification, type CodexRateLimits, type CodexRequest, type CodexSkill, type CodexThread, type CodexTurn } from "./codexProtocol.js";
 import { ProviderProcess } from "./process.js";
 import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, CLIENT_INFO, formatPrompt, isAllowed, isoTime, runForAnswer, withTimeout } from "./protocol.js";
 
@@ -41,6 +41,22 @@ function approvalOptions(choices?: unknown[] | null): Permission["options"] {
     return options;
 }
 
+// Codex asks whether an MCP tool may run through an elicitation that it marks, with nothing to fill in.
+function isToolApproval({ mode, _meta, requestedSchema }: CodexElicitation): boolean {
+    return mode === "form" && _meta?.codex_approval_kind === "mcp_tool_call"
+        && Object.keys(requestedSchema?.properties ?? {}).length === 0;
+}
+
+function text(value: unknown): string | undefined {
+    return typeof value === "string" && value ? value : undefined;
+}
+
+function parentOf({ parentThreadId, source }: CodexThread): string | undefined {
+    if (parentThreadId) return parentThreadId;
+    const agent = typeof source === "object" && source ? source.subagent ?? source.subAgent : undefined;
+    return typeof agent === "object" ? agent?.thread_spawn?.parent_thread_id : undefined;
+}
+
 function planLimits({ limitName, primary, secondary, credits }: CodexRateLimits): UsageLimit[] {
     // Credits go on where the plan ends.
     const ends = !credits?.hasCredits && !credits?.unlimited;
@@ -52,6 +68,8 @@ export class CodexAdapter implements Adapter {
     private process?: ProviderProcess;
     private rpc?: CodexRpc;
     private threadId?: string;
+    // The threads of subagents, which may go on in later turns.
+    private readonly subagents = new Set<string>();
     private lastTurnId?: string;
     private forksAtTurn = true;
     private model?: string;
@@ -204,11 +222,14 @@ export class CodexAdapter implements Adapter {
         const env: Record<string, string | undefined> = { ...process.env, ...options.environment };
         const args = this.buildServerArgs();
         const child = this.process = new ProviderProcess(this.host, options.executablePath, args, options.workingDirectory, env);
-        const rpc = this.rpc = new CodexRpc(child, event => this.events.notify(event, {
-            threadId: this.threadId,
-            defaultModel: this.host.options.model ?? this.model,
-            active: this.active,
-        }), request => this.request(request), message => {
+        const rpc = this.rpc = new CodexRpc(child, event => {
+            this.trackSubagents(event);
+            this.events.notify(event, {
+                threadId: this.threadId,
+                defaultModel: this.host.options.model ?? this.model,
+                active: this.active,
+            });
+        }, request => this.request(request), message => {
             this.active?.finished.reject(new Error(message));
             this.host.disconnected(message);
         });
@@ -346,11 +367,75 @@ export class CodexAdapter implements Adapter {
         } as const;
     }
 
+    private owns(threadId: string | undefined): boolean {
+        return !!threadId && (threadId === this.threadId || this.subagents.has(threadId));
+    }
+
+    private trackSubagents(notification: CodexNotification): void {
+        if (notification.method === "thread/started") {
+            const thread = notification.params?.thread;
+            if (thread?.id && thread.id !== this.threadId && this.owns(parentOf(thread))) this.subagents.add(thread.id);
+            return;
+        }
+        const params = notification.params;
+        if (!params || !("item" in params) || !params.item || !this.owns(params.threadId)) return;
+        const { item } = params;
+        // Other calls and activities can name the parent of the thread that made them.
+        const spawned = item.type === "collabAgentToolCall" && item.tool === "spawnAgent" ? item.receiverThreadIds ?? []
+            : item.type === "subAgentActivity" && item.kind === "started" ? [item.agentThreadId] : [];
+        for (const id of spawned) if (id && id !== this.threadId) this.subagents.add(id);
+    }
+
+    // A subagent can ask before it was announced, and one of a resumed session is not announced again.
+    private async isSubagent(threadId: string, signal: AbortSignal): Promise<boolean> {
+        if (this.subagents.has(threadId)) return true;
+        const rpc = this.rpc;
+        if (!rpc || !this.threadId) return false;
+        const lineage = new Set<string>();
+        const find = async () => {
+            let id: string | undefined = threadId;
+            while (id && !lineage.has(id)) {
+                if (this.owns(id)) {
+                    for (const found of lineage) this.subagents.add(found);
+                    return true;
+                }
+                lineage.add(id);
+                const { thread }: { thread: CodexThread } = await rpc.request("thread/read", { threadId: id, includeTurns: false });
+                id = thread ? parentOf(thread) : undefined;
+            }
+            return false;
+        };
+        return await withTimeout(find(), 3000, "Codex did not tell whose thread asks.", signal).catch(() => false);
+    }
+
     private async request({ method, params }: CodexRequest): Promise<unknown> {
         const active = this.active;
-        const turn = active && params?.threadId === this.threadId
+        let turn = active && params?.threadId === this.threadId
             && (!active.externalId || params.turnId === active.externalId) ? active.turn : undefined;
+        const asksApproval = method === "mcpServer/elicitation/request" ? isToolApproval(params)
+            : method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval"
+                || method === "item/permissions/requestApproval";
+        // A subagent has turns of its own, so its turnId is never that of the active turn.
+        if (asksApproval && active && params?.threadId && params.threadId !== this.threadId
+            && await this.isSubagent(params.threadId, active.turn.signal) && this.active === active)
+            turn = active.turn;
         switch (method) {
+            case "mcpServer/elicitation/request": {
+                if (!isToolApproval(params)) break;
+                const asking = turn ?? (params.turnId == null && params.threadId === this.threadId ? active?.turn : undefined);
+                const meta = params._meta!;
+                // "always" would write to the user's Codex settings, so only the session is offered.
+                const forSession = meta.persist === "session" || (Array.isArray(meta.persist) && meta.persist.includes("session"));
+                const decision = asking ? await asking.permission({
+                    toolName: text(meta.tool_name) ?? text(meta.tool_title) ?? params.serverName,
+                    mcpServerName: this.host.options.mcpServers.find(server => server.name === params.serverName)?.name,
+                    description: params.message || undefined,
+                    options: approvalOptions(forSession ? ["accept", "acceptForSession"] : ["accept"]),
+                }) : "rejectOnce";
+                if (asking?.signal.aborted) return { action: "cancel", content: null, _meta: null };
+                if (!isAllowed(decision)) return { action: "decline", content: null, _meta: null };
+                return { action: "accept", content: {}, _meta: forSession && decision === "allowAlways" ? { persist: "session" } : null };
+            }
             case "item/commandExecution/requestApproval": {
                 const decision = turn ? await turn.permission({
                     toolName: "Codex command", description: params.command ?? params.reason ?? undefined,
@@ -360,7 +445,8 @@ export class CodexAdapter implements Adapter {
             }
             case "item/fileChange/requestApproval": {
                 if (this.mode === "autoAcceptEdits")
-                    return { decision: "accept" };
+                    // The turn may have been stopped while the subagent was looked up.
+                    return { decision: this.active === active && active?.turn.signal.aborted ? "cancel" : "accept" };
                 const decision = turn ? await turn.permission({ toolName: "Codex file change", description: params.reason ?? undefined }) : "rejectOnce";
                 return { decision: turn?.signal.aborted ? "cancel" : approval(decision) };
             }
@@ -376,8 +462,7 @@ export class CodexAdapter implements Adapter {
                 }))) : {};
                 return { answers: Object.fromEntries(Object.entries(answers).map(([id, answers]) => [id, { answers }])) };
             }
-            default:
-                throw new CodexRpcError(-32601, "Unsupported Codex app-server request: " + method);
         }
+        throw new CodexRpcError(-32601, "Unsupported Codex app-server request: " + method);
     }
 }

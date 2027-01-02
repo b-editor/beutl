@@ -124,7 +124,8 @@ public sealed partial class ColorGrading : FilterEffect
                 rgb = apply_tonal_balance(rgb, shadows, midtones, highlights);
                 rgb = apply_temperature_tint(rgb, temperature, tint);
                 float satWeight = 1.0 - clamp(saturation_of(rgb), 0.0, 1.0);
-                rgb = apply_saturation(rgb, saturation * (1.0 + vibrance * satWeight));
+                // Vibrance works by itself, and one after the other never turns colors around.
+                rgb = apply_saturation(rgb, (1.0 + saturation) * (1.0 + vibrance * satWeight) - 1.0);
                 rgb = apply_hue(rgb, hue);
 
                 rgb += offset;

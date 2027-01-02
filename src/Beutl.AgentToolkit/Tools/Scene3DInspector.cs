@@ -74,6 +74,7 @@ public sealed record Camera3DSummary(
     Vector3Value Position,
     Vector3Value Target,
     Vector3Value Up,
+    double Roll,
     double NearPlane,
     double FarPlane,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1098,6 +1099,7 @@ internal static class Scene3DInspector
             ToVector3Value(camera.Position),
             ToVector3Value(camera.Target),
             ToVector3Value(camera.Up),
+            camera.Roll,
             camera.NearPlane,
             camera.FarPlane,
             fov,

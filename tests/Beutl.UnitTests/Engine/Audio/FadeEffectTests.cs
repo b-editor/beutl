@@ -259,6 +259,29 @@ public class FadeEffectTests
         });
     }
 
+    // A sound group that ends before its child cuts the child there, while the rest of the child plays on outside it.
+    [Test]
+    public void Fade_of_a_clip_cut_by_an_enclosing_clip_ends_where_the_clip_itself_ends()
+    {
+        using var context = new AudioContext(SampleRate, 2);
+        var source = new FunctionSource(_ => 0.5f);
+        AudioNode fade = CreateFade(0, 0.1).CreateNode(context, context.AddNode(source));
+        MediaTime clipLength = MediaTime.FromSamples(Window, SampleRate);
+        ClipNode inner = context.CreateClipNode(MediaTime.Zero, clipLength);
+        ClipNode outer = context.CreateClipNode(MediaTime.Zero, MediaTime.FromSamples(Window / 2, SampleRate));
+        context.Connect(fade, inner);
+        context.Connect(inner, outer);
+
+        using AudioBuffer output = outer.Process(AudioTestContexts.AtSample(0, Window, SampleRate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(source.LastProcessEnd, Is.EqualTo(outer.Duration), "live input still ends with the enclosing clip");
+            Assert.That(output.GetChannelData(0)[Window / 4], Is.EqualTo(0.375f).Within(0.0005f));
+            Assert.That(output.GetChannelData(0)[Window / 2 - 1], Is.EqualTo(0.25f).Within(0.0005f));
+        });
+    }
+
     // The limiter delays the audio by its lookahead; the fade must follow that delayed content, so the
     // drained tail keeps fading instead of being cut at the clip end or played dry.
     [Test]
@@ -488,8 +511,11 @@ public class FadeEffectTests
 
     private sealed class FunctionSource(Func<long, float> sample) : AudioNode
     {
+        public MediaTime? LastProcessEnd { get; private set; }
+
         public override AudioBuffer Process(AudioProcessContext context)
         {
+            LastProcessEnd = context.ProcessEndTime;
             long start = (long)Math.Round(context.TimeRange.Start.ToSeconds() * context.SampleRate);
             int count = context.GetSampleCount();
             var buffer = new AudioBuffer(context.SampleRate, 2, count);

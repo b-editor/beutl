@@ -79,6 +79,35 @@ public class ElementClipboardServiceTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_follower_copied_at_zero_stays_at_zero(bool duplicates)
+    {
+        _scene.Markers.Add(new SceneMarker(MediaTime.Zero, "hit"));
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2));
+        element.FollowMarker.Value = "hit";
+        await _service.CopyAsync([element]);
+        using var other = new SceneHistoryHarness("beutl_clip_other", start: MediaTime.Zero, duration: MediaTime.FromSeconds(60));
+        Scene target = duplicates ? other.Scene : _scene;
+        if (duplicates)
+        {
+            target.Markers.Add(new SceneMarker(MediaTime.FromSeconds(5), "hit"));
+            Assert.That(_duplicateService.DuplicateAtPosition(target, [element], MediaTime.Zero, 1), Is.True);
+        }
+        else
+        {
+            _scene.Markers[0].Time.Value = MediaTime.FromSeconds(5);
+            Assert.That((await _service.PasteAsync(_scene, MediaTime.Zero, 1)).Pasted, Is.True);
+        }
+
+        Element copy = target.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.Zero));
+            Assert.That(copy.FollowOffset.Value, Is.EqualTo(MediaTime.FromSeconds(-5)));
+        });
+    }
+
     [Test]
     public async Task CopyAsync_MultipleElements_WritesElementsFormat()
     {

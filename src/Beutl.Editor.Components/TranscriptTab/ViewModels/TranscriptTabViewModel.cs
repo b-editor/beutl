@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
@@ -51,6 +52,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     private readonly IEditorContext _editor;
     private readonly Scene _scene;
     private readonly HistoryManager _history;
+    private readonly IToolDockHost? _dock;
     private readonly TranscriptionService _service;
     private readonly TranscriptEditor _editing;
     private readonly EditorConfig _configuration;
@@ -82,6 +84,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         _editor = editor;
         _scene = editor.GetRequiredService<Scene>();
         _history = editor.GetRequiredService<HistoryManager>();
+        _dock = editor.GetService<IToolDockHost>();
         _service = service;
         _configuration = editor.GetRequiredService<GlobalConfiguration>().EditorConfig;
         _editing = new TranscriptEditor(
@@ -235,6 +238,9 @@ public sealed class TranscriptTabViewModel : IToolContext
     public static bool CanOpen(IEditorContext editor, Element element)
         => editor.GetService<TranscriptionService>() is { IsAvailable: true } && SpeechTimeline.FindClip(element, isLocked: false) != null;
 
+    // For tests, which have no models: stands in for the download and the transcription.
+    internal Func<CancellationToken, Task>? TranscribeForTesting { get; set; }
+
     // Downloads the models where they are missing, and then writes down what is not written down yet, or everything again.
     internal async Task ListenAsync(bool again = false)
     {
@@ -248,7 +254,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         (string Media, Transcript? Transcript)[] before = [];
         try
         {
-            if (_service.GetModelStatus(language).State != SpeechModelState.Ready)
+            if (TranscribeForTesting == null && _service.GetModelStatus(language).State != SpeechModelState.Ready)
             {
                 Refresh();
                 if (!await _service.InstallModelAsync(language, running.Token))
@@ -270,7 +276,8 @@ public sealed class TranscriptTabViewModel : IToolContext
             IReadOnlyList<TranscriptionRequest> requests = again ? Timeline.GetAll() : Timeline.Missing;
             if (again)
                 before = _editing.Remember(project, requests);
-            await _service.TranscribeAsync(project, requests, language, progress, running.Token);
+            await (TranscribeForTesting?.Invoke(running.Token)
+                ?? _service.TranscribeAsync(project, requests, language, progress, running.Token));
         }
         catch (OperationCanceledException) when (running.IsCancellationRequested)
         {
@@ -284,11 +291,11 @@ public sealed class TranscriptTabViewModel : IToolContext
         {
             _running = null;
             _isListeningAgain = false;
-            if (!_disposed)
-            {
+            // What was heard stays also when the tab was closed meanwhile, so it can be undone as long as the editor is open.
+            if (!_disposed || _dock is { IsEditorOpen: true })
                 _editing.RecordAgain(project, before);
+            if (!_disposed)
                 Refresh();
-            }
         }
     }
 

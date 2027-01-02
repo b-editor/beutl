@@ -12,7 +12,8 @@ internal sealed class AgentSurfaceItem(
     public string ToolCallId { get; } = toolCallId;
     public AgentUiSurface Surface { get; private set => Set(ref field, value); } = surface;
     // Relative card image paths resolve against this, as relative Markdown image paths do.
-    public string? ProjectDirectory { get; } = projectDirectory;
+    public string? ProjectDirectory { get; internal set; } = projectDirectory;
+    internal AgentMovedFiles? MovedFiles { get; init; }
     public AgentUiSurfaceChoices Choices { get; } = new();
 
     public void UpdateSurface(AgentUiSurface surface) => Surface = surface;

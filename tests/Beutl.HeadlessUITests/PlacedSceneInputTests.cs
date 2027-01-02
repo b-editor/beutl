@@ -1502,7 +1502,8 @@ public sealed class PlacedSceneInputTests
 
         // The row of the first part of a field that shows its parts one by one.
         public PropertyEditor FirstPart()
-            => Window.GetVisualDescendants().OfType<ComponentEditors>().Single(parts => parts.IsEffectivelyVisible)
+            => Window.GetVisualDescendants().OfType<ComponentEditors>()
+                .Single(parts => parts.IsEffectivelyVisible && ReferenceEquals(parts.Combined?.DataContext, Field("Parts")))
                 .GetVisualDescendants().OfType<PropertyEditor>().First(row => row.IsEffectivelyVisible);
 
         // Drags the number of a row by its name, once a press there reaches it.

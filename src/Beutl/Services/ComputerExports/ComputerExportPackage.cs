@@ -181,7 +181,7 @@ internal sealed class ComputerExportPackage
         foreach (string file in files.Append(main).Distinct(StringComparer.Ordinal).Where(File.Exists))
         {
             if (file == main) _places[main] = _files.Count;
-            _files.Add(new PackedFile(root + Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/'), file));
+            _files.Add(new PackedFile(root + WebPageFiles.GetPathInFolder(folder, file).Replace(Path.DirectorySeparatorChar, '/'), file));
         }
     }
 

@@ -22,6 +22,10 @@ public interface IElementClipboardService
     Task<bool> CutAsync(Scene scene, IReadOnlyList<Element> elements, bool ripple = false);
 
     Task<ElementPasteOutcome> PasteAsync(Scene scene, MediaTime clickedFrame, int clickedLayer);
+
+    // Pastes where nobody chose the layer, so pasted files move past locks over their whole length as pasted elements do.
+    internal Task<ElementPasteOutcome> PasteSkippingLocksAsync(Scene scene, MediaTime start, int layer)
+        => PasteAsync(scene, start, layer);
 }
 
 public sealed record ElementPasteOutcome(

@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Headless.NUnit;
 using Beutl.Audio;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.WebBrowserTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
@@ -226,6 +227,93 @@ public class VideoFileImportTests
                 Directory.GetFiles(sceneDirectory, "*.belm", SearchOption.AllDirectories),
                 Is.EqualTo(filesBefore));
         }
+    }
+
+    [AvaloniaTest]
+    [TestCase(1, 2)]
+    [TestCase(0, 1)]
+    public async Task ImportVideoWithAudioTrack_WithoutAChosenLayer_MovesBothPastALockedLayer(int locked, int expected)
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("videoaudio-auto-locked");
+        TestShell.EnsureDecoder<ImportTestDecoderInfo>();
+        string path = CreateImportFile("auto-locked", withAudio: true);
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = locked }, IsLocked = { Value = true } });
+        }
+
+        var importer = (SceneFileImporter)editor.GetService(typeof(SceneFileImporter))!;
+        SceneFileImportResult? refused = await importer.AddAsync(editor.Scene, [path], MediaTime.Zero, 0);
+        Assert.That(refused!.AddResult.Failure, Is.TypeOf<LockedElementLayerFailure>());
+
+        SceneFileImportResult? import = await importer.AddAsync(
+            editor.Scene, [path], MediaTime.Zero, 0, place: PlayheadPlacement.SkipLockedLayers);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(import!.AddResult.IsSuccess, Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editor.Scene.Children.Single(c => c.Objects.OfType<SourceVideo>().Any()).ZIndex.Value, Is.EqualTo(expected));
+            Assert.That(editor.Scene.Children.Single(c => c.Objects.OfType<SourceSound>().Any()).ZIndex.Value, Is.EqualTo(expected + 1));
+            Assert.That(editor.Scene.Children.Select(c => c.Start.Value), Is.All.EqualTo(MediaTime.Zero));
+            Assert.That(editor.Scene.Groups, Has.Count.EqualTo(1));
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(0)]
+    [TestCase(2)]
+    public async Task ImportVideosWithAudioAndSound_WithoutAChosenLayer_IsRefusedWhenNoUnlockedLayerIsLeft(int groupLayer)
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("videoaudio-auto-no-layer");
+        TestShell.EnsureDecoder<ImportTestDecoderInfo>();
+        var group = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = groupLayer } };
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = int.MaxValue;
+        group.IsLocked.Value = true;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            editor.Scene.Children.Add(group);
+        }
+
+        var importer = (SceneFileImporter)editor.GetService(typeof(SceneFileImporter))!;
+        SceneFileImportResult? import = await importer.AddAsync(
+            editor.Scene,
+            [CreateImportFile("a", withAudio: true), CreateImportFile("c", withAudio: false, extension: ".aonly")],
+            MediaTime.Zero, 0, place: PlayheadPlacement.SkipLockedLayers);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(import!.AddResult.Failure, Is.TypeOf<LockedElementLayerFailure>());
+        Assert.That(editor.Scene.Children, Is.EqualTo(new[] { group }));
+    }
+
+    [AvaloniaTest]
+    public async Task ImportVideosWithAudioAndSound_WithoutAChosenLayer_SkipsLockedAndTakenLayers()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("videoaudio-auto-batch");
+        TestShell.EnsureDecoder<ImportTestDecoderInfo>();
+        var taken = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = 3 } };
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
+            editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 6 }, IsLocked = { Value = true } });
+            editor.Scene.Children.Add(taken);
+        }
+
+        var importer = (SceneFileImporter)editor.GetService(typeof(SceneFileImporter))!;
+        SceneFileImportResult? import = await importer.AddAsync(
+            editor.Scene,
+            [CreateImportFile("a", withAudio: true), CreateImportFile("b", withAudio: true), CreateImportFile("c", withAudio: false, extension: ".aonly")],
+            MediaTime.Zero, 0, place: PlayheadPlacement.SkipLockedLayers);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(import!.AddResult.IsSuccess, Is.True);
+        Assert.That(import.AddResult.Elements.Select(e => (e.Start.Value, e.ZIndex.Value)), Is.EqualTo(new[]
+        {
+            (MediaTime.Zero, 4), (MediaTime.Zero, 5),
+            (MediaTime.FromSeconds(2), 4), (MediaTime.FromSeconds(2), 5),
+            (MediaTime.Zero, 7),
+        }));
     }
 
     [AvaloniaTest]

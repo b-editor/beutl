@@ -19,15 +19,18 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 // as TEdit. Each property keeps its own value and keyframes: an editor of each reads and writes the values, and the row's
 // keyframe commands run on all of them. While PropertyPair says they stand apart the row cannot stand for them, so each
 // takes a row of its own.
-public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorViewModel<TValue, T, TEdit>
+public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorViewModel<TValue, T, TEdit>, ICombinedEditor
     where T : struct, INumber<T>
     where TValue : struct
     where TEdit : struct
 {
     private const string KeepsSeparatedKey = "KeepsSeparated";
+    // Apart from KeepsSeparated, which earlier versions saved as false for every row, chosen or not.
+    private const string ChosenSeparationKey = "ChosenSeparation";
 
     private readonly CombinedPropertyAdapter<T, TValue> _adapter;
     private readonly ReactivePropertySlim<IReadOnlyList<IPropertyAdapter>?> _separatedProperties = new();
+    private readonly ReactivePropertySlim<bool> _hasUnusedComponent = new();
     private IServiceProvider? _services;
 
     internal CombinedEditorViewModel(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties,
@@ -41,12 +44,28 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         : base(adapter, toEdit, fromEdit, [.. adapter.Properties.Select(ValueHeader)])
     {
         _adapter = adapter;
+        IsSize = typeof(TValue) == typeof(Graphics.Size) || typeof(TValue) == typeof(Media.PixelSize);
         Disposables.Add(adapter);
         CanUnseparateComponents = CanEditProperty
-            .CombineLatest(adapter.Pair.CanStandAsOne, (canEdit, canShareRow) => canEdit && canShareRow)
+            .CombineLatest(adapter.Pair.CanStandAsOne, _hasUnusedComponent,
+                (canEdit, canShareRow, hasUnused) => canEdit && canShareRow && !hasUnused)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(Disposables);
+        _hasUnusedComponent.AddTo(Disposables);
         _separatedProperties.AddTo(Disposables);
+        // One row cannot leave out a property that other settings leave without an effect.
+        IObservable<bool>[] usages = [.. adapter.Components.Select(component => ((IOptionalEditor)component).HasContent).OfType<IObservable<bool>>()];
+        if (usages.Length > 0)
+        {
+            usages.CombineLatest(used => used.Contains(false))
+                .DistinctUntilChanged()
+                .Subscribe(hasUnused =>
+                {
+                    _hasUnusedComponent.Value = hasUnused;
+                    ShowSeparation();
+                })
+                .AddTo(Disposables);
+        }
         ShowSeparation();
         // After the edit that changed this, which can be running in the editor of a row that showing this replaces.
         adapter.IsSeparated.Skip(1)
@@ -60,6 +79,10 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     internal override IReadOnlyList<IPropertyAdapter> EditedProperties => _adapter.Properties;
 
     internal override IObservable<IReadOnlyList<IPropertyAdapter>?> SeparatedProperties => _separatedProperties;
+
+    internal override bool IsSeparated => _separatedProperties.Value is not null;
+
+    void ICombinedEditor.JoinForCommand(bool joins) => _adapter.JoinForCommand(joins);
 
     internal override bool CanLinkToSceneInput() => !_adapter.IsSeparated.Value && base.CanLinkToSceneInput();
 
@@ -131,6 +154,18 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         EditAll(editor => editor.RemoveAnimation());
     }
 
+    internal override void StartAnimation(MediaTime keyTime)
+    {
+        if (Mirrors((editor, shift) => editor.StartAnimation(keyTime + shift))) return;
+        EditAll(editor => editor.StartAnimation(keyTime));
+    }
+
+    internal override void EndAnimation()
+    {
+        if (Mirrors((editor, _) => editor.EndAnimation())) return;
+        EditAll(editor => editor.EndAnimation());
+    }
+
     public override string? GetExpressionString() => (_adapter.Expression as IComponentExpression)?.Source;
 
     // One expression, which returns a value with a component for each property.
@@ -149,6 +184,8 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
                 if (!component.SetExpression(expression, out failure)) break;
             }
         });
+        // The row stays one after the expression goes, as the user set it here.
+        if (failure == null && _adapter.Pair.FollowsDefaultSeparation) _adapter.Pair.SetKeepsSeparated(false);
         Commit();
         error = failure;
         return failure == null;
@@ -200,14 +237,26 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
 
     public override void ReadFromJson(JsonObject json)
     {
-        if (json.TryGetPropertyValueAsJsonValue(KeepsSeparatedKey, out bool keepsSeparated))
+        if (json.TryGetPropertyValueAsJsonValue(SeparationKey, out bool keepsSeparated))
         {
             _adapter.Pair.RestoreSeparation(keepsSeparated);
             ShowSeparation();
         }
+        // Earlier versions saved true only for a row that the user separated.
+        else if (json.TryGetPropertyValueAsJsonValue(KeepsSeparatedKey, out bool wasSeparated) && wasSeparated)
+        {
+            _adapter.Pair.RestoreSeparation(true);
+            ShowSeparation();
+        }
     }
 
-    public override void WriteToJson(JsonObject json) => json[KeepsSeparatedKey] = _adapter.Pair.KeepsSeparated.Value;
+    public override void WriteToJson(JsonObject json)
+    {
+        if (_adapter.Pair.FollowsDefaultSeparation) return;
+        json[SeparationKey] = _adapter.Pair.KeepsSeparated.Value;
+    }
+
+    private string SeparationKey => _adapter.Pair.IsSeparatedByDefault ? ChosenSeparationKey : KeepsSeparatedKey;
 
     // The properties take the edit at the time it began, also those that its first values leave alone.
     internal override void BeginPreview()
@@ -230,7 +279,7 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     private void ShowSeparation()
     {
         if (!IsDisposed)
-            _separatedProperties.Value = _adapter.IsSeparated.Value ? EditedProperties : null;
+            _separatedProperties.Value = _adapter.IsSeparated.Value || _hasUnusedComponent.Value ? EditedProperties : null;
     }
 
     private void EditAll(Action<PropertyEditorViewModel> edit)
@@ -258,6 +307,13 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     }
 }
 
+internal interface ICombinedEditor
+{
+    // For an editor that no control shows: its commands treat the properties as one whenever they can stand as one, while
+    // whatever shows them keeps them as they are.
+    void JoinForCommand(bool joins);
+}
+
 // The properties as the one value of the row, which is PropertyPair unless the row is in a node.
 internal sealed class CombinedPropertyAdapter<T, TValue>
     : IPropertyAdapter<TValue>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
@@ -267,6 +323,7 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
     private readonly IAnimatablePropertyAdapter<T> _first;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly ReactivePropertySlim<bool> _isSeparated = new();
+    private readonly ReactivePropertySlim<bool> _joinsForCommand = new();
 
     public CombinedPropertyAdapter(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties)
     {
@@ -276,6 +333,16 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
         Components = [.. properties.Select(property => new NumberEditorViewModel<T>(property))];
         Pair.IsSeparated.Subscribe(_ => Update()).AddTo(_subscriptions);
         IsInNode.Subscribe(_ => Update()).AddTo(_subscriptions);
+        Pair.CanStandAsOne.Subscribe(_ => Update()).AddTo(_subscriptions);
+    }
+
+    public void JoinForCommand(bool joins)
+    {
+        if (_subscriptions.IsDisposed || _joinsForCommand.Value == joins) return;
+
+        Pair.JoinForCommand(joins);
+        _joinsForCommand.Value = joins;
+        Update();
     }
 
     public PropertyPair<T, TValue> Pair { get; }
@@ -303,22 +370,24 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
     // The row's commands replace each property's keyframes through its editor.
     public IKeyFrameAnimation? Animation
     {
-        get => _isSeparated.Value ? null : Pair.Animation;
+        get => _isSeparated.Value ? null : _joinsForCommand.Value ? Pair.CommandAnimation.Value : Pair.Animation;
         set => throw new NotSupportedException();
     }
 
-    public IObservable<IKeyFrameAnimation?> ObserveAnimation => PropertyPair.NullWhile(_isSeparated, Pair.ObserveAnimation);
+    public IObservable<IKeyFrameAnimation?> ObserveAnimation => PropertyPair.NullWhile(_isSeparated, _joinsForCommand
+        .Select(joins => joins ? Pair.CommandAnimation : Pair.ObserveAnimation).Switch());
 
     // The row's commands replace each property's expression through its editor.
     public IExpression? Expression
     {
-        get => _isSeparated.Value ? null : Pair.Expression;
+        get => _isSeparated.Value ? null : _joinsForCommand.Value ? Pair.CommandExpression : Pair.Expression;
         set => throw new NotSupportedException();
     }
 
     public bool HasExpression => Expression != null;
 
-    public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, Pair.ObserveExpression);
+    public IObservable<IExpression?> ObserveExpression => PropertyPair.NullWhile(_isSeparated, _joinsForCommand
+        .Select(joins => joins ? Pair.ObserveCommandExpression : Pair.ObserveExpression).Switch());
 
     public IObservable<bool> ObserveIsLinked
         => _isSeparated
@@ -404,16 +473,18 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
 
     public void Dispose()
     {
+        JoinForCommand(false);
         _subscriptions.Dispose();
         foreach (NumberEditorViewModel<T> component in Components)
             component.Dispose();
         IsInNode.Dispose();
+        _joinsForCommand.Dispose();
         _isSeparated.Dispose();
     }
 
     private void Update()
     {
         if (!_subscriptions.IsDisposed)
-            _isSeparated.Value = Pair.IsSeparated.Value || IsInNode.Value;
+            _isSeparated.Value = (_joinsForCommand.Value ? !Pair.CanStandAsOne.Value : Pair.IsSeparated.Value) || IsInNode.Value;
     }
 }

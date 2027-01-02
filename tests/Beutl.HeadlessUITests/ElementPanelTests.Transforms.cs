@@ -53,7 +53,7 @@ public sealed partial class ElementPanelTests
         {
             Assert.That(translate.X.Value, Is.EqualTo(40));
             Assert.That(panel.History.UndoCount, Is.EqualTo(steps + 1));
-            Assert.That(panel.Editor(translate.X), Is.SameAs(placement.Fields[0]));
+            Assert.That(panel.Editor(translate.X).PartOf, Is.SameAs(placement.Fields[0]));
             Assert.That(panel.Editor(effect.TransformOrigin), Is.SameAs(placement.Origin));
             Assert.That(panel.Editor(effect.ApplyToTarget).EngineProperties, Is.EqualTo(new[] { effect.ApplyToTarget }));
         });
@@ -122,9 +122,9 @@ public sealed partial class ElementPanelTests
         IPropertyEditorContext[] fields = [.. placement.Fields];
         Assert.Multiple(() =>
         {
-            Assert.That(fields, Has.Length.EqualTo(4));
-            Assert.That(((PropertyEditorViewModel)fields[0]).ValueDifference.Value, StartOf(first) == StartOf(second) ? Is.Null : Is.Not.Null);
-            Assert.That(((PropertyEditorViewModel)fields[1]).ValueDifference.Value, Is.Null);
+            Assert.That(fields, Has.Length.EqualTo(3));
+            Assert.That(Nested(panel, fields[0], 0).ValueDifference.Value, StartOf(first) == StartOf(second) ? Is.Null : Is.Not.Null);
+            Assert.That(Nested(panel, fields[0], 1).ValueDifference.Value, Is.Null);
             Assert.That(panel.History.HasPendingOperations, Is.False);
         });
 
@@ -132,7 +132,8 @@ public sealed partial class ElementPanelTests
         Assert.That(panel.Object, Is.SameAs(shown), "An edit of something else makes no new fields.");
 
         int steps = panel.History.UndoCount;
-        panel.Type((PropertyEditorViewModel)fields[1], "40");
+        var position = (CombinedEditorViewModel<float, Graphics.Point, (float, float)>)fields[0];
+        panel.Type(Nested(panel, position, 1), "40");
         Assert.Multiple(() =>
         {
             Assert.That(effects.Select(Position), Is.EqualTo(new[] { first, second }.Select(kind => (StartOf(kind), 40f))));
@@ -146,7 +147,7 @@ public sealed partial class ElementPanelTests
             Assert.That(placement.Fields, Is.EqualTo(fields));
         });
 
-        panel.Type((PropertyEditorViewModel)fields[0], "7");
+        panel.Type(Nested(panel, position, 0), "7");
         Assert.That(effects.Select(Position), Is.All.EqualTo((7f, 40f)));
 
         panel.History.Undo();
@@ -167,7 +168,7 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => With(effects[0]), () => With(effects[1]));
         PlacementSection view = OpenEffect(panel).GetVisualDescendants().OfType<PlacementSection>().Single();
         var placement = (PlacementSectionViewModel)view.DataContext!;
-        panel.Type((PropertyEditorViewModel)placement.Fields[1], "5");
+        panel.Type(Nested(panel, placement.Fields[0], 1), "5");
         Assert.That(effects.Select(Heights), Is.EqualTo(new[] { "5, 0", "0, 5" }));
 
         ObjectRow row = view.GetVisualDescendants().OfType<ObjectRow>().Single();
@@ -229,7 +230,7 @@ public sealed partial class ElementPanelTests
     {
         TransformEffect[] effects = [Moved(first), Moved(second)];
         using Panel_ panel = await Panel_.OpenAsync(() => With(effects[0]), () => With(effects[1]));
-        var y = (NumberEditorViewModel<float>)Placement().Fields[1];
+        var y = (NumberEditorViewModel<float>)Nested(panel, Placement().Fields[0], 1);
         int steps = panel.History.UndoCount;
         y.PreviewEdit(10, new ValueEditRequest());
         y.PreviewEdit(25, new ValueEditRequest());
@@ -242,12 +243,12 @@ public sealed partial class ElementPanelTests
 
         panel.History.Undo();
         HeadlessTestHelpers.Render(3);
-        ((NumberEditorViewModel<float>)Placement().Fields[1]).PreviewEdit(10, new ValueEditRequest());
+        ((NumberEditorViewModel<float>)Nested(panel, Placement().Fields[0], 1)).PreviewEdit(10, new ValueEditRequest());
         panel.History.Rollback();
         HeadlessTestHelpers.Render(3);
         Assert.That(effects.Select(effect => effect.Transform.Value?.GetType()), Is.EqualTo(new[] { first, second }.Select(kind => Moved(kind).Transform.Value?.GetType())));
 
-        panel.Type((PropertyEditorViewModel)Placement().Fields[1], "7");
+        panel.Type(Nested(panel, Placement().Fields[0], 1), "7");
         Assert.That(effects.Select(effect => Items(effect.Transform).OfType<TranslateTransform>().Single().Y.Value), Is.All.EqualTo(7));
 
         PlacementSectionViewModel Placement()
@@ -310,20 +311,29 @@ public sealed partial class ElementPanelTests
         Assert.That(view.ContextFlyout.IsOpen, Is.True);
     }
 
+    // The editor that shows one property of a row whose properties stand apart.
+    private static PropertyEditorViewModel Nested(Panel_ panel, IPropertyEditorContext row, int index)
+        => panel.View.GetVisualDescendants().OfType<PropertyEditor>()
+            .Where(field => field.IsEffectivelyVisible)
+            .Select(field => field.DataContext)
+            .OfType<PropertyEditorViewModel>()
+            .Where(editor => ReferenceEquals(editor.PartOf, row))
+            .ElementAt(index);
+
     // The first of each kind has fields, and only what these do not show has a row, where it stands in the list.
     [AvaloniaTest]
-    [TestCase("TRS", "X Y S R")]
-    [TestCase("TSR", "X Y R S", Description = "Other than the usual order, so it looks different.")]
-    [TestCase("TRSK", "X Y S R KX KY")]
-    [TestCase("TRSD", "X Y S R D C Depth")]
-    [TestCase("TTRS", "X Y [T] S R")]
-    [TestCase("TRST", "X Y S R | [T]")]
-    [TestCase("RST", "S R X Y")]
-    [TestCase("tTRS", "[T] X Y S R")]
-    [TestCase("KTRS", "KX KY X Y S R")]
-    [TestCase("TRSGKk", "X Y S R [G] KX KY | [K]")]
-    [TestCase("K", "X Y S R KX KY")]
-    [TestCase("TRKS", "X Y R KX KY S")]
+    [TestCase("TRS", "P S R")]
+    [TestCase("TSR", "P R S", Description = "Other than the usual order, so it looks different.")]
+    [TestCase("TRSK", "P S R K")]
+    [TestCase("TRSD", "P S R D C Depth")]
+    [TestCase("TTRS", "P [T] S R")]
+    [TestCase("TRST", "P S R | [T]")]
+    [TestCase("RST", "S R P")]
+    [TestCase("tTRS", "[T] P S R")]
+    [TestCase("KTRS", "K P S R")]
+    [TestCase("TRSGKk", "P S R [G] K | [K]")]
+    [TestCase("K", "P S R K")]
+    [TestCase("TRKS", "P R K S")]
     public async Task The_transforms_stand_in_the_order_of_the_list(string list, string expected)
     {
         using Panel_ panel = await Panel_.OpenAsync(() => Listing(list));
@@ -339,12 +349,10 @@ public sealed partial class ElementPanelTests
             ListItemEditorViewModel<Transform> row => $"[{char.ToUpperInvariant(Letter(row.ItemAccessor.GetValue()!))}]",
             PropertyEditorViewModel field => field.EngineProperties[0].Name switch
             {
-                nameof(TranslateTransform.X) => "X",
-                nameof(TranslateTransform.Y) => "Y",
+                nameof(TranslateTransform.X) => "P",
                 nameof(ScaleTransform.Scale) => "S",
                 nameof(RotationTransform.Rotation) => "R",
-                nameof(SkewTransform.SkewX) => "KX",
-                nameof(SkewTransform.SkewY) => "KY",
+                nameof(SkewTransform.SkewX) => "K",
                 nameof(Rotation3DTransform.RotationX) => "D",
                 nameof(Rotation3DTransform.CenterX) => "C",
                 var name => name,

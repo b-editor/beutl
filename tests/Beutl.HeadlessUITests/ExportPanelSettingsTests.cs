@@ -245,6 +245,46 @@ public sealed class ExportPanelSettingsTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Discord_follows_the_length_of_the_scene(bool whileClosed)
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-discord-length", seconds: 60);
+        await harness.SelectAsync(ExportPurpose.Discord);
+        await harness.ChooseAsync(ExportStrings.SizeLimit, "20 MB");
+        long bytes = harness.Panel.Draft.Value.SizeLimit!.Value;
+
+        await LengthenAsync(120);
+        double expected = (harness.Video.Bitrate.Value + harness.Audio.Bitrate.Value) * 120d / 8;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(expected, Is.LessThan(bytes).And.GreaterThan(bytes * 0.9));
+            Assert.That(harness.Video.DestinationSize.Value.Height, Is.EqualTo(720));
+        }
+
+        // A bit rate of the user's own stays.
+        harness.Video.Bitrate.Value = 3_000_000;
+        await harness.SettleAsync();
+        await LengthenAsync(240);
+        Assert.That(harness.Video.Bitrate.Value, Is.EqualTo(3_000_000));
+
+        async Task LengthenAsync(double seconds)
+        {
+            if (whileClosed) harness.Panel.Close();
+            harness.Scene.Duration.Value = MediaTime.FromSeconds(seconds);
+            if (whileClosed)
+            {
+                harness.Panel.Toggle();
+                await harness.SettleAsync();
+            }
+            else
+            {
+                await WaitForSceneAsync(harness);
+            }
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Sound_alone_goes_into_the_format_that_is_chosen()
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("panel-sound", sampleRate: 96000);
