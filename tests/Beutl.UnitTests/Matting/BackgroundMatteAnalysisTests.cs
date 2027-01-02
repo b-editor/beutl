@@ -833,6 +833,7 @@ public sealed class BackgroundMatteAnalysisTests
         Assert.Multiple(() =>
         {
             Assert.That(replaced, Is.EqualTo(1));
+            Assert.That(service.StepErrorCount, Is.Zero, "replacing the video mid-analysis must not throw in TryStep");
             Assert.That(analysis.Status.Failure, Is.Null);
             Assert.That(analysis.Status.MadeFrames, Is.EqualTo(6));
         });
