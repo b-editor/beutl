@@ -93,7 +93,7 @@ public sealed partial class ElementTemplateTools(
                     return (scene, Describe(scene));
                 });
                 ElementAddResult result = await live.Elements.AddElementsAsync(
-                    targetScene, [liveDescription], CaptureLockedTransitionValidation, cancellationToken).ConfigureAwait(false);
+                    targetScene, [liveDescription], CaptureInsertValidation, cancellationToken).ConfigureAwait(false);
                 if (result.Failure is { } failure)
                 {
                     if (failure.Exception is ReconcileException protectedEdit) throw protectedEdit;
@@ -110,7 +110,7 @@ public sealed partial class ElementTemplateTools(
                 IReadOnlyList<Element> added = [];
                 session.History.ExecuteInTransaction(() =>
                 {
-                    Action? validate = CaptureLockedTransitionValidation(scene);
+                    Action? validate = CaptureInsertValidation(scene);
                     added = AddToFileScene(scene, description);
                     validate?.Invoke();
                 }, CommandNames.AddElement, cancellationToken: cancellationToken);
@@ -121,6 +121,24 @@ public sealed partial class ElementTemplateTools(
             ElementDescription Describe(Scene scene) => ElementTemplateResolver.CreateDescription(
                 matches[0], ReadFrameTime(scene, timeSeconds, nameof(timeSeconds)), layer);
         });
+
+    // Captured before the insertion and run after it, inside its transaction, which takes the added elements out again.
+    // The place is the one the elements got, and a locked group that the template brings itself is no reason to refuse.
+    private static Action? CaptureInsertValidation(Scene scene)
+    {
+        Action? transitions = CaptureLockedTransitionValidation(scene);
+        if (!scene.GroupElements.Any(group => group.Element.IsLocked.Value)) return transitions;
+
+        HashSet<Element> before = [.. scene.Children];
+        return () =>
+        {
+            HashSet<Element> added = [.. scene.Children.Where(element => !before.Contains(element))];
+            if (added.FirstOrDefault(element => scene.IsInLockedGroup(element, element.ZIndex.Value, element.Range, added)) is { } held)
+                throw ReconcileException.Rejected($"Timeline layer {held.ZIndex.Value} is in a locked group at that time.", "layer");
+
+            transitions?.Invoke();
+        };
+    }
 
     private IReadOnlyList<Element> AddToFileScene(Scene scene, ElementDescription description)
     {
@@ -137,10 +155,6 @@ public sealed partial class ElementTemplateTools(
         {
             throw ReconcileException.Rejected("No free placement was found for the element-set template.", "layer");
         }
-
-        // The transaction takes the added elements out again.
-        if (elements.FirstOrDefault(scene.IsInLockedGroup) is { } held)
-            throw ReconcileException.Rejected($"Timeline layer {held.ZIndex.Value} is in a locked group at that time.", "layer");
 
         scene.Groups.AddRange(groups);
         return elements;

@@ -693,6 +693,46 @@ public sealed class HtmlCompositionAddTests
         Assert.That(result.Error!.Message, Does.Contain("locked group").And.Contain("film.html"));
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void A_clip_partly_over_a_locked_group_is_refused_only_when_it_would_join_the_group(bool soundClip, bool soundGroup)
+    {
+        if (soundClip)
+        {
+            File.WriteAllText(_file, Composition.Replace(
+                """<section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>""",
+                """<audio id="intro" src="a.mp3" data-start="0" data-duration="3" data-track-index="1"></audio>"""));
+        }
+
+        Element group = Place("group", PageLayer + 1, start: 0, length: 1);
+        _session.Invoke(() =>
+        {
+            group.AddObject(soundGroup ? new Beutl.Audio.SoundGroup() : new DrawableGroup());
+            group.Objects.OfType<PortalObject>().Single().Count.Value = 1;
+            group.IsLocked.Value = true;
+        });
+        int steps = _session.History.UndoCount;
+
+        ToolResult<ApplyEditResponse> result = Add();
+
+        // A sound clip also holds the HtmlClip that ties it to its file, so a group of either kind takes it in.
+        if (soundClip || !soundGroup)
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error!.Message, Does.Contain("locked group"));
+            Assert.That(Names, Is.EqualTo(new[] { "group" }));
+            Assert.That(_session.History.UndoCount, Is.EqualTo(steps));
+        }
+        else
+        {
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            Assert.That(Named("intro").ZIndex.Value, Is.EqualTo(PageLayer + 2));
+            Assert.That(_session.Scene.IsInLockedGroup(Named("intro")), Is.False);
+        }
+    }
+
     [Test]
     public void A_clip_whose_row_is_locked_only_where_it_does_not_play_is_placed_as_the_file_says()
     {

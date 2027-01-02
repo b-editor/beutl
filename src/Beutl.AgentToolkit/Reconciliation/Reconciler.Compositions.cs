@@ -102,7 +102,7 @@ public sealed partial class Reconciler
                         $"The clips of a composition go on the layers that its tracks ask for, counted from the layer of its page element. Give {DescribeElement(page)} a layer (ZIndex) from which none of them is locked, or ask the user to unlock layer {placement.Layer} in the timeline. {LockHint}"));
                 }
 
-                if (scene.IsInLockedGroup(placement.Layer, placement.Range))
+                if (scene.IsInLockedGroup(placement.Output, placement.Layer, placement.Range))
                 {
                     throw new ReconcileException(new ToolError(
                         ErrorCode.ValidationRejected,

@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using Beutl.Engine;
+using Beutl.Media;
 
 namespace Beutl.ProjectSystem;
 
@@ -60,17 +61,26 @@ public partial class Scene
     internal bool IsInLockedGroup(Element element) => IsInLockedGroup(element, element.ZIndex.Value, element.Range);
 
     // Whether a locked group holds the element at that place. It locks everything in it, down through the groups in it.
-    internal bool IsInLockedGroup(Element element, int layer, TimeRange range)
+    // The locks of the groups in ignored do not count.
+    internal bool IsInLockedGroup(Element element, int layer, TimeRange range, IReadOnlySet<Element>? ignored = null)
     {
         if (!_hasLockedGroup) return false;
 
         // Groups that are in one another all hold it, so each is asked only once.
-        var holders = new List<GroupElement>();
-        AddHolders(element, layer, range);
+        return IsAnyLocked([.. _groupElements.Where(group => group.Span.Holds(element, layer, range))], ignored);
+    }
+
+    // The same for an element that is not made yet, by what it will show or play.
+    internal bool IsInLockedGroup(FlowInputKind output, int layer, TimeRange range)
+        => _hasLockedGroup && IsAnyLocked(
+            [.. _groupElements.Where(group => layer > group.Layer && layer <= group.LastLayer && group.Span.TakesIn(output, range))], null);
+
+    private bool IsAnyLocked(List<GroupElement> holders, IReadOnlySet<Element>? ignored)
+    {
         for (int i = 0; i < holders.Count; i++)
         {
             Element holder = holders[i].Element;
-            if (holder.IsLocked.Value) return true;
+            if (holder.IsLocked.Value && ignored?.Contains(holder) != true) return true;
             AddHolders(holder, holder.ZIndex.Value, holder.Range);
         }
 

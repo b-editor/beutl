@@ -186,6 +186,29 @@ public sealed partial class ProjectWorkflowToolsTests
     }
 
     [Test]
+    public async Task Template_insert_accepts_a_locked_group_that_the_template_holds()
+    {
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        FileEditingSession session = await CreateProjectAsync(server);
+        Element group = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "group.belm");
+        group.AddObject(new Beutl.Graphics.DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 1;
+        group.IsLocked.Value = true;
+        Element member = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1));
+        member.ZIndex.Value = 1;
+        session.History.Commit("Seed");
+        ElementTemplateSummary saved = Success(await Call<ElementTemplateSummary>(server.Client, "save_element_template",
+            ("name", "Locked set"), ("elementIds", new[] { group.Id.Value.ToString(), member.Id.Value.ToString() })));
+
+        AddElementFromTemplateResponse added = Success(await Call<AddElementFromTemplateResponse>(
+            server.Client, "add_element_from_template", ("templateId", saved.TemplateId), ("timeSeconds", 3), ("layer", 0)));
+
+        Assert.That(added.CreatedElementIds, Has.Count.EqualTo(2));
+        Element copy = session.Scene.Children.Single(item => added.CreatedElementIds.Contains(item.Id.Value.ToString()) && item.ZIndex.Value == 1);
+        Assert.That(session.Scene.IsInLockedGroup(copy), Is.True);
+    }
+
+    [Test]
     public async Task Template_save_reports_an_invalid_element_ID_as_the_timeline_tools_do()
     {
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
