@@ -128,82 +128,119 @@ public class AnimatedPngReader : MediaReader
             return true;
         }
 
-        var bitmap = RenderBitmap(detectedFrame);
-        var disposeOp = _apng.Frames[detectedFrame].fcTLChunk!.DisposeOp;
-        // 古いキャッシュは新しいフレームで上書きする前に必ず Dispose する。
-        // 抜けていると進むたびに数 MB の SKBitmap がリークする。
+        FrameCache rendered = RenderFrame(detectedFrame);
         _lastFrame?.Dispose();
-        if (disposeOp != DisposeOps.APNGDisposeOpBackground)
-        {
-            _lastFrame = new FrameCache(bitmap, detectedFrame);
-        }
-        else
-        {
-            _lastFrame = null;
-        }
+        _lastFrame = rendered;
 
-        image = Ref<Bitmap>.Create(Bitmap.FromFixedLayout(bitmap.Copy()));
+        image = Ref<Bitmap>.Create(Bitmap.FromFixedLayout(rendered.Bitmap.Copy()));
         return true;
     }
 
-    private SKBitmap RenderBitmap(int index)
+    // Composes the frames in order on a canvas that starts transparent, going on from the cached frame when it lies
+    // before this one.
+    private FrameCache RenderFrame(int index)
     {
         if (index < 0 || index >= _frameCount)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        var stack = new Stack<(Frame, int)>();
-        for (int i = index; i >= 0; i--)
+        int first = 0;
+        SKBitmap? canvasBitmap = null;
+        if (_lastFrame is { } cached && cached.Index < index)
         {
-            var info = _apng.Frames[i];
-            if (i != index && info.fcTLChunk!.DisposeOp == DisposeOps.APNGDisposeOpBackground)
-                break;
-
-            stack.Push((info, i));
-
-            if (_lastFrame is not null &&
-                _lastFrame.Index == i)
+            canvasBitmap = (cached.Previous ?? cached.Bitmap).Copy();
+            first = cached.Index + 1;
+        }
+        else
+        {
+            // A frame that replaces the whole canvas hides everything before it.
+            for (int i = index; i > 0; i--)
             {
-                break;
+                if (ReplacesCanvas(_apng.Frames[i].fcTLChunk!, i, index))
+                {
+                    first = i;
+                    break;
+                }
             }
 
-            if (info.fcTLChunk!.BlendOp == BlendOps.APNGBlendOpSource)
-            {
-                break;
-            }
+            canvasBitmap = new SKBitmap(new SKImageInfo(VideoInfo.FrameSize.Width, VideoInfo.FrameSize.Height, SKColorType.Bgra8888));
+            canvasBitmap.Erase(SKColors.Transparent);
         }
 
-        var frameBitmap =
-            new SKBitmap(new SKImageInfo(VideoInfo.FrameSize.Width, VideoInfo.FrameSize.Height, SKColorType.Bgra8888));
-        using var canvas = new SKCanvas(frameBitmap);
-        using var paint = new SKPaint();
-        foreach ((Frame info, int i) in stack)
+        SKBitmap? previous = null;
+        try
         {
-            var fcTL = info.fcTLChunk!;
-            paint.BlendMode = fcTL.BlendOp == BlendOps.APNGBlendOpOver
-                ? SKBlendMode.SrcOver
-                : SKBlendMode.Src;
-
-            if (_lastFrame is not null &&
-                _lastFrame.Index == i)
+            using var canvas = new SKCanvas(canvasBitmap);
+            using var paint = new SKPaint();
+            if (first > 0 && _lastFrame is { } resumed && resumed.Index == first - 1
+                && DisposalOf(resumed.Index) == DisposeOps.APNGDisposeOpBackground)
             {
-                canvas.DrawBitmap(
-                    _lastFrame.Bitmap,
-                    SKRect.Create(fcTL.XOffset, fcTL.YOffset, fcTL.Width, fcTL.Height),
-                    SKSamplingOptions.Default,
-                    paint);
-                continue;
+                ClearArea(canvas, _apng.Frames[resumed.Index].fcTLChunk!);
             }
 
-            using var tmp = SKBitmap.Decode(info.GetStream());
+            for (int i = first; i <= index; i++)
+            {
+                Frame info = _apng.Frames[i];
+                fcTLChunk fcTL = info.fcTLChunk!;
+                DisposeOps disposal = DisposalOf(i);
+                if (disposal == DisposeOps.APNGDisposeOpPrevious)
+                {
+                    // The next frame starts from this canvas as it is.
+                    if (i < index)
+                        continue;
 
-            canvas.DrawBitmap(
-                tmp,
-                SKRect.Create(fcTL.XOffset, fcTL.YOffset, fcTL.Width, fcTL.Height),
-                SKSamplingOptions.Default,
-                paint);
+                    canvas.Flush();
+                    previous = canvasBitmap.Copy();
+                }
+
+                using MemoryStream stream = info.GetStream();
+                using SKBitmap decoded = SKBitmap.Decode(stream)
+                    ?? throw new InvalidDataException($"Failed to decode frame {i}.");
+                paint.BlendMode = fcTL.BlendOp == BlendOps.APNGBlendOpOver ? SKBlendMode.SrcOver : SKBlendMode.Src;
+                canvas.DrawBitmap(decoded, fcTL.XOffset, fcTL.YOffset, SKSamplingOptions.Default, paint);
+
+                if (i < index && disposal == DisposeOps.APNGDisposeOpBackground)
+                    ClearArea(canvas, fcTL);
+            }
+
+            return new FrameCache(canvasBitmap, previous, index);
+        }
+        catch
+        {
+            canvasBitmap.Dispose();
+            previous?.Dispose();
+            throw;
+        }
+    }
+
+    // There is nothing before the first frame to go back to, so the specification has it cleared.
+    private DisposeOps DisposalOf(int index)
+    {
+        DisposeOps disposal = _apng.Frames[index].fcTLChunk!.DisposeOp;
+        return index == 0 && disposal == DisposeOps.APNGDisposeOpPrevious ? DisposeOps.APNGDisposeOpBackground : disposal;
+    }
+
+    private bool ReplacesCanvas(fcTLChunk fcTL, int i, int index)
+    {
+        if (fcTL.XOffset != 0 || fcTL.YOffset != 0
+            || fcTL.Width < VideoInfo.FrameSize.Width || fcTL.Height < VideoInfo.FrameSize.Height)
+        {
+            return false;
         }
 
-        return frameBitmap;
+        DisposeOps disposal = DisposalOf(i);
+        if (disposal == DisposeOps.APNGDisposeOpPrevious)
+            return false;
+
+        return fcTL.BlendOp == BlendOps.APNGBlendOpSource
+            || (i < index && disposal == DisposeOps.APNGDisposeOpBackground);
+    }
+
+    private static void ClearArea(SKCanvas canvas, fcTLChunk fcTL)
+    {
+        canvas.Save();
+        canvas.ClipRect(SKRect.Create(fcTL.XOffset, fcTL.YOffset, fcTL.Width, fcTL.Height));
+        canvas.Clear(SKColors.Transparent);
+        canvas.Restore();
     }
 
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
@@ -220,11 +257,13 @@ public class AnimatedPngReader : MediaReader
         _lastFrame = null;
     }
 
-    private record FrameCache(SKBitmap Bitmap, int Index) : IDisposable
+    // Previous is the canvas that a frame disposed of by going back leaves behind.
+    private record FrameCache(SKBitmap Bitmap, SKBitmap? Previous, int Index) : IDisposable
     {
         public void Dispose()
         {
             Bitmap.Dispose();
+            Previous?.Dispose();
         }
     }
 }
