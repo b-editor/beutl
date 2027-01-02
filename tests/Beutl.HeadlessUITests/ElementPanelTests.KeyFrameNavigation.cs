@@ -172,6 +172,26 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_value_typed_after_going_to_a_keyframe_between_frames_changes_that_keyframe()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        KeyFrameAnimation<float> animation = Animate(width, (0, 10), (0.04, 20), (0.08, 30));
+        panel.History.Commit("test setup");
+        HeadlessTestHelpers.Render(3);
+        PropertyEditor field = panel.Field(width);
+        HeadlessTestHelpers.Click(field);
+
+        panel.Window.KeyPressQwerty(PhysicalKey.ArrowRight, VisitKeys);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(field.GetVisualDescendants().OfType<TextBox>().First().SelectedText, Is.EqualTo("20"));
+        panel.Window.KeyTextInput("25");
+        panel.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Values(animation), Is.EqualTo(new[] { 10f, 25f, 30f }));
+    }
+
+    [AvaloniaTest]
     public async Task The_menu_of_a_field_goes_to_its_other_keyframes_also_while_locked()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());

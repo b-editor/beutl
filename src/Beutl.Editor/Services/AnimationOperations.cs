@@ -7,6 +7,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
+using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Reactive;
@@ -66,7 +67,7 @@ internal static class AnimationOperations
     private static EngineObject? GetOwner(IPropertyAnimation animation, EngineObject? fallbackOwner)
         => animation.FindHierarchicalParent<EngineObject>() ?? fallbackOwner;
 
-    // The keyframe that an edit made with the playhead at time changes: the one on that frame. An edit with none there adds
+    // The keyframe that an edit made with the playhead at time changes: the one at that time or on that frame. An edit with none there adds
     // one, so this is null, unless the playhead is outside the time of the object the animation belongs to. A keyframe added
     // there would show nowhere, so the edit changes the nearest one instead: the first before that time, the last after it.
     // A type with nothing in between, such as an enum, has the value of the next keyframe all the way to it, so that is the one
@@ -77,8 +78,13 @@ internal static class AnimationOperations
         IListProperty<IKeyFrame> keyFrames = animation.KeyFrames;
         if (keyFrames.Count == 0) return null;
 
-        MediaTime keyTime = ConvertKeyTime(animation, time, scene, fallbackOwner);
-        if (keyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) is { } onFrame) return onFrame;
+        Rational rate = scene.GetFrameRate();
+        MediaTime origin = GetTimeOrigin(animation, fallbackOwner);
+        MediaTime keyTime = (time - origin).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+        // A keyframe between frames, as a change of the frame rate leaves, when the playhead went to exactly that one.
+        MediaTime exact = time - MediaTimeJsonConverter.SnapToFrame(origin, rate);
+        if (exact != keyTime && keyFrames.FindKeyFrameOnFrame(exact, rate) is { } atExact) return atExact;
+        if (keyFrames.FindKeyFrameOnFrame(keyTime, rate) is { } onFrame) return onFrame;
 
         if (!AnimatorRegistry.HasAnimator(animation.ValueType))
         {
