@@ -151,14 +151,25 @@ public sealed class AgentHostProjectToolsTests
 
         string home = TestShell.NewWorkspace($"agent-rename-home-{Guid.NewGuid():N}");
         string? renamed = null;
+        Guid threadId = default;
+        var looked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var again = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var bridge = new AgentTabTestBridge
         {
-            Script = async (turn, _) =>
+            Script = async (turn, token) =>
             {
+                if (renamed is not null)
+                {
+                    again.TrySetResult();
+                    await Task.Delay(Timeout.Infinite, token);
+                }
+
+                threadId = turn.ThreadId;
                 await using McpClient client = await ConnectAsync(_host, turn.ThreadId);
                 string now = Success(await client.CallToolAsync("rename_project", Target(("name", "Mine"))))["projectFile"]!.GetValue<string>();
                 Success(await client.CallToolAsync("add_marker", Target(("timeSeconds", 1), ("name", "Here"))));
                 renamed = now;
+                await looked.Task.WaitAsync(token);
 
                 Dictionary<string, object?> Target(params (string Name, object? Value)[] arguments)
                     => new(arguments.Select(argument => KeyValuePair.Create(argument.Name, argument.Value))) { ["sceneId"] = scene.ToString() };
@@ -173,19 +184,40 @@ public sealed class AgentHostProjectToolsTests
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
         var workspace = new BeutlAgentWorkspaceHost(runtime, _host, config, home);
         (IAgentWorkspaceHost? workspaceBefore, AgentHostEndpoint? hostBefore) = (TestShell.Editor.AgentWorkspaceHost, TestShell.Editor.AgentHost);
+        workspace.ThreadSessions.BeginProjectActivity = workspaceBefore!.ThreadSessions.BeginProjectActivity;
         (TestShell.Editor.AgentWorkspaceHost, TestShell.Editor.AgentHost) = (workspace, _host);
         try
         {
             using AgentTabViewModel tab = workspace.CreateWorkspace(editor)!;
             await tab.InitializeAsync();
             tab.Prompt = "Call this project Mine";
-            await tab.SendAsync();
+            _ = tab.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => renamed is not null, TestLimits.Hang, "The turn did not go on.");
+            HeadlessTestHelpers.Settle();
+
+            // The window has seen the project leave its old name, and the turn goes on under the new one.
+            AgentThreadController? controller = workspace.ThreadSessions.ForProject(renamed!).Find(threadId);
+            Assert.That(controller, Is.Not.Null);
+            Assert.That(controller!.IsRunning && !controller.IsStopping, Is.True);
+            looked.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => renamed is not null && runtime.GetActiveThreads().Count == 0, TestLimits.Hang, "The turn did not end.");
 
             AgentThreadMetadata thread = (await runtime.ListThreadsAsync(renamed!)).Single();
             Assert.That((await runtime.LoadTimelineAsync(renamed!, thread.Id)).OfType<AgentTurnCompleted>(), Has.One.Items);
             Assert.That(TestShell.Sessions.Find(renamed!)!.Project.Items.OfType<Scene>().Single().Markers, Has.One.Items);
             Assert.That(TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single().Markers, Is.Empty, "the copy is another project");
+
+            // A rename by the user still stops the turns.
+            EditViewModel reopened = AgentRequestEditor.EditorsOf(TestShell.Editor, TestShell.Sessions.Find(renamed!)!.Project).Single();
+            using AgentTabViewModel next = workspace.CreateWorkspace(reopened)!;
+            await next.InitializeAsync();
+            next.Prompt = "Wait";
+            _ = next.SendAsync();
+            await again.Task.WaitAsync(TestLimits.Hang);
+            string? byUser = await new ProjectDiskRename(TestShell.Project, TestShell.Editor) { PromptNewNameAsync = _ => Task.FromResult<string?>("Yours") }
+                .RenameAsync(renamed!);
+            Assert.That(byUser, Is.Not.Null);
+            await HeadlessTestHelpers.WaitUntilAsync(() => runtime.GetActiveThreads().Count == 0, TestLimits.Hang, "The turn did not stop.");
         }
         finally
         {

@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.VersionControl;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -222,6 +223,7 @@ public sealed class EditorProjectSessionGateway(
     // The scenes keep their IDs, and the undo history ends. The name is that of the file, without its extension.
     internal async Task<ProjectSessionResult> RenameProjectAsync(IEditingSession session, string name)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             Project project = RequireRenamable(session);
@@ -229,14 +231,19 @@ public sealed class EditorProjectSessionGateway(
             if (Path.GetFileNameWithoutExtension(file) == name) return AttachToOpenProject(project);
 
             var refusal = new RenameRefusal();
-            string? renamed = await new ProjectDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
-                .RenameAsync(file);
+            using var turns = new TurnsKeptThroughRename(editorService, file, requestProject);
+            string? renamed = await new ProjectDiskRename(projectService, editorService, refusal)
+            {
+                PromptNewNameAsync = _ => Task.FromResult<string?>(name),
+                Renamed = turns.Follow,
+            }.RenameAsync(file);
             return await OpenProjectAsync(renamed ?? throw await RefuseRenameAsync(refusal, file, file));
         });
     }
 
     internal async Task<(Scene Scene, ProjectSessionResult Opened)> RenameSceneAsync(IEditingSession session, string name)
     {
+        string? requestProject = RequestProjectFile;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             Project project = RequireRenamable(session);
@@ -246,6 +253,7 @@ public sealed class EditorProjectSessionGateway(
             if (Path.GetFileNameWithoutExtension(sceneFile) == name) return (scene, AttachToOpenProject(project));
 
             var refusal = new RenameRefusal();
+            using var turns = new TurnsKeptThroughRename(editorService, file, requestProject);
             string? renamed = await new SceneDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
                 .RenameAsync(project, scene);
             if (renamed is null) throw await RefuseRenameAsync(refusal, file, sceneFile);
@@ -253,6 +261,40 @@ public sealed class EditorProjectSessionGateway(
             ProjectSessionResult opened = await OpenProjectAsync(file);
             return (opened.Project.Items.OfType<Scene>().First(item => item.Id.Value == id), opened);
         });
+    }
+
+    // The turns of a project's agents go on when one of them renames it or one of its scenes. A project in the background is closed
+    // from the end of the rename until it is loaded again, and would otherwise count as left.
+    private sealed class TurnsKeptThroughRename : IDisposable
+    {
+        private readonly EditorService _editors;
+        private readonly AgentThreadSessionHub? _turns;
+        private string _file;
+
+        public TurnsKeptThroughRename(EditorService editors, string file, string? requestProject)
+        {
+            (_editors, _file) = (editors, file);
+            if (requestProject is not null && FilePathComparison.AreSameCanonicalPath(requestProject, file))
+                _turns = editors.AgentWorkspaceHost?.ThreadSessions;
+            _turns?.SetReopening(_file, true);
+        }
+
+        public void Follow(string file, string renamed)
+        {
+            if (_turns is null) return;
+            _turns.SetReopening(_file, false);
+            _turns.FollowRename(file, renamed);
+            _file = renamed;
+            _turns.SetReopening(_file, true);
+        }
+
+        public void Dispose()
+        {
+            if (_turns is null) return;
+            _turns.SetReopening(_file, false);
+            // What could not be opened again is left after all.
+            _editors.StopTurnsOfProjectsNotLoaded?.Invoke();
+        }
     }
 
     // A refused rename can have closed the project already, and opens only the shown one again.

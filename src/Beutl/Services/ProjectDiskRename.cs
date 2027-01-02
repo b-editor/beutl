@@ -33,6 +33,9 @@ internal sealed class ProjectDiskRename(
     // Gives the new name in place of the dialog when set, for an agent and for tests.
     internal Func<ProjectDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
 
+    // Told the old and the new project file once they are renamed, before the project opens again.
+    internal Action<string, string>? Renamed { get; init; }
+
     public Task<string?> RenameAsync(string projectFile) => RenameAsync(projectFile, editorService);
 
     // dialogHost is the window the rename was asked for in, such as that of a scene of the project.
@@ -142,6 +145,7 @@ internal sealed class ProjectDiskRename(
                 {
                     projectService.Synchronizer?.OnMoved(target.ProjectFile, newProjectFile);
                     editorService.AgentHost?.TurnHistory.MoveProject(target.ProjectFile, newProjectFile);
+                    Renamed?.Invoke(target.ProjectFile, newProjectFile);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

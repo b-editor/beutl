@@ -407,6 +407,14 @@ internal sealed partial class AgentThreadController : AgentBindable
             _run = RunQueueAsync(next);
     }
 
+    internal void ForgetEditors()
+    {
+        foreach (var message in _queue)
+            message.Editor = null;
+        if (_active is { } turn)
+            turn.Message.Editor = null;
+    }
+
     internal void ResolveQueuedEditors()
     {
         foreach (var message in _queue)
@@ -476,7 +484,7 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     private AgentQueuedMessage? WaitingContinuation()
     {
-        if (_closed || _project.IsLeaving || _project.Lifetime.IsCancellationRequested)
+        if (_closed || _project.IsLeaving || _project.HasSessionBeforeRename(ThreadId) || _project.Lifetime.IsCancellationRequested)
             return null;
         if (_turnElsewhere is { } turnId && _host.GetProviders().FirstOrDefault(provider => provider.Id == _providerId) is { } own)
         {
@@ -605,6 +613,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             FinishInteractions();
 
             next = CompleteTurn(turn, outcome, failure);
+            _project.EndSessionBeforeRename(ThreadId);
             // It had nothing left to go on with, so looking for more would find the same.
             if (next is null && (turn.HasStarted || !message.IsContinuation))
                 next = WaitingContinuation();
