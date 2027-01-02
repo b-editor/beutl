@@ -874,6 +874,45 @@ public class NodeGraphMutationServiceTests
         Assert.That(new[] { true, false }.Select(input => GraphModel.GetPortConnections(Outer(input)).Single().Value), Is.EqualTo(links));
     }
 
+    [Test]
+    public void RemoveNode_AtTheBoundaryOfAGroup_RemovesTheLinksOutsideToo(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode))] Type type, [Values] bool isInput, [Values] bool inList)
+    {
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(_graph);
+        var group = (GroupNode)Activator.CreateInstance(type)!;
+        var other = new RandomSingleNode();
+        _graph.Nodes.AddRange([group, other]);
+        GraphGroup inner = group.Group.Value;
+        if (inner.Input.Value is null) inner.Nodes.Add(new GroupInput());
+        if (inner.Output.Value is null) inner.Nodes.Add(new GroupOutput());
+        inner.Input.Value!.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "State" } });
+        inner.Output.Value!.Items.Add(new GroupOutput.GroupOutputPort<float> { Name = { Value = "State" } });
+        inner.Connect((IInputPort)inner.Output.Value.Items[^1], (IOutputPort)inner.Input.Value.Items[^1]);
+        INodeMember Outer(bool input) => group.Items.Single(port => port.Name.Value == "State" && port is IInputPort == input);
+        _graph.Connect((IInputPort)Outer(input: true), other.Value);
+        _graph.Connect(other.Items.OfType<IInputPort>().First(), (IOutputPort)Outer(input: false));
+        Connection[] links = [.. _graph.AllConnections];
+        Connection[] remaining = isInput ? links[1..] : links[..1];
+        _history.Commit("Test setup");
+
+        GraphNode boundary = isInput ? inner.Input.Value! : inner.Output.Value!;
+        if (inList) _service.RemoveNode(inner, [boundary]);
+        else _service.RemoveNode(inner, boundary);
+        Assert.That(_graph.AllConnections, Is.EqualTo(remaining));
+        Assert.That(inner.AllConnections, Is.Empty);
+
+        _history.Undo();
+        Assert.That(_graph.AllConnections, Is.EqualTo(links));
+        Assert.That(inner.AllConnections, Has.Count.EqualTo(1));
+        Assert.That(new[] { true, false }.Select(input => GraphModel.GetPortConnections(Outer(input)).Single().Value), Is.EqualTo(links));
+        Assert.That(links[0].Input.Value.Value, Is.SameAs(Outer(true)));
+        Assert.That(links[1].Output.Value.Value, Is.SameAs(Outer(false)));
+
+        _history.Redo();
+        Assert.That(_graph.AllConnections, Is.EqualTo(remaining));
+        Assert.That(inner.Nodes, Does.Not.Contain(boundary));
+    }
+
     // A keyframe whose easing could not be read is the one thing in a node that protects its clip, so removing that
     // node repairs the clip; any other node stays as it is while the clip is protected.
     [Test]
