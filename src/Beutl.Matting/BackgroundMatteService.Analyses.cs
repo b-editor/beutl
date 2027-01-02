@@ -81,7 +81,11 @@ public sealed partial class BackgroundMatteService
         public bool NeedsTracker => Sources?.Anchors != null || Uncorrected.Count > 0;
 
         // What the time that a frame takes is measured by: following takes as long again for each subject.
-        public string? TimeKey => Sources?.Anchors is { } anchors ? $"{MatteModelNames.WithTracker(Model!)}x{anchors.Subjects.Length}" : Model;
+        public string? TimeKey => Sources is not { } sources
+            ? null
+            : sources.Anchors is { } anchors
+                ? $"{MatteModelNames.WithTracker(sources.Model)}x{anchors.Subjects.Length}"
+                : sources.Model;
 
         public bool HasSubject { get; set; }
 
@@ -919,22 +923,29 @@ public sealed partial class BackgroundMatteService
 
         Job? job = null;
         (MatteSources Sources, int Frame)? painted = null;
+        string? timeKey = null;
+        int before = 0;
         lock (_lock)
         {
             changed |= _current != chosen || _installing != installing;
             _current = chosen;
             _installing = installing;
-            // What was just painted comes before the frames that have no matte yet, as the user looks at it.
-            if (chosen is { Uncorrected.Count: > 0 } && NextFrame(chosen, chosen.Uncorrected) is { } uncorrected)
+            if (chosen != null)
             {
-                painted = (chosen.Sources!, uncorrected);
+                before = chosen.Made;
+                timeKey = chosen.TimeKey;
             }
-            else if (chosen is { Missing.Count: > 0, Model: { } model } && NextFrame(chosen, chosen.Missing) is { } frame)
+
+            // What was just painted comes before the frames that have no matte yet, as the user looks at it.
+            if (chosen is { Uncorrected.Count: > 0, Sources: { } paintedSources } && NextFrame(chosen, chosen.Uncorrected) is { } uncorrected)
+            {
+                painted = (paintedSources, uncorrected);
+            }
+            else if (chosen is { Missing.Count: > 0, Sources: { } sources } && NextFrame(chosen, chosen.Missing) is { } frame)
             {
                 BackgroundMatteSubject subject = chosen.Subject;
-                MatteSources sources = chosen.Sources!;
                 job = new Job(
-                    sources.Own(frame), (UInt128)frame, model,
+                    sources.Own(frame), (UInt128)frame, sources.Model,
                     new MediaFrame(subject.Path, subject.IsStill ? null : frame, subject.Deinterlace), sources.Source, null, null)
                 {
                     Analysis = chosen,
@@ -946,9 +957,6 @@ public sealed partial class BackgroundMatteService
         if (changed)
             Changed();
         long start = _time.GetTimestamp();
-        int before;
-        lock (_lock)
-            before = chosen?.Made ?? 0;
         if (painted is { } strokes)
         {
             StepStrokes(chosen!, strokes.Sources, strokes.Frame);
@@ -962,13 +970,14 @@ public sealed partial class BackgroundMatteService
         bool isMade = !job.File.Contains(job.Key);
         if (job.Plan == null)
         {
-            if (Do(job) && isMade)
-                Measure(chosen!.TimeKey!, _time.GetElapsedTime(start).TotalSeconds);
+            if (Do(job) && isMade && timeKey != null)
+                Measure(timeKey, _time.GetElapsedTime(start).TotalSeconds);
             return true;
         }
 
         Do(job);
-        MeasureShared(chosen!, chosen!.TimeKey!, start, before);
+        if (timeKey != null)
+            MeasureShared(chosen!, timeKey, start, before);
         return true;
     }
 
@@ -993,11 +1002,19 @@ public sealed partial class BackgroundMatteService
 
     private bool IsReady(Analysis analysis, ref Analysis? installing, ref bool changed)
     {
-        if (analysis.Needed is not { } model)
+        string? model;
+        bool hasAnchors;
+        lock (_lock)
+        {
+            model = analysis.Needed;
+            hasAnchors = analysis.Sources?.Anchors != null;
+        }
+
+        if (model is null)
             return false;
 
         // What is missing needs the tracker. What another computer followed already is there without it.
-        if (analysis.Sources!.Anchors != null && !_models.HasTracker)
+        if (hasAnchors && !_models.HasTracker)
         {
             lock (_lock)
                 analysis.Failure = new MediaAnalysisFailure(null, "This computer cannot follow picked subjects.");
@@ -1007,6 +1024,7 @@ public sealed partial class BackgroundMatteService
 
         MatteModelDownload download = _models.GetDownload(model);
         bool asks;
+        bool isUrgent;
         lock (_lock)
         {
             // Who asks while the download that was stopped is still ending wants the next one.
@@ -1019,6 +1037,7 @@ public sealed partial class BackgroundMatteService
             }
 
             asks = analysis.AsksAgain && !isEnding;
+            isUrgent = analysis.IsUrgent;
         }
 
         if (asks || (download.State == MatteModelDownloadState.Missing && !analysis.AskedForModel))
@@ -1030,7 +1049,7 @@ public sealed partial class BackgroundMatteService
                 analysis.AskedForModel = true;
             }
 
-            download = _models.Download(model, isAskedFor: asks || analysis.IsUrgent);
+            download = _models.Download(model, isAskedFor: asks || isUrgent);
         }
 
         switch (download.State)

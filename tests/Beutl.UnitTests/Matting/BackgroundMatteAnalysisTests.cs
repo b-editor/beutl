@@ -810,6 +810,34 @@ public sealed class BackgroundMatteAnalysisTests
         }
     }
 
+    [Test]
+    public void Replacing_the_video_while_a_frame_is_being_analyzed_restarts_cleanly()
+    {
+        using var models = new Models();
+        using BackgroundMatteService service = Create(models);
+        using IBackgroundMatteAnalysis analysis = service.Open(Subject());
+        int replaced = 0;
+        models.Entered = () =>
+        {
+            if (Interlocked.Exchange(ref replaced, 1) == 0)
+            {
+                File.WriteAllText(VideoPath, "a brighter video");
+                // Triggers ResetIfReplaced on another thread while Analyze() is inside Do(job).
+                _ = service.FindForFile(new MediaFrame(VideoPath, 0), Request());
+            }
+        };
+
+        analysis.Want(MatteFrameSet.Range(0, 6));
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(replaced, Is.EqualTo(1));
+            Assert.That(analysis.Status.Failure, Is.Null);
+            Assert.That(analysis.Status.MadeFrames, Is.EqualTo(6));
+        });
+    }
+
     private sealed class Models : IMatteModelSource
     {
         private int _calls;
