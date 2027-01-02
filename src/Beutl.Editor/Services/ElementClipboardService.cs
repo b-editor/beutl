@@ -407,6 +407,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
         }
 
         newElement.Start.Value = start;
+        newElement.KeepStartOnJoining();
         newElement.ZIndex.Value = zIndex;
         newElement.Uri = ElementFileNaming.GetUri(scene.Uri!, newElement.Id.Value);
         scene.AddChild(newElement, ElementOverlapHandling.Allow, _configuration.AutoAdjustSceneDuration.Value);
