@@ -25,6 +25,11 @@ public sealed class CombinedEditorAttribute(string second) : Attribute
 
     public Type? ResourceType { get; set; }
 
+    // Whether the properties take a row each until the user joins them. False shows them as one row until the user
+    // separates them. Properties that already act as one, through a shared expression, a shared link or a scene input
+    // that holds them together, start as one row either way.
+    public bool IsSeparatedByDefault { get; set; }
+
     public string? GetName() => new DisplayAttribute { Name = Name, ResourceType = ResourceType }.GetName();
 
     // The names of the properties that this joins to the one it is on, in their order.

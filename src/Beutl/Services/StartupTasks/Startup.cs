@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.RuntimeComponents;
 using Beutl.Services.Tutorials;
 using Beutl.ViewModels.ExtensionsPages;
@@ -41,7 +42,7 @@ public sealed class Startup
 
     internal Startup(
         BeutlApiApplication apiApp, ProjectService projectService, EditorService editorService, string lastStartedVersion,
-        Func<bool>? isWindowOpen = null, IServiceProvider? appServices = null, Func<ProjectService?>? openWindow = null)
+        Func<bool>? isWindowOpen = null, IServiceProvider? appServices = null, Func<ProjectService?>? openWindow = null, TimeSpan? extensionUpdateWait = null)
     {
         _apiApp = apiApp;
         _appServices = appServices ?? editorService.AppServices;
@@ -50,6 +51,7 @@ public sealed class Startup
         _isWindowOpen = isWindowOpen ?? (static () => true);
         _openWindow = openWindow ?? (static () => null);
         IsAppUpgrade = NuGetVersion.TryParse(lastStartedVersion, out var previous) && NuGetVersion.Parse(BeutlApplication.Version) > previous;
+        ExtensionUpdateWait = extensionUpdateWait;
         Initialize();
     }
 
@@ -58,6 +60,9 @@ public sealed class Startup
     internal GlobalConfiguration Configuration => _appServices.GetRequiredService<GlobalConfiguration>();
 
     internal bool IsAppUpgrade { get; }
+
+    // Test seam: how long loading the extensions waits for updates.
+    internal TimeSpan? ExtensionUpdateWait { get; }
 
     private async void Initialize()
     {
@@ -78,11 +83,34 @@ public sealed class Startup
         await Task.WhenAll(_tasks.Values.Select(v => v.Value.Task)).ConfigureAwait(false);
     }
 
+    // Waits for what opening a project that Beutl was started with needs: the extensions, the components, and the projects that
+    // come back after a crash, which have the first window before it.
+    internal Task WaitForOpeningProjects() => WaitForOpeningProjects(_tasks.Select(task => (task.Key, task.Value.Value.Task)));
+
+    // Those that ask a server are left out, so that a slow one does not hold the projects back. Any other task is waited for.
+    internal static Task WaitForOpeningProjects(IEnumerable<(Type Type, Task Task)> tasks)
+        => Task.WhenAll(tasks.Where(task => task.Type != typeof(AuthenticationTask) && task.Type != typeof(SettingsSyncTask)
+            && task.Type != typeof(CheckForUpdatesTask) && task.Type != typeof(CheckForPackageUpdatesTask)).Select(task => task.Task));
+
     // For the startup tasks, while they run.
     internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService!, _projectService!, Notifications);
 
     // What a notification about packages opens, over the window used last when the user clicks.
     internal void OpenExtensionsLibrary() => _appServices.GetService<AppRuntime>()?.OpenExtensionsLibrary(checkUpdates: true);
+
+    // Quits Beutl as Exit does and starts it again, which applies the extension updates that wait.
+    internal async void Relaunch()
+    {
+        try
+        {
+            if (_appServices.GetService<AppRuntime>() is { } runtime)
+                await runtime.RelaunchAsync();
+        }
+        catch (Exception e)
+        {
+            await e.Handle(Notifications);
+        }
+    }
 
     public async Task WaitLoadingExtensions()
     {

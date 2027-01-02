@@ -13,6 +13,7 @@ public sealed class LoadInstalledExtensionTask : StartupTask
 {
     private readonly ILogger<LoadInstalledExtensionTask> _logger = Log.CreateLogger<LoadInstalledExtensionTask>();
     private readonly PackageManager _manager;
+    private readonly ConcurrentDictionary<string, PackageIdentity> _replaceable = new(StringComparer.OrdinalIgnoreCase);
 
     public LoadInstalledExtensionTask(PackageManager manager, Startup startup)
     {
@@ -51,13 +52,35 @@ public sealed class LoadInstalledExtensionTask : StartupTask
 
     public ConcurrentBag<(LocalPackage, Exception)> Failures { get; } = [];
 
+    // The check for updates that began before the extensions loaded. It goes on when loading no longer waits for it.
+    internal (Task<(int Staged, IReadOnlyList<PackageUpdate> Remaining)> Check, ExtensionUpdateRound Round)? EarlyCheck { get; private set; }
+
+    // Extensions that failed before any of their code ran, so that an update can take their place while Beutl runs.
+    internal IReadOnlyList<PackageIdentity> ReplaceableFailures => [.. _replaceable.Values];
+
+    internal void ForgetReplaceable(PackageIdentity package) => _replaceable.TryRemove(package.Id, out _);
+
     private async Task LoadInstalledAsync(Startup startup, HashSet<string> failedPackageIds, Activity? activity)
     {
         var operations = startup.CreatePackageOperations();
         NuGetVersion host = NuGetVersion.Parse(BeutlApplication.Version);
         PackageIdentity[] installed = [.. operations.InstalledPackageRepository.GetLocalPackages()
             .OrderBy(p => p.Id, StringComparer.OrdinalIgnoreCase)];
-        await PrepareExternalUpdateAsync(startup, installed, host);
+        await PrepareUpdatesAsync(startup, installed, host);
+
+        PreparedPackage? Prepare(LocalPackage package)
+        {
+            try
+            {
+                return _manager.Prepare(package);
+            }
+            catch
+            {
+                _replaceable[package.Name] = new PackageIdentity(package.Name, NuGetVersion.Parse(package.Version));
+                throw;
+            }
+        }
+
 
         // A staged replacement loads in the same position as the original extension. The packages
         // before and after it still prepare in parallel, just as on a launch without updates.
@@ -65,7 +88,7 @@ public sealed class LoadInstalledExtensionTask : StartupTask
         var batch = new List<LocalPackage>();
         async Task LoadBatchAsync()
         {
-            await LoadPackagesAsync(batch, _manager.Prepare, primitives, prepared => _manager.Load(prepared), _logger, activity, Failures);
+            await LoadPackagesAsync(batch, Prepare, primitives, prepared => _manager.Load(prepared), _logger, activity, Failures);
             batch.Clear();
         }
 
@@ -81,6 +104,7 @@ public sealed class LoadInstalledExtensionTask : StartupTask
             if (failedPackageIds.Contains(item.Name))
             {
                 _logger.LogWarning("Skipping package {PackageName} due to dependency re-resolution failure.", item.Name);
+                _replaceable[package.Id] = package;
                 Failures.Add((item, new InvalidOperationException($"Dependency re-resolution failed for package '{item.Name}'.")));
             }
             else
@@ -94,28 +118,53 @@ public sealed class LoadInstalledExtensionTask : StartupTask
             startup.Notifications.ShowSuccess(ExtensionsStrings.AutomaticExtensionUpdateCompleted, string.Empty);
     }
 
-    private async Task PrepareExternalUpdateAsync(Startup startup, PackageIdentity[] installed, NuGetVersion host)
+    // Gives updates a chance to load on this launch. A download that takes longer goes on in the background, and the
+    // check after loading picks it up without keeping a project waiting for the store. After a Beutl upgrade the
+    // installed versions are more likely not to load, so startup waits longer.
+    private async Task PrepareUpdatesAsync(Startup startup, PackageIdentity[] installed, NuGetVersion host)
     {
-        GlobalConfiguration settings = startup.Configuration;
-        if (!startup.IsAppUpgrade || !settings.UpdateConfig.ShouldUpdateExtensions(true)) return;
-        // Give fast updates a chance to load on this launch. The normal check after loading picks
-        // up any missing downloads without keeping a project waiting for the store.
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        bool appUpdate = startup.IsAppUpgrade;
+        if (!startup.Configuration.UpdateConfig.ShouldUpdateExtensions(appUpdate) || !installed.Any(IsExtension)) return;
+
+        var downloading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var round = new ExtensionUpdateRound { Downloading = () => downloading.TrySetResult() };
+        Task authentication = startup.GetTask<AuthenticationTask>().Task;
+        Task<(int Staged, IReadOnlyList<PackageUpdate> Remaining)> check = Task.Run(async () =>
+        {
+            await authentication;
+            return await _manager.StageExtensionUpdatesAsync(host, appUpdate, CancellationToken.None, installed, round);
+        });
+        EarlyCheck = (check, round);
+
+        (TimeSpan forCheck, TimeSpan forDownloads) = appUpdate
+            ? (TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10))
+            : (TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5));
+        if (startup.ExtensionUpdateWait is { } wait) (forCheck, forDownloads) = (wait, wait);
+        using var done = new CancellationTokenSource();
         try
         {
-            bool includeStandalone = settings.UpdateConfig.ShouldUpdateExtensions(false);
-            PackageIdentity[] missing = [.. installed.Where(p => PackageInstaller.FindStagedExtensionUpdate(p, host, includeStandalone) == null)];
-            if (missing.Length == 0) return;
-            await startup.GetTask<AuthenticationTask>().Task.WaitAsync(deadline.Token);
-            await _manager.StageExtensionUpdatesAsync(host, appUpdate: true, deadline.Token, missing);
+            await Task.WhenAny(check, downloading.Task, Task.Delay(forCheck, done.Token));
+            if (!check.IsCompleted && downloading.Task.IsCompleted)
+                await Task.WhenAny(check, Task.Delay(forDownloads, done.Token));
+            if (!check.IsCompleted)
+                _logger.LogInformation("Continuing startup before all extension updates are ready.");
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        finally
         {
-            _logger.LogInformation("Continuing startup before all extension updates are ready.");
+            done.Cancel();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException and not ObjectDisposedException)
+    }
+
+    private static bool IsExtension(PackageIdentity package)
+    {
+        try
         {
-            _logger.LogWarning(ex, "Could not check for extension updates after the Beutl upgrade.");
+            return PackageManager.ReadInstalledPackage(package)?.Tags.GetPackageKind() == PackageKind.Extension;
+        }
+        catch (Exception)
+        {
+            // Loading reports it.
+            return false;
         }
     }
 

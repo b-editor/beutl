@@ -1,4 +1,5 @@
 ﻿using System.Reactive;
+using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
@@ -61,6 +62,15 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         _others = [.. rest];
         // Whatever is sized by the frame can leave a part of itself outside.
         if (_fit is not null && _property.GetOwnerObject() is Drawable drawable) FitSubject = FitSubjectViewModel.Create(drawable, transform);
+
+        transform.PlacementStateRead = () =>
+        {
+            foreach (Slot slot in _slots) slot.ReadState();
+        };
+        transform.PlacementStateWriting = () =>
+        {
+            foreach (Slot slot in _slots) slot.WriteState();
+        };
 
         Update();
         _property.Edited += OnEdited;
@@ -200,12 +210,14 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         if (!FollowsLocked) row.OnDeleteRequested();
     }
 
-    public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
+    public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX), 0);
 
-    public void FlipVertically() => Flip(_scale.Find(_scale.Target?.ScaleY));
+    public void FlipVertically() => Flip(_scale.Find(_scale.Target?.ScaleY), 1);
 
     public override void Dispose()
     {
+        Transform.PlacementStateWriting?.Invoke();
+        Transform.PlacementStateRead = Transform.PlacementStateWriting = null;
         _property.Edited -= OnEdited;
         _shownTransform.Dispose();
         _shownRows.Dispose();
@@ -376,14 +388,23 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             ? key.Value.Value < 0
             : property?.Value < 0;
 
-    private static void Flip(PropertyEditorViewModel? editor)
+    private static void Flip(PropertyEditorViewModel? editor, int componentIndex)
     {
-        if (editor is not PropertyEditorViewModel<float> { IsDisposed: false } scale
-            || scale.Mirrors((other, _) => Flip(other))
-            || !scale.CanEdit.Value)
+        if (editor is not { IsDisposed: false }
+            || editor.Mirrors((other, _) => Flip(other, componentIndex))
+            || !editor.CanEdit.Value)
         {
             return;
         }
+
+        PropertyEditorViewModel<float>? scale = editor switch
+        {
+            PropertyEditorViewModel<float> single => single,
+            CombinedEditorViewModel<float, Graphics.Point, (float, float)> combined => combined.Components[componentIndex],
+            _ => null,
+        };
+        // One axis of a pair can follow another property while the pair's own editor hides that.
+        if (scale is null || !scale.CanEdit.Value) return;
 
         // A scale that moves is flipped all the way.
         if (scale.GetAnimation() is { KeyFrames.Count: > 0 } animation)
@@ -396,7 +417,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             scale.PropertyAdapter.SetValue(-scale.PropertyAdapter.GetValue());
         }
 
-        scale.Commit();
+        editor.Commit();
     }
 
     // One of the transforms the fields edit, and the editors of its properties.
@@ -410,6 +431,10 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         public bool HasFields => Editors.Count > 0;
 
         public abstract void TakeServices();
+
+        public abstract void ReadState();
+
+        public abstract void WriteState();
 
         public abstract void DisposeReplaced();
 
@@ -436,9 +461,11 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             if (!section.Transform.HasExpression.Value && !isOptional) target = HeldOrWaiting(section._property, target);
             if (ReferenceEquals(Target, target)) return false;
 
+            WriteState();
             _replaced.AddRange(Editors);
             Target = target;
             Editors = target is not null && ServicesFor(target) is { } services ? CreateEditors(target, services) : [];
+            ReadState();
             return true;
         }
 
@@ -446,6 +473,35 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
             => property is null
                 ? null
                 : Editors.OfType<PropertyEditorViewModel>().FirstOrDefault(editor => editor.EngineProperties.Contains(property));
+
+        // What the user chose for the pairs among the fields, by the name of the first property.
+        public override void ReadState()
+        {
+            if (section.Transform.FindPlacementState(typeof(T).Name) is not { } state) return;
+
+            foreach (PropertyEditorViewModel pair in Pairs())
+            {
+                if (state[pair.EngineProperties[0].Name] is JsonObject saved) pair.ReadFromJson(saved);
+            }
+        }
+
+        public override void WriteState()
+        {
+            if (!HasFields) return;
+
+            var state = new JsonObject();
+            foreach (PropertyEditorViewModel pair in Pairs())
+            {
+                var saved = new JsonObject();
+                pair.WriteToJson(saved);
+                if (saved.Count > 0) state[pair.EngineProperties[0].Name] = saved;
+            }
+
+            section.Transform.KeepPlacementState(typeof(T).Name, state);
+        }
+
+        private IEnumerable<PropertyEditorViewModel> Pairs()
+            => Editors.OfType<PropertyEditorViewModel>().Where(editor => editor is { IsDisposed: false, EditedProperties.Count: > 1 });
 
         public override void TakeServices()
         {

@@ -32,6 +32,7 @@ public sealed partial class PropertyFieldPanel : Panel
     private TextBlock? _mixedText;
     private PropertyEditor? _editor;
     private Ellipse? _mark;
+    private FieldAccessory? _accessory;
 
     // What the field shows in place of its value while the things it stands for hold different ones, until it is edited.
     [GeneratedAttachedProperty(Inherits = true)]
@@ -49,6 +50,27 @@ public sealed partial class PropertyFieldPanel : Panel
     // Whether the value gets all the room behind the name, for a box that is to be pressed anywhere there.
     [GeneratedStyledProperty]
     public partial bool StretchesValue { get; set; }
+
+    internal void SetAccessory(Control? accessory)
+    {
+        if (ReferenceEquals(_accessory?.Child, accessory)) return;
+
+        if (_accessory is not null)
+        {
+            _accessory.Child = null;
+            LogicalChildren.Remove(_accessory);
+            VisualChildren.Remove(_accessory);
+        }
+
+        _accessory = FieldAccessory.Hold(accessory);
+        if (_accessory is not null)
+        {
+            LogicalChildren.Add(_accessory);
+            VisualChildren.Add(_accessory);
+        }
+
+        InvalidateMeasure();
+    }
 
     // What a name takes in the font of control, with the room on its two sides.
     internal static double MeasureName(Control control, string? name)
@@ -142,6 +164,7 @@ public sealed partial class PropertyFieldPanel : Panel
         }
 
         _mixedText?.Measure(unbounded);
+        _accessory?.Measure(unbounded);
         needed += ValueNeeds - Children[^1].DesiredSize.Width;
         if (needed <= availableSize.Width + NameMarginSlack || Children.Count == 1)
         {
@@ -201,6 +224,13 @@ public sealed partial class PropertyFieldPanel : Panel
         var value = new Rect(valueStart, 0, Math.Max(finalSize.Width - valueStart, 0), finalSize.Height);
         Children[^1].Arrange(value);
         _mixedText?.Arrange(value);
+        if (_accessory is not null)
+        {
+            double end = finalSize.Width - ValueNeeds;
+            _accessory.Place(end, finalSize.Height,
+                !Children[^1].IsKeyboardFocusWithin && FieldAccessory.Fits(x - NameMarginSlack, end));
+        }
+
         return finalSize;
     }
 

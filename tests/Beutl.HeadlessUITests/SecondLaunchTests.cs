@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Language;
 using Beutl.Services;
+using Beutl.Services.StartupTasks;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -172,6 +173,29 @@ public sealed class SecondLaunchTests
         // The user stays.
         question.Answer(FAContentDialogResult.None);
         await leaving.WaitAsync(s_timeout);
+    }
+
+    [Test]
+    [TestCase(typeof(AuthenticationTask), false)]
+    [TestCase(typeof(SettingsSyncTask), false)]
+    [TestCase(typeof(CheckForUpdatesTask), false)]
+    [TestCase(typeof(CheckForPackageUpdatesTask), false)]
+    [TestCase(typeof(ResolvePackageDependenciesTask), true)]
+    [TestCase(typeof(LoadInstalledExtensionTask), true)]
+    [TestCase(typeof(LoadPrimitiveExtensionTask), true)]
+    [TestCase(typeof(LoadSideloadExtensionTask), true)]
+    [TestCase(typeof(LoadDevelopmentExtensionTask), true)]
+    [TestCase(typeof(InstallComponentsTask), true)]
+    [TestCase(typeof(CrashRecoveryPromptTask), true)]
+    [TestCase(typeof(RestoreLastProjectTask), true)]
+    public async Task Projects_of_a_start_wait_only_for_the_startup_tasks_that_they_need(Type running, bool waits)
+    {
+        var pending = new TaskCompletionSource();
+        Task ready = Startup.WaitForOpeningProjects([(running, pending.Task), (typeof(AfterLoadingExtensionsTask), Task.CompletedTask)]);
+
+        Assert.That(ready.IsCompleted, Is.EqualTo(!waits));
+        pending.SetResult();
+        await ready.WaitAsync(s_timeout);
     }
 
     // From the exit of the application on, the UI thread may have stopped. The answer does not need it.

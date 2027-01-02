@@ -74,6 +74,8 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
 
         protected override void Initialize()
         {
+            // The animation can have changed while nobody observed it, as when a file was loaded.
+            _prevAnimation = adapter.Animation;
             adapter.Edited += Setter_Edited;
         }
 
@@ -212,7 +214,14 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
 
     public void Deserialize(ICoreSerializationContext context)
     {
-        if (context.GetValue<JsonNode>("Setter") is not { } setterNode)
+        JsonNode? setterNode = context.GetValue<JsonNode>("Setter");
+        if (WholePortRead.IsActive)
+        {
+            Replace(setterNode);
+            return;
+        }
+
+        if (setterNode is null)
             return;
 
         (Optional<object?> value, IKeyFrameAnimation? animation) =
@@ -227,5 +236,17 @@ public sealed class NodePropertyAdapter<T> : IAnimatablePropertyAdapter<T>, IChi
         {
             SetValue(typedValue);
         }
+    }
+
+    private void Replace(JsonNode? setterNode)
+    {
+        bool hasValue = setterNode is JsonObject entry ? entry["Value"] is not null : setterNode is not null;
+        (Optional<object?> value, IKeyFrameAnimation? animation) = PropertyEntrySerializer.ToTuple(setterNode, PropertyType);
+
+        Animation = animation as KeyFrameAnimation<T>;
+        if (value is { HasValue: true, Value: T typedValue })
+            SetValue(typedValue);
+        else if (!hasValue)
+            SetValue(default);
     }
 }

@@ -238,6 +238,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             ? [.. animation.Components.Select(property => PropertyAdapterFactory.CreateAdapter(property, obj))]
             : null);
 
+    // Whether SeparatedProperties has properties now.
+    internal virtual bool IsSeparated => SeparatedComponents.Value is CoreObject;
+
     // Whether the nested editors have the property's name and menu above them.
     internal virtual bool ShowsSeparatedHeader => true;
 

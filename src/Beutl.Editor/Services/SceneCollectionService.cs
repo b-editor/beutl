@@ -289,29 +289,36 @@ internal sealed class SceneCollectionService(
     private Element[] Trim(Scene scene, Element[] elements, TimeRange range)
     {
         MediaTime frame = SceneTimeRangeService.GetFrameDuration(scene);
-        IReadOnlyList<Element> backs = Split(
-            range.Start, element => SceneTimeRangeService.SnapToFrame(scene, element.Range.End) - range.Start >= frame);
-        Remove(elements.Where(element => element.Start.Value < range.Start));
-        elements = [.. elements.Where(element => element.Start.Value >= range.Start), .. backs];
+        // These are copies. Their locks, also those of groups that are not cut themselves, are lifted until all are cut.
+        HashSet<Element> locked = [.. elements.Where(static element => element.IsLocked.Value)];
+        foreach (Element element in locked)
+            element.IsLocked.Value = false;
+        // What could not be cut for another reason stays whole.
+        IReadOnlyList<Element> backs = Split(range.Start, IsShownAfterStart);
+        Element[] early = [.. elements.Where(element => element.Start.Value < range.Start && !IsShownAfterStart(element))];
+        Remove(early);
+        elements = [.. elements.Except(early), .. backs];
         Remove(Split(range.End, IsShownBeforeEnd));
-        // What could not be cut for another reason, such as the lock of the group that it is in, stays whole.
         Element[] late = [.. elements.Where(element => element.Range.End > range.End && !IsShownBeforeEnd(element))];
         Remove(late);
-        return [.. elements.Except(late)];
+        Element[] kept = [.. elements.Except(late)];
+        foreach (Element element in kept.Where(locked.Contains))
+            element.IsLocked.Value = true;
+        return kept;
+
+        bool IsShownAfterStart(Element element) => SceneTimeRangeService.SnapToFrame(scene, element.Range.End) - range.Start >= frame;
 
         bool IsShownBeforeEnd(Element element) => range.End - SceneTimeRangeService.SnapToFrame(scene, element.Start.Value) >= frame;
 
         IReadOnlyList<Element> Split(MediaTime at, Func<Element, bool> leavesAFrame)
         {
             Element[] crossing = [.. elements.Where(element => element.Range.Contains(at) && element.Start.Value != at && leavesAFrame(element))];
-            // One that is locked ends there too, and both parts stay locked.
-            Element[] locked = [.. crossing.Where(static element => element.IsLocked.Value)];
-            foreach (Element element in locked)
-                element.IsLocked.Value = false;
+            // Only those that can be cut get a part, in this order.
+            Element[] cut = [.. crossing.Where(element => !scene.IsElementLocked(element))];
             IReadOnlyList<Element> parts = ElementStructureService.SplitCore(
-                scene, crossing, at, decoders, autoAdjustDuration: false, allowsShortParts: true);
-            foreach ((Element front, Element back) in crossing.Zip(parts).Where(pair => locked.Contains(pair.First)))
-                front.IsLocked.Value = back.IsLocked.Value = true;
+                scene, cut, at, decoders, autoAdjustDuration: false, allowsShortParts: true);
+            // One that is locked ends there too, and both parts stay locked.
+            locked.UnionWith([.. cut.Zip(parts).Where(pair => locked.Contains(pair.First)).Select(static pair => pair.Second)]);
             return parts;
         }
 

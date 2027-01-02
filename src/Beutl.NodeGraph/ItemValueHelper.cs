@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
@@ -163,7 +164,8 @@ public static class ItemValueHelper
         if (valueType == typeof(Transform))
             return MayHoldSameValue(sourceType, typeof(Matrix));
 
-        // The others match the source's item type exactly.
+        // The others match the source's item type exactly. An object source, which they read by the type of
+        // its value, was allowed above.
         if (s_numberSources.Contains(sourceType)) return s_numberTargets.Contains(valueType);
         if (sourceType == typeof(string)) return s_stringTargets.Contains(valueType);
         return s_structConversions.Contains((sourceType, valueType));
@@ -327,8 +329,8 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && Thickness.TryParse(str.Value, out Thickness parsed))
+            if (TryGet(source, out string str)
+                && Thickness.TryParse(str, out Thickness parsed))
             {
                 value = parsed;
                 return true;
@@ -350,20 +352,20 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<Size> size)
+            if (TryGet(source, out Size size))
             {
-                value = new Vector(size.Value.Width, size.Value.Height);
+                value = new Vector(size.Width, size.Height);
                 return true;
             }
 
-            if (source is ItemValue<Point> point)
+            if (TryGet(source, out Point point))
             {
-                value = new Vector(point.Value.X, point.Value.Y);
+                value = new Vector(point.X, point.Y);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && Vector.TryParse(str.Value, out Vector parsed))
+            if (TryGet(source, out string str)
+                && Vector.TryParse(str, out Vector parsed))
             {
                 value = parsed;
                 return true;
@@ -385,20 +387,20 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<Size> size)
+            if (TryGet(source, out Size size))
             {
-                value = new Point(size.Value.Width, size.Value.Height);
+                value = new Point(size.Width, size.Height);
                 return true;
             }
 
-            if (source is ItemValue<Vector> vec)
+            if (TryGet(source, out Vector vec))
             {
-                value = new Point(vec.Value.X, vec.Value.Y);
+                value = new Point(vec.X, vec.Y);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && Point.TryParse(str.Value, out Point parsed))
+            if (TryGet(source, out string str)
+                && Point.TryParse(str, out Point parsed))
             {
                 value = parsed;
                 return true;
@@ -420,20 +422,20 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<Point> point)
+            if (TryGet(source, out Point point))
             {
-                value = new Size(point.Value.X, point.Value.Y);
+                value = new Size(point.X, point.Y);
                 return true;
             }
 
-            if (source is ItemValue<Vector> vec)
+            if (TryGet(source, out Vector vec))
             {
-                value = new Size(vec.Value.X, vec.Value.Y);
+                value = new Size(vec.X, vec.Y);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && Size.TryParse(str.Value, out Size parsed))
+            if (TryGet(source, out string str)
+                && Size.TryParse(str, out Size parsed))
             {
                 value = parsed;
                 return true;
@@ -455,14 +457,14 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<Size> size)
+            if (TryGet(source, out Size size))
             {
-                value = new Rect(size.Value);
+                value = new Rect(size);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && Rect.TryParse(str.Value, out Rect parsed))
+            if (TryGet(source, out string str)
+                && Rect.TryParse(str, out Rect parsed))
             {
                 value = parsed;
                 return true;
@@ -484,14 +486,14 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<PixelSize> size)
+            if (TryGet(source, out PixelSize size))
             {
-                value = new PixelPoint(size.Value.Width, size.Value.Height);
+                value = new PixelPoint(size.Width, size.Height);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && PixelPoint.TryParse(str.Value, out PixelPoint parsed))
+            if (TryGet(source, out string str)
+                && PixelPoint.TryParse(str, out PixelPoint parsed))
             {
                 value = parsed;
                 return true;
@@ -513,14 +515,14 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<PixelPoint> point)
+            if (TryGet(source, out PixelPoint point))
             {
-                value = new PixelSize(point.Value.X, point.Value.Y);
+                value = new PixelSize(point.X, point.Y);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && PixelSize.TryParse(str.Value, out PixelSize parsed))
+            if (TryGet(source, out string str)
+                && PixelSize.TryParse(str, out PixelSize parsed))
             {
                 value = parsed;
                 return true;
@@ -542,14 +544,14 @@ public static class ItemValueHelper
                 return true;
             }
 
-            if (source is ItemValue<PixelSize> size)
+            if (TryGet(source, out PixelSize size))
             {
-                value = new PixelRect(size.Value);
+                value = new PixelRect(size);
                 return true;
             }
 
-            if (source is ItemValue<string> str
-                && PixelRect.TryParse(str.Value, out PixelRect parsed))
+            if (TryGet(source, out string str)
+                && PixelRect.TryParse(str, out PixelRect parsed))
             {
                 value = parsed;
                 return true;
@@ -574,6 +576,25 @@ public static class ItemValueHelper
 
             return false;
         });
+    }
+
+    // Reads a source of type T, or an object source that holds a T, as a switch or an expression gives.
+    private static bool TryGet<T>(IItemValue source, [MaybeNullWhen(false)] out T value)
+    {
+        if (source is ItemValue<T> typed)
+        {
+            value = typed.Value!;
+            return true;
+        }
+
+        if (source is ItemValue<object?> { Value: T held })
+        {
+            value = held;
+            return true;
+        }
+
+        value = default;
+        return false;
     }
 
     private static bool ToNumber<T>(IItemValue source, out T value)
@@ -648,6 +669,30 @@ public static class ItemValueHelper
             else if (source is ItemValue<int> @int)
             {
                 value = T.CreateTruncating(@int.Value);
+            }
+            else if (source is ItemValue<object?> { Value: { } boxed } && s_numberSources.Contains(boxed.GetType()))
+            {
+                value = boxed switch
+                {
+                    double held => T.CreateTruncating(held),
+                    Half held => T.CreateTruncating(held),
+                    short held => T.CreateTruncating(held),
+                    long held => T.CreateTruncating(held),
+                    Int128 held => T.CreateTruncating(held),
+                    nint held => T.CreateTruncating(held),
+                    sbyte held => T.CreateTruncating(held),
+                    float held => T.CreateTruncating(held),
+                    char held => T.CreateTruncating(held),
+                    decimal held => T.CreateTruncating(held),
+                    ushort held => T.CreateTruncating(held),
+                    uint held => T.CreateTruncating(held),
+                    ulong held => T.CreateTruncating(held),
+                    UInt128 held => T.CreateTruncating(held),
+                    nuint held => T.CreateTruncating(held),
+                    byte held => T.CreateTruncating(held),
+                    int held => T.CreateTruncating(held),
+                    _ => default!
+                };
             }
             else
             {

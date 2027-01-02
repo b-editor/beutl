@@ -35,3 +35,13 @@ Its end falls at 29 frames on the field-rate grid, compared with 15 on the sourc
 ffmpeg -y -nostdin -itsoffset 0.020 -i deinterlace-tff.mp4 -i deinterlace-tff.mp4 \
   -map 0:v:0 -map 1:a:0 -c copy -t 0.41 deinterlace-offset-tff.mp4
 ```
+
+## Video shorter than its container
+
+`short-video-long-audio.mkv` has 20 frames of video at 10 fps and 60 s of silent audio. Matroska declares only the
+duration of the container, so the frame count derived from it runs far past the video.
+
+```sh
+ffmpeg -y -nostdin -f lavfi -i 'testsrc=s=64x48:r=10:d=2' -f lavfi -i 'anullsrc=r=8000:cl=mono:d=60' \
+  -c:v libx264 -pix_fmt yuv420p -g 10 -c:a aac -b:a 8k short-video-long-audio.mkv
+```

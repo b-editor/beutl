@@ -38,14 +38,20 @@ public sealed class CheckForUpdatesTask : StartupTask
     internal static async Task CheckNowAsync(BeutlApiApplication api, AppUpdateController controller, INotificationService notifications)
     {
         var (v1, v3) = await api.CheckForUpdatesAsync(BeutlApplication.Version, CancellationToken.None);
+        await AnswerCheckAsync(v1, v3, controller, notifications);
+    }
+
+    internal static async Task AnswerCheckAsync(CheckForUpdatesResponse? v1, AppUpdateResponse? v3,
+        AppUpdateController controller, INotificationService notifications)
+    {
         if (Classify(v1?.IsLatest ?? v3?.IsLatest ?? true, v1?.MustLatest ?? v3?.MustLatest ?? false) == UpdateCheckResult.UpToDate)
             notifications.ShowInformation(Strings.Info, UndisplayableDataStrings.UpToDate);
         else
-            await HandleUpdateCheckAsync(v1, v3, controller, notifications);
+            await HandleUpdateCheckAsync(v1, v3, controller, notifications, asked: true);
     }
 
     internal static async Task HandleUpdateCheckAsync(CheckForUpdatesResponse? v1, AppUpdateResponse? v3,
-        AppUpdateController controller, INotificationService notifications, Activity? activity = null)
+        AppUpdateController controller, INotificationService notifications, Activity? activity = null, bool asked = false)
     {
         bool isLatest = v1?.IsLatest ?? v3?.IsLatest ?? true;
         bool mustLatest = v1?.MustLatest ?? v3?.MustLatest ?? false;
@@ -61,7 +67,7 @@ public sealed class CheckForUpdatesTask : StartupTask
             s_logger.LogInformation("A new version is available: {LatestVersion}", latestVersion);
 
         AppUpdateResponse? inAppUpdate = v3?.DownloadUrl != null && !FlatpakUpdater.RequiresManualUpdate ? v3 : null;
-        if (inAppUpdate != null && await controller.TryStartAutomaticallyAsync(inAppUpdate))
+        if (inAppUpdate != null && await controller.TryStartAutomaticallyAsync(inAppUpdate, asked))
             return;
 
         string? releaseUrl = v1?.Url ?? v3?.Url;

@@ -147,6 +147,12 @@ Si la URL es sospechosa, te recomendamos que no la abras.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Actualización automática de extensiones completada</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Hay actualizaciones de extensiones listas</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Reinicia Beutl para aplicar las actualizaciones de extensiones descargadas ({0}). De lo contrario, se aplicarán en el próximo inicio.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>'{0}' se ha desinstalado correctamente.</value>
   </data>

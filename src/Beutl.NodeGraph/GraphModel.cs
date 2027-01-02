@@ -185,6 +185,18 @@ public partial class GraphModel : EngineObject
         }
     }
 
+    // Severs the links outside the group of the ports that mirror those of node, before node leaves this graph.
+    internal void DisconnectOuterPorts(GraphNode node)
+    {
+        if (HierarchicalParent is not GroupNode group || group.FindHierarchicalParent<GraphModel>() is not { } outside) return;
+
+        foreach (INodeMember port in node.Items)
+        {
+            if (group.FindOuterPort(node, port) is { } outer)
+                outside.DisconnectPort(outer);
+        }
+    }
+
     protected void RaiseTopologyChanged()
     {
         // Shared properties can invalidate connections in another group. Clear every cache

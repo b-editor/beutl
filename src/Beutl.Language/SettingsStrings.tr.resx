@@ -1196,7 +1196,7 @@
     <value>Güncelleme zamanlaması</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Otomatik güncellemeler, sonraki açılışta bir proje açılmadan önce etkili olur.</value>
+    <value>Otomatik güncellemeler Beutl açılırken, bir proje açılmadan önce etkili olur.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Yalnızca bildir</value>

@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Audio;
 using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 
@@ -51,6 +52,36 @@ public sealed partial class TimelineEditToolsTests
         await UndoOnlyEditAsync(server.Client);
         Assert.That(scene.Children, Is.EquivalentTo(new[] { first, second }));
         Assert.That(scene.Groups.Single(), Is.EqualTo(group));
+    }
+
+    [Test]
+    public async Task Duplicate_of_a_group_element_includes_what_the_group_holds()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element group = AddElement(scene, 1, 2);
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 2;
+        Element member = AddElement(scene, 1, 2, layer: 1);
+        member.AddObject(new RectShape());
+        Element locked = AddElement(scene, 1, 2, layer: 2);
+        locked.AddObject(new RectShape());
+        locked.IsLocked.Value = true;
+        using var session = new AgentToolkitTestSession(scene);
+        await using InProcessAgentToolkitServer server = await StartAsync(session);
+
+        var result = await CallAsync(server.Client, "duplicate_elements",
+            ("elementIds", new[] { Id(group) }), ("timeSeconds", 5), ("layer", 3));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Element[] copies = [.. scene.Children.Except([group, member, locked]).OrderBy(element => element.ZIndex.Value)];
+        Assert.That(copies, Has.Length.EqualTo(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(GroupElement.Of(copies[0])!.Value.GetMembers(scene), Is.EqualTo(new[] { copies[1] }));
+            Assert.That(result.Value!.CreatedElementIds, Is.EquivalentTo(copies.Select(Id)));
+            Assert.That(result.Value.SkippedLockedElementIds, Is.EqualTo(new[] { Id(locked) }));
+        });
+        await UndoOnlyEditAsync(server.Client);
     }
 
     [Test]

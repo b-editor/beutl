@@ -2282,6 +2282,29 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task DiscoveryDoesNotStartTheCliInTheProjectsFolder()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-discovery-");
+        try
+        {
+            string home = directory.CreateSubdirectory("home").FullName;
+            string project = Path.Combine(directory.CreateSubdirectory("project").FullName, "project.beutl");
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
+
+            await runtime.ListModelsAsync(project, provider);
+            await runtime.ListComposerSuggestionsAsync(project, provider);
+
+            Assert.That(bridge.DiscoveryFolders, Is.EqualTo(new[] { home, home }), "The project's own settings are left out of it.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ReportedModelsAreReturnedWhenTheyCannotBeStored()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-models-");
@@ -2362,12 +2385,20 @@ public sealed class AgentRuntimeManagerTests
             return Task.FromResult(info);
         }
 
+        public List<string> DiscoveryFolders { get; } = [];
+
         public Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult(OnListModels?.Invoke() ?? []);
+        {
+            DiscoveryFolders.Add(request.WorkingDirectory);
+            return Task.FromResult(OnListModels?.Invoke() ?? []);
+        }
 
         public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
             AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<AgentComposerSuggestion>>([]);
+        {
+            DiscoveryFolders.Add(request.WorkingDirectory);
+            return Task.FromResult<IReadOnlyList<AgentComposerSuggestion>>([]);
+        }
 
         public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
             AgentUsageLimitRequest request, CancellationToken cancellationToken = default)

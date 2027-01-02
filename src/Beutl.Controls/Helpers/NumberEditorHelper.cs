@@ -80,6 +80,26 @@ public static class NumberEditorHelper
         return truncated;
     }
 
+    // An unsigned integer cannot hold a delta below zero, so its deltas are taken in a wider type.
+    private static bool IsUnsigned<TValue>()
+        where TValue : INumber<TValue>
+        => TValue.IsZero(TValue.CreateSaturating(-1));
+
+    internal static TValue AddScrubDelta<TValue>(TValue value, ref double accumulator, double scaledMove, TValue step)
+        where TValue : INumber<TValue>
+    {
+        if (!IsUnsigned<TValue>())
+            return AddPreservingScale(value, ConsumeScrubAccumulator<TValue>(ref accumulator, scaledMove) * step);
+
+        Int128 delta = ConsumeScrubAccumulator<Int128>(ref accumulator, scaledMove);
+        return OffsetUnsigned(value, BigInteger.CreateChecked(delta) * BigInteger.CreateChecked(step));
+    }
+
+    // Stops at the limits of the type, as NumericOffset does.
+    private static TValue OffsetUnsigned<TValue>(TValue value, BigInteger offset)
+        where TValue : INumber<TValue>
+        => TValue.CreateSaturating(BigInteger.CreateChecked(value) + offset);
+
     public static TValue AddPreservingScale<TValue>(TValue original, TValue delta)
         where TValue : INumber<TValue>
     {
@@ -174,6 +194,17 @@ public static class NumberEditorHelper
         {
             wheelDelta = -e.Delta.X;
             delta = smallChange;
+        }
+
+        if (IsUnsigned<TValue>())
+        {
+            BigInteger offset = BigInteger.CreateChecked(delta);
+            return wheelDelta switch
+            {
+                < 0 => OffsetUnsigned(value, -offset),
+                > 0 => OffsetUnsigned(value, offset),
+                _ => value
+            };
         }
 
         return wheelDelta switch

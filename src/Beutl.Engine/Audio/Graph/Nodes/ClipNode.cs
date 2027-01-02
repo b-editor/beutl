@@ -71,6 +71,8 @@ public class ClipNode : AudioNode
         }
 
         MediaTime padBefore = newRange.Start - context.TimeRange.Start;
+        MediaTime? processEnd = IsOpen ? context.ProcessEndTime - Start
+            : context.ProcessEndTime is { } parentEnd && parentEnd - Start < InputEnd ? parentEnd - Start : InputEnd;
 
         var clippedContext = new AudioProcessContext(
             newRange.SubtractStart(Start),
@@ -78,9 +80,9 @@ public class ClipNode : AudioNode
             context.AnimationSampler,
             context.OriginalTimeRange)
         {
-            ProcessEndTime = IsOpen ? context.ProcessEndTime - Start
-                : context.ProcessEndTime is { } parentEnd && parentEnd - Start < InputEnd ? parentEnd - Start : InputEnd,
-            ClipEndTime = IsOpen ? context.ClipEndTime - Start : After > MediaTime.Zero ? Duration : null
+            ProcessEndTime = processEnd,
+            // A clip that an enclosing one cuts short, as a sound group does, still fades out at its own end.
+            ClipEndTime = IsOpen ? context.ClipEndTime - Start : processEnd != Duration ? Duration : null
         };
         _lastProcessedLocalEnd = newRange.End - Start;
         using var buffer = Inputs[0].Process(clippedContext);
