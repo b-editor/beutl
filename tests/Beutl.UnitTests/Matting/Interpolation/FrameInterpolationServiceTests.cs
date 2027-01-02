@@ -418,6 +418,85 @@ public sealed class FrameInterpolationServiceTests
         Assert.That(FindOfWidth(live, 48), Is.Not.Null);
     }
 
+    [TestCase(16, 32, 48)]
+    [TestCase(48, 32, 16)]
+    [TestCase(32, 48, 16)]
+    public void A_still_preview_of_three_sizes_does_not_take_turns_with_them(int first, int second, int third)
+    {
+        var time = new FakeTimeProvider();
+        int created = 0;
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live();
+        }, time);
+        live.Changed += () => changes.Release();
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        WaitForChanges(4);
+        Draw();
+
+        for (int i = 0; i < 5; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(10));
+            // The preview is drawn again whenever another size is ready.
+            if (changes.Wait(i == 0 ? s_limit : TimeSpan.FromMilliseconds(50)))
+            {
+                WaitForChanges(1);
+                Draw();
+            }
+        }
+
+        Assert.That(created, Is.EqualTo(3));
+
+        // Moving on in the video lets the size that is missing have its turn.
+        int missing = new[] { 16, 32, 48 }.Single(width => FindOfWidth(live, width) is null);
+        FindOfWidth(live, missing, phase: 16);
+        time.Advance(TimeSpan.FromSeconds(10));
+        WaitForChanges(2);
+        Assert.That(FindOfWidth(live, missing, phase: 16), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(4));
+
+        void Draw()
+        {
+            foreach (int width in new[] { first, second, third })
+                FindOfWidth(live, width);
+        }
+
+        void WaitForChanges(int count)
+        {
+            for (int i = 0; i < count; i++)
+                Assert.That(changes.Wait(s_limit), Is.True);
+        }
+    }
+
+    [Test]
+    public void A_size_given_up_in_a_still_preview_comes_back_when_drawn_alone()
+    {
+        var time = new FakeTimeProvider();
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ => new Live(), time);
+        live.Changed += () => changes.Release();
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+        time.Advance(TimeSpan.FromSeconds(10));
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 32), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 16), Is.Null);
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.That(changes.CurrentCount, Is.Zero);
+
+        Assert.That(FindOfWidth(live, 16), Is.Null);
+        time.Advance(TimeSpan.FromSeconds(10));
+        for (int i = 0; i < 2; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 16), Is.Not.Null);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void A_size_that_took_long_to_get_ready_counts_as_used_as_soon_as_it_is(bool fails)
@@ -666,11 +745,11 @@ public sealed class FrameInterpolationServiceTests
         return ((IFrameInterpolationProvider)service).FindFrames(Request(moment, waits, step), pair);
     }
 
-    private IReadOnlyList<InterpolatedFrame>? FindOfWidth(LiveInterpolation live, int width, bool waits = false)
+    private IReadOnlyList<InterpolatedFrame>? FindOfWidth(LiveInterpolation live, int width, bool waits = false, int phase = 32)
     {
         using var pair = new VideoFramePair(frame => Ref<Bitmap>.Create(DrawTransparent(frame, width)));
         pair.MoveTo(1);
-        return live.FindFrames(Request(new FrameMoment(1, 32), waits), pair);
+        return live.FindFrames(Request(new FrameMoment(1, phase), waits), pair);
     }
 
     private static VideoFramePair CreatePair()
