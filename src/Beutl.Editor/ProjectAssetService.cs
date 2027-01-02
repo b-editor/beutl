@@ -123,15 +123,21 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
                 {
                     string destination = Path.Combine(paths.Resources, Path.GetRelativePath(folder, path));
                     string identity = canonical.ResolveCanonicalPath(path);
-                    string? pageFolder = GetBundleFolder(paths, destination);
                     ProjectAssetIssue? issue = incomplete || shared ? cleanupIssue
-                        : used.Contains(identity) || (pageFolder != null && usedPageFolders.Contains(pageFolder)) ? ProjectAssetIssue.InUse
-                        : retained.Contains(identity) || (pageFolder != null && retainedPageFolders.Contains(pageFolder)) ? ProjectAssetIssue.EditHistory
+                        : used.Contains(identity) ? ProjectAssetIssue.InUse
+                        : retained.Contains(identity) ? ProjectAssetIssue.EditHistory
                         : null;
                     ProjectAssetIssue? restoreIssue = issue != null ? null
                         : !paths.IsWritable(destination) ? ProjectAssetIssue.UnsafePath
                         : ProjectAssetPaths.GetAttributes(destination) != null ? ProjectAssetIssue.DestinationExists : null;
-                    quarantined.Add(PlanMove(path, destination, issue) with { RestoreIssue = restoreIssue });
+                    // A page may need what was moved aside from its folder. That file can go back but is kept until then.
+                    // One that cannot go back is out of the page's reach, so it may be deleted.
+                    string? pageFolder = issue == null && restoreIssue == null ? GetBundleFolder(paths, destination) : null;
+                    ProjectAssetIssue? deleteIssue = pageFolder == null ? null
+                        : usedPageFolders.Contains(pageFolder) ? ProjectAssetIssue.InUse
+                        : retainedPageFolders.Contains(pageFolder) ? ProjectAssetIssue.EditHistory
+                        : null;
+                    quarantined.Add(PlanMove(path, destination, issue) with { RestoreIssue = restoreIssue, DeleteIssue = deleteIssue });
                 }
             }
         }

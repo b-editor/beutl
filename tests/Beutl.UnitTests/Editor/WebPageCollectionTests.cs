@@ -125,6 +125,91 @@ public class WebPageCollectionTests
 
     [TestCase(false)]
     [TestCase(true)]
+    public async Task A_file_moved_aside_can_return_to_the_folder_of_a_page_in_use(bool retainedOnly)
+    {
+        var service = new ProjectAssetService(new DecoderRegistry(new()));
+        var paths = new ProjectAssetPaths(_project);
+        string page = Path.Combine(paths.Resources, "site", "index.html");
+        string image = Path.Combine(paths.Resources, "site", "images", "bg.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+        File.WriteAllText(page, "<img src=\"images/bg.png\">");
+        TestImages.WriteImage(image);
+        ProjectAssetService.Analysis analysis = Analyze(inUse: false);
+        await service.ApplyAsync(_project, paths, analysis, ProjectAssetAction.Quarantine, analysis.Preview.Unused, CancellationToken.None);
+
+        analysis = Analyze(inUse: true);
+        ProjectAssetItem item = analysis.Preview.Quarantined.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.CanApply(ProjectAssetAction.Restore), Is.True);
+            Assert.That(item.CanApply(ProjectAssetAction.Delete), Is.False);
+        });
+
+        await service.ApplyAsync(_project, paths, analysis, ProjectAssetAction.Restore, [item], CancellationToken.None);
+
+        Assert.That(File.Exists(image), Is.True);
+        Assert.That(Analyze(inUse: true).Preview.Unused.Where(unused => unused.CanApply(ProjectAssetAction.Quarantine)), Is.Empty);
+
+        ProjectAssetService.Analysis Analyze(bool inUse) => AnalyzeWithPage(service, paths, inUse ? page : null, retainedOnly);
+    }
+
+    [Test]
+    public void A_file_moved_aside_from_a_page_folder_cannot_replace_another_but_can_be_deleted()
+    {
+        var service = new ProjectAssetService(new DecoderRegistry(new()));
+        var paths = new ProjectAssetPaths(_project);
+        string page = Path.Combine(paths.Resources, "site", "index.html");
+        string image = Path.Combine(paths.Resources, "site", "images", "bg.png");
+        string aside = Path.Combine(paths.Trash, Guid.NewGuid().ToString("N"), "site", "images", "bg.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
+        File.WriteAllText(page, "<img src=\"images/bg.png\">");
+        TestImages.WriteImage(image);
+        TestImages.WriteImage(aside);
+
+        ProjectAssetItem item = AnalyzeWithPage(service, paths, page, retainedOnly: false).Preview.Quarantined.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.Issue, Is.EqualTo(ProjectAssetIssue.DestinationExists));
+            Assert.That(item.CanApply(ProjectAssetAction.Restore), Is.False);
+            Assert.That(item.CanApply(ProjectAssetAction.Delete), Is.True);
+        });
+    }
+
+    [Test]
+    public void A_file_moved_aside_that_is_itself_in_use_stays_where_it_is()
+    {
+        var service = new ProjectAssetService(new DecoderRegistry(new()));
+        var paths = new ProjectAssetPaths(_project);
+        string page = Path.Combine(paths.Resources, "site", "index.html");
+        string aside = Path.Combine(paths.Trash, Guid.NewGuid().ToString("N"), "site", "images", "bg.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
+        File.WriteAllText(page, "<img src=\"images/bg.png\">");
+        TestImages.WriteImage(aside);
+        ProjectAssetReferences references = ProjectAssetReferences.Capture(_project, [], [], CancellationToken.None);
+        references.InUse.UnionWith([page, aside]);
+
+        ProjectAssetItem item = service.Analyze(paths, references, Guid.NewGuid(), CancellationToken.None).Preview.Quarantined.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.Issue, Is.EqualTo(ProjectAssetIssue.InUse));
+            Assert.That(item.CanApply(ProjectAssetAction.Restore), Is.False);
+            Assert.That(item.CanApply(ProjectAssetAction.Delete), Is.False);
+        });
+    }
+
+    private ProjectAssetService.Analysis AnalyzeWithPage(ProjectAssetService service, ProjectAssetPaths paths, string? page, bool retainedOnly)
+    {
+        ProjectAssetReferences references = ProjectAssetReferences.Capture(_project, [], [], CancellationToken.None);
+        if (page != null) (retainedOnly ? references.RetainedByHistory : references.InUse).Add(page);
+        return service.Analyze(paths, references, Guid.NewGuid(), CancellationToken.None);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public async Task A_page_above_the_project_keeps_the_files_that_it_names_in_the_project(bool relocate)
     {
         Directory.CreateDirectory(Path.Combine(_projectDirectory, "resources"));
