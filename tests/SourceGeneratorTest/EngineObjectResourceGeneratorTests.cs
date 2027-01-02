@@ -216,6 +216,33 @@ public class EngineObjectResourceGeneratorTests
     }
 
     [Test]
+    public void NestedEngineObject_InContextualKeywordNamedOuter_EscapesIdentifier()
+    {
+        const string source = """
+            namespace SourceGeneratorTest;
+
+            public partial class @file
+            {
+                public partial class @required : Beutl.Engine.EngineObject
+                {
+                    public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+                }
+            }
+            """;
+
+        GeneratorHarnessResult result = GeneratorDriverHarness.Run(source);
+        string generated = result.GetSource("required_Resource.g.cs");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.CompilationErrors, Is.Empty,
+                string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+            Assert.That(generated, Does.Contain("partial class @file"));
+            Assert.That(generated, Does.Contain("    public partial class @required"));
+        });
+    }
+
+    [Test]
     public void NestedEngineObject_InNonPartialOuter_ReportsDiagnosticWithoutInvalidTopLevelCode()
     {
         const string source = """
