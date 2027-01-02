@@ -252,13 +252,14 @@ internal static class ElementPlacementHelper
         MoveTogether(elements, MediaTime.Zero, layer - first);
     }
 
-    // Nobody chose the layer, so a lock there is no reason to refuse.
-    internal static int SkipLockedLayers(Scene scene, int layer, TimeRange range)
+    // Nobody chose the layer, so a lock there is no reason to refuse. Null when no unlocked layer is left.
+    internal static int? SkipLockedLayers(Scene scene, int layer, TimeRange range)
     {
         while (true)
         {
             if (scene.IsLayerLocked(layer))
             {
+                if (layer == int.MaxValue) return null;
                 layer++;
             }
             else if (scene.IsInLockedGroup(layer, range))
@@ -268,7 +269,7 @@ internal static class ElementPlacementHelper
                     .Where(group => layer > group.Layer && layer <= group.LastLayer && group.Element.Range.Intersects(range)
                                     && (group.Element.IsLocked.Value || scene.IsInLockedGroup(group.Element)))
                     .Max(group => group.LastLayer);
-                if (last >= int.MaxValue) return layer;
+                if (last >= int.MaxValue) return null;
                 layer = (int)last + 1;
             }
             else
@@ -280,34 +281,42 @@ internal static class ElementPlacementHelper
 
     // How far up elements that nobody chose a layer for have to move together, past locks. With keepsArrangement they need
     // free layers anyway. Others leave an overlap where they are to the scene, unless that would put them into a locked group,
-    // and are not moved onto one.
-    internal static int FindUnlockedLayerDelta(Scene scene, IReadOnlyList<Element> elements, bool keepsArrangement)
+    // and are not moved onto one. Null when no such layers are left.
+    internal static int? FindUnlockedLayerDelta(Scene scene, IReadOnlyList<Element> elements, bool keepsArrangement)
     {
         bool needsRoom = keepsArrangement || elements.Any(scene.WouldFitIntoLockedGroup);
         (TimeRange range, int first, _) = DuplicateHelper.ComputePlacementRange(elements);
         int[] offsets = [.. elements.Select(element => element.ZIndex.Value - first).Distinct()];
-        int layer = first;
+        return FindUnlockedLayer(scene, first, offsets, range, needsRoom) - first;
+    }
+
+    // The first layer from first on where none of the rows at offsets is locked at range. They have to be free too, unless
+    // needsRoom is false and they stay at first. Null when no such layer is left.
+    internal static int? FindUnlockedLayer(Scene scene, int first, IReadOnlyCollection<int> offsets, TimeRange range, bool needsRoom)
+    {
+        long layer = first;
         while (true)
         {
-            int shift = 0;
+            long shift = 0;
             foreach (int offset in offsets)
             {
-                int row = checked(layer + offset);
-                shift = SkipLockedLayers(scene, row, range) - row;
+                long row = layer + offset;
+                if (row > int.MaxValue || SkipLockedLayers(scene, (int)row, range) is not { } unlocked) return null;
+                shift = unlocked - row;
                 if (shift > 0) break;
             }
 
             if (shift > 0)
             {
-                layer = checked(layer + shift);
+                layer += shift;
             }
-            else if ((needsRoom || layer != first) && offsets.Any(offset => scene.ElementIndex.Overlaps(layer + offset, range)))
+            else if ((needsRoom || layer != first) && offsets.Any(offset => scene.ElementIndex.Overlaps((int)(layer + offset), range)))
             {
-                layer = checked(layer + 1);
+                layer++;
             }
             else
             {
-                return layer - first;
+                return (int)layer;
             }
         }
     }

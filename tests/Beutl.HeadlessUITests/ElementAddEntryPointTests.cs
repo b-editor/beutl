@@ -683,6 +683,26 @@ public class ElementAddEntryPointTests
         Assert.That(added.ZIndex.Value, Is.EqualTo(3));
     }
 
+    [AvaloniaTest]
+    public async Task AddingWithoutAChosenLayer_IsRefusedWhenNoUnlockedLayerIsLeft()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-no-unlocked-layer");
+        Scene scene = editor.Scene;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            AddGroup(scene, layer: 0, rows: int.MaxValue, start: 0, locked: true);
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
+        }
+
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        await ScenePanelHelper.Show(editor)!.AddTextAsync();
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(scene.Children, Has.Count.EqualTo(1));
+        Assert.That(notifications.Single().Message, Is.EqualTo(Strings.LayerIsLocked));
+    }
+
     private static void AddGroup(Scene scene, int layer, int rows, double start, bool locked)
     {
         var group = new Element

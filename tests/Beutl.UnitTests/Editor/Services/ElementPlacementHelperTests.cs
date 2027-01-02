@@ -64,6 +64,32 @@ public class ElementPlacementHelperTests
         Assert.That(ElementPlacementHelper.FindFreeLayer(timeline.Scene, [timeline["clip"]], 1), Is.Null);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FindUnlockedLayerDelta_GivesUpWhenNoUnlockedLayerIsLeft(bool keepsArrangement)
+    {
+        using var timeline = new GroupTestTimeline($"endless@0+{int.MaxValue} 0-1, near@0+{int.MaxValue - 1} 2-3");
+        timeline["endless"].IsLocked.Value = true;
+        timeline["near"].IsLocked.Value = true;
+        Scene scene = timeline.Scene;
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ElementPlacementHelper.SkipLockedLayers(scene, 1, TimeRange.FromSeconds(1)), Is.Null);
+            Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(0, 1, 2)], keepsArrangement), Is.Null);
+            Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2)], keepsArrangement), Is.EqualTo(int.MaxValue - 2));
+            // Only one layer is left for two.
+            Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2), Clip(2, 1, 3)], keepsArrangement), Is.Null);
+        });
+
+        scene.Children.Add(Clip(2, 1, int.MaxValue));
+        Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2)], keepsArrangement), Is.Null);
+
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = int.MaxValue }, IsLocked = { Value = true } });
+        Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2)], keepsArrangement), Is.Null);
+    }
+
     [TestCase("a@0 0-1, b@2 0-1", "a b", 3)]
     [TestCase("g@0+10 0-1, a@1 0-1", "g a", 11)]
     [TestCase("g@0+10 0-1, inner@1+20 0-1", "g inner", 22)]

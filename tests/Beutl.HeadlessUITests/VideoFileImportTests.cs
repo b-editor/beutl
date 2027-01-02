@@ -261,6 +261,33 @@ public class VideoFileImportTests
     }
 
     [AvaloniaTest]
+    [TestCase(0)]
+    [TestCase(2)]
+    public async Task ImportVideosWithAudioAndSound_WithoutAChosenLayer_IsRefusedWhenNoUnlockedLayerIsLeft(int groupLayer)
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("videoaudio-auto-no-layer");
+        TestShell.EnsureDecoder<ImportTestDecoderInfo>();
+        var group = new Element { Length = { Value = MediaTime.FromSeconds(4) }, ZIndex = { Value = groupLayer } };
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = int.MaxValue;
+        group.IsLocked.Value = true;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            editor.Scene.Children.Add(group);
+        }
+
+        var importer = (SceneFileImporter)editor.GetService(typeof(SceneFileImporter))!;
+        SceneFileImportResult? import = await importer.AddAsync(
+            editor.Scene,
+            [CreateImportFile("a", withAudio: true), CreateImportFile("c", withAudio: false, extension: ".aonly")],
+            MediaTime.Zero, 0, place: PlayheadPlacement.SkipLockedLayers);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(import!.AddResult.Failure, Is.TypeOf<LockedElementLayerFailure>());
+        Assert.That(editor.Scene.Children, Is.EqualTo(new[] { group }));
+    }
+
+    [AvaloniaTest]
     public async Task ImportVideosWithAudioAndSound_WithoutAChosenLayer_SkipsLockedAndTakenLayers()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("videoaudio-auto-batch");
