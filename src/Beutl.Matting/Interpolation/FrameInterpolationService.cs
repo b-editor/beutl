@@ -61,6 +61,7 @@ public sealed partial class FrameInterpolationService : IFrameInterpolationProvi
 
         _live = new LiveInterpolation(createLive, _time);
         _live.Changed += OnLiveChanged;
+        _live.AsksToDrawAgain += () => FrameAdded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Raised on any thread when a frame that was drawn without interpolation can be drawn with it.</summary>

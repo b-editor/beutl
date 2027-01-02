@@ -479,18 +479,73 @@ public sealed class FrameInterpolationServiceTests
     }
 
     [Test]
-    public void A_size_left_out_after_moving_on_gets_ready_once_the_others_rest()
+    public void A_still_preview_that_is_asked_to_draw_again_keeps_its_sizes()
+    {
+        var time = new FakeTimeProvider();
+        int created = 0, asked = 0;
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live();
+        }, time);
+        live.Changed += () => changes.Release();
+        live.AsksToDrawAgain += () =>
+        {
+            asked++;
+            Draw();
+        };
+        foreach (int width in new[] { 16, 32 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Draw();
+        for (int i = 0; i < 10; i++)
+            time.Advance(TimeSpan.FromSeconds(5));
+        Assert.That((asked, created), Is.EqualTo((1, 2)));
+
+        // Playing on with the three asks for nothing more.
+        for (int i = 0; i < 30; i++)
+        {
+            Draw();
+            time.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.That(created, Is.EqualTo(2));
+        Assert.That(asked, Is.LessThanOrEqualTo(2));
+
+        // Playing on with the third alone gets it ready without a pause.
+        for (int i = 0; i < 40; i++)
+        {
+            FindOfWidth(live, 48);
+            time.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        for (int i = 0; i < 6; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+
+        void Draw()
+        {
+            foreach (int width in new[] { 48, 16, 32 })
+                FindOfWidth(live, width);
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(5)]
+    public void A_size_left_out_after_moving_on_gets_ready_once_the_others_rest(int seconds)
     {
         var time = new FakeTimeProvider();
         using var changes = new SemaphoreSlim(0);
         using var live = new LiveInterpolation(_ => new Live(), time);
         live.Changed += () => changes.Release();
+        live.AsksToDrawAgain += () => FindOfWidth(live, 48);
         foreach (int width in new[] { 16, 32 })
             Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
-        time.Advance(TimeSpan.FromSeconds(5));
+        time.Advance(TimeSpan.FromSeconds(seconds));
         Assert.That(FindOfWidth(live, 48), Is.Null);
 
-        time.Advance(TimeSpan.FromSeconds(10));
+        for (int i = 0; i < 8; i++)
+            time.Advance(TimeSpan.FromSeconds(2));
         for (int i = 0; i < 6; i++)
             Assert.That(changes.Wait(s_limit), Is.True);
         Assert.That(FindOfWidth(live, 48), Is.Not.Null);

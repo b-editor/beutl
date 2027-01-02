@@ -31,6 +31,13 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     // The size that a preview asked for while all others were in use.
     private PixelSize? _leftOut;
     private long _leftOutAt;
+    // Counts the draws, to tell their order.
+    private long _draws, _leftOutSince, _leftOutDraw;
+    // The preview was asked to draw again at this draw.
+    private bool _isAsking;
+    private long _askedAt, _askedTime, _answeredTime;
+    private long? _lookFrom;
+    private TimeSpan _lookAfter;
     // More sizes were drawn together than can be kept. Until that is over, only the timer makes room for another one, once it is
     // known which sizes are drawn with it.
     private bool _isCrowded;
@@ -42,6 +49,9 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
 
     // Raised on any thread when it is ready for another size, or failed to be.
     public event Action? Changed;
+
+    // Raised on any thread when the preview should draw again, so that it shows which sizes it needs now.
+    public event Action? AsksToDrawAgain;
 
     public MediaAnalysisState State
     {
@@ -73,7 +83,10 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         lock (_lock)
         {
             if (_sizes.Find(item => item.Size == size) is { } known)
+            {
                 known.Drawn = _time.GetTimestamp();
+                known.Draw = ++_draws;
+            }
         }
     }
 
@@ -208,6 +221,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
                 Entry known = _sizes[index];
                 known.Used = _time.GetTimestamp();
                 known.Drawn = known.Used;
+                known.Draw = ++_draws;
                 _sizes.RemoveAt(index);
                 _sizes.Insert(0, known);
                 // What a render that waited kept beyond the usual.
@@ -217,9 +231,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
 
             if (_isCrowded && _sizes.Count >= MaxSizes)
             {
-                _leftOut = size;
-                _leftOutAt = _time.GetTimestamp();
-                LookAgainLater(s_together);
+                LeaveOut(size, s_together);
                 return null;
             }
 
@@ -228,9 +240,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             {
                 if (!waits)
                 {
-                    _leftOut = size;
-                    _leftOutAt = _time.GetTimestamp();
-                    LookAgainLater(s_inUse);
+                    LeaveOut(size, s_inUse);
                     return null;
                 }
 
@@ -244,9 +254,14 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             }
 
             if (_leftOut == size)
+            {
                 _leftOut = null;
+                _isAsking = false;
+            }
+
             entry = new Entry(size, ++_started) { Used = _time.GetTimestamp() };
             entry.Drawn = entry.Used;
+            entry.Draw = ++_draws;
             entry.Interpolator = Task.Factory.StartNew(
                 () =>
                 {
@@ -308,48 +323,119 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         Changed?.Invoke();
     }
 
-    // A preview that stands still does not ask again by itself, and neither does a render that has ended.
+    private void LeaveOut(PixelSize size, TimeSpan after)
+    {
+        long now = _time.GetTimestamp();
+        if (_leftOut != size)
+        {
+            // One at a time, where several are left out.
+            if (_leftOut != null && _isAsking)
+                return;
+            _leftOut = size;
+            _leftOutSince = _draws;
+            foreach (Entry entry in _sizes)
+                entry.WasBetween = false;
+            _isAsking = false;
+        }
+
+        if (_isAsking && _leftOutDraw < _askedAt)
+            _answeredTime = now;
+        foreach (Entry entry in _sizes)
+            entry.WasBetween |= entry.Draw > _leftOutSince;
+        _leftOutAt = now;
+        _leftOutDraw = ++_draws;
+        LookAgainLater(after);
+    }
+
+    // A preview that stands still does not ask again by itself, and neither does a render that has ended. Asking again does not put off
+    // a look that is due.
     private void LookAgainLater(TimeSpan after)
     {
         _later ??= _time.CreateTimer(_ => LookAgain(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        long now = _time.GetTimestamp();
+        if (_lookFrom is { } from && _time.GetElapsedTime(from, now) + after >= _lookAfter)
+            return;
+        _lookFrom = now;
+        _lookAfter = after;
         _later.Change(after, Timeout.InfiniteTimeSpan);
     }
 
-    private bool IsDrawnWithLeftOut(Entry entry) => _time.GetElapsedTime(entry.Drawn, _leftOutAt).Duration() <= s_together;
+    private bool IsDrawnWithLeftOut(Entry entry)
+        => _isAsking ? entry.Draw > _askedAt : _time.GetElapsedTime(entry.Drawn, _leftOutAt).Duration() <= s_together;
 
     private void LookAgain()
     {
-        LookAgainCore();
+        if (LookAgainCore())
+            AsksToDrawAgain?.Invoke();
         TellIfNoLongerFailed();
     }
 
-    private void LookAgainCore()
+    // True where the preview is to be drawn again, to see which sizes it shows now.
+    private bool LookAgainCore()
     {
         PixelSize size;
         lock (_lock)
         {
+            _lookFrom = null;
             if (_isDisposed)
-                return;
+                return false;
             ReleaseResting(MaxSizes);
             if (_sizes.Count > MaxSizes)
                 LookAgainLater(s_inUse);
             if (_leftOut is not { } leftOut)
-                return;
+                return false;
             if (_sizes.Count >= MaxSizes)
             {
+                if (_isAsking && _leftOutDraw < _askedAt)
+                {
+                    // The preview may take a while to be drawn again, or show something else by now.
+                    if (_time.GetElapsedTime(_askedTime) < s_inUse)
+                    {
+                        LookAgainLater(s_together);
+                    }
+                    else
+                    {
+                        _leftOut = null;
+                        _isAsking = false;
+                    }
+
+                    return false;
+                }
+
+                // The rest of that picture may still be on its way.
+                if (_isAsking && _time.GetElapsedTime(_answeredTime) < s_together / 2)
+                {
+                    LookAgainLater(s_together / 2);
+                    return false;
+                }
+
                 // Taking the place of a size in the same picture would only have that one ask for its place back.
                 if (_sizes.TrueForAll(IsDrawnWithLeftOut))
                 {
+                    // Sizes drawn in turns with the one left out are in the same picture. Those drawn only before it may be of an
+                    // earlier one, so the preview is asked to draw what it shows now.
+                    if (!_isAsking && AsksToDrawAgain != null
+                        && !_sizes.TrueForAll(static item => item.WasBetween))
+                    {
+                        _isAsking = true;
+                        _askedAt = ++_draws;
+                        _askedTime = _time.GetTimestamp();
+                        _isCrowded = true;
+                        LookAgainLater(s_together);
+                        return true;
+                    }
+
                     _isCrowded = true;
+                    _isAsking = false;
                     _leftOut = null;
-                    return;
+                    return false;
                 }
 
                 int free = _sizes.FindLastIndex(item => IsResting(item) && !IsDrawnWithLeftOut(item));
                 if (free < 0)
                 {
                     LookAgainLater(s_inUse);
-                    return;
+                    return false;
                 }
 
                 while (_sizes.Count >= MaxSizes && free >= 0)
@@ -362,6 +448,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             }
 
             _isCrowded = false;
+            _isAsking = false;
             _leftOut = null;
             size = leftOut;
         }
@@ -373,6 +460,8 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         catch (ObjectDisposedException)
         {
         }
+
+        return false;
     }
 
     private sealed class Entry(PixelSize size, long order)
@@ -388,6 +477,11 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
 
         // When a frame of it was last asked for or drawn again.
         public long Drawn { get; set; }
+
+        public long Draw { get; set; }
+
+        // Drawn between two requests for the size that is left out.
+        public bool WasBetween { get; set; }
     }
 
     private static void Release(Task<ILiveInterpolator> interpolator)
