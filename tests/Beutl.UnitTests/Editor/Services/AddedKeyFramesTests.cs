@@ -19,16 +19,27 @@ public class AddedKeyFramesTests
     private const double Tolerance = 0.01;
 
     [Test]
-    public void Fitting_a_bounce_preserves_the_rounded_integer_values()
+    public void Fitting_preserves_the_values_of_discrete_and_rounded_tracks()
     {
-        var animation = CreateAnimation(0, 2, new BounceEaseOut());
-        animation.KeyFrames[^1].KeyTime.Value = Frame(11);
-        int[] before = Sample();
+        Check(0, 2, new BounceEaseOut(), 11, 4);
+        Check(new PixelPoint(0, 0), new PixelPoint(2, 3), new BounceEaseOut(), 11, 4);
+        foreach (int last in new[] { 240, 241, 242, 600 })
+            Check(0, 100, new BounceEaseOut(), last, 1);
+        Check(false, true, new SpringEasing(), 60, 1);
+        Check(Color.FromArgb(0, 0, 0, 0), Colors.White, new SpringEasing(), 60, 1);
 
-        KeyFrameInsertion.Insert(animation, null, Frame(4));
+        static void Check<T>(T from, T to, Easing easing, int last, int insert)
+        {
+            var animation = CreateAnimation(from, to, easing);
+            animation.KeyFrames[^1].KeyTime.Value = Frame(last);
+            T?[] before = Sample();
 
-        Assert.That(Sample(), Is.EqualTo(before));
-        int[] Sample() => [.. Enumerable.Range(0, 12).Select(i => animation.Interpolate(Frame(i)))];
+            KeyFrameInsertion.Insert(animation, null, Frame(insert));
+
+            Assert.That(Sample(), Is.EqualTo(before), $"{typeof(T).Name} at {last} frames");
+            Assert.That(animation.KeyFrames.Select(k => k.KeyTime.Value), Is.Ordered.And.Unique);
+            T?[] Sample() => [.. Enumerable.Range(0, last + 1).Select(i => animation.Interpolate(Frame(i)))];
+        }
     }
 
     [Test]
