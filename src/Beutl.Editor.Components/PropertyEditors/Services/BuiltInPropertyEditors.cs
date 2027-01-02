@@ -108,7 +108,7 @@ internal static class BuiltInPropertyEditors
         Combined<int, PixelSize, (int, int)>(registry,
             v => (v.Width, v.Height), e => new(e.Item1, e.Item2), () => new Vector2Editor<int>());
         Combined<float, System.Numerics.Vector3, (float, float, float)>(registry,
-            v => (v.X, v.Y, v.Z), e => new(e.Item1, e.Item2, e.Item3), () => new Vector3Editor<float>(), isField: true);
+            v => (v.X, v.Y, v.Z), e => new(e.Item1, e.Item2, e.Item3), () => new Vector3Editor<float>());
 
         Number<byte>(registry);
         Number<decimal>(registry);
@@ -284,10 +284,10 @@ internal static class BuiltInPropertyEditors
         Add(registry, typeof(CoreObject), p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p), _ => new CoreObjectListItemEditor(), listItemOnly: true);
     }
 
-    // The row of the properties that make a TValue, which toEdit and fromEdit turn into the editor's value and back. Among the
-    // fields of the element panel two properties have half a row each, and three are a row of a table, which isField is for.
+    // The row of the properties that make a TValue, which toEdit and fromEdit turn into the editor's value and back.
+    // On the panel and in element fields they share one vector editor; in nodes each keeps its own port row.
     private static void Combined<T, TValue, TEdit>(PropertyEditorRegistry registry,
-        Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit, Func<Control> createControl, bool isField = false)
+        Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit, Func<Control> createControl)
         where T : struct, INumber<T>
         where TValue : struct
         where TEdit : struct
@@ -301,7 +301,7 @@ internal static class BuiltInPropertyEditors
             CreateControl = (_, _) => createControl(),
             Connect = Connect,
             IsStandard = true,
-            ShowsOn = surface => surface == PropertyEditorSurface.Panel || (isField && surface == PropertyEditorSurface.Field),
+            ShowsOn = surface => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field,
             Owner = registry.Owner,
         });
     }
