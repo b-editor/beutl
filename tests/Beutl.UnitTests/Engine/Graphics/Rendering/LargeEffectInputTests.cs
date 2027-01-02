@@ -103,6 +103,40 @@ public sealed class LargeEffectInputTests
     }
 
     [Test]
+    public void TheFramesAfterADeliveryOverItsMemoryLimit_StartAtTheDensityThatFitted()
+    {
+        // The first target that does not fit ends an attempt, so only the attempts that fail are told from the others.
+        var shape = new RectShape
+        {
+            Width = { Value = 1000 },
+            Height = { Value = 1000 },
+            Fill = { Value = Brushes.White },
+            FilterEffect = { Value = new Clipping { AutoClip = { Value = true } } },
+        };
+        int[] attempts = RenderThread.Dispatcher.Invoke(() =>
+        {
+            using var renderer = new Renderer(
+                s_frame.Width, s_frame.Height, RenderIntent.Delivery, renderScale: 1, maxWorkingScale: float.PositiveInfinity,
+                surface: new CpuRenderTarget(s_frame), cacheOptions: RenderCacheOptions.Disabled,
+                frameTargetPoolOptions: new RenderTargetPoolOptions { MaximumLiveBytes = 12L * 1024 * 1024 });
+            return new[] { 1000f, 1000f, 1001f, 100f, 1000f }.Select(size =>
+            {
+                shape.Width.Value = shape.Height.Value = size;
+                int before = renderer.FrameAttempts;
+                renderer.Render(RendererTestSupport.CreateFrame(s_frame, shape));
+                return renderer.FrameAttempts - before;
+            }).ToArray();
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(attempts[0], Is.GreaterThan(1));
+            Assert.That(attempts[1..4], Is.All.EqualTo(1));
+            Assert.That(attempts[4], Is.EqualTo(attempts[0]), "a small frame is drawn in full, which forgets the failures");
+        });
+    }
+
+    [Test]
     public void ADeliveryThatFitsAtNoDensity_StillFails()
     {
         Exception? failure = Assert.Catch(

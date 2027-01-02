@@ -1,4 +1,5 @@
-﻿using Beutl.Language;
+﻿using Beutl.Graphics.Rendering.Requests;
+using Beutl.Language;
 using Beutl.Media;
 
 namespace Beutl.Graphics.Rendering;
@@ -23,6 +24,7 @@ public sealed class RenderTargetAllocationException : InvalidOperationException
     {
         DeviceSize = deviceSize;
         IsBudgetRefusal = true;
+        NeededBytes = liveBytes + ((double)deviceSize.Width * deviceSize.Height * RenderTargetLeaseSession.BytesPerPixel);
     }
 
     /// <summary>Gets the requested allocation size in device pixels.</summary>
@@ -32,4 +34,7 @@ public sealed class RenderTargetAllocationException : InvalidOperationException
     public int? MaxDimension { get; }
 
     internal bool IsBudgetRefusal { get; }
+
+    /// <summary>The bytes the request would have held with this target, when its byte limit caused the refusal.</summary>
+    internal double NeededBytes { get; }
 }

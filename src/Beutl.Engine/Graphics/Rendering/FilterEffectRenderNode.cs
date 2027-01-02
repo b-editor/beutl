@@ -396,8 +396,13 @@ public class FilterEffectRenderNode(FilterEffect.Resource filterEffect) : Contai
             switch (item)
             {
                 // Group-relative origins need every value-producing child in the same segment.
-                // The segment preserves the input stream instead of freezing a per-child center.
-                case FEItem_ShaderGraph graph when !opaqueTail && (current.Count <= 1 || !graph.Description.UsesGroupOrigin):
+                // The segment preserves the input stream instead of freezing a per-child center. A segment of earlier items
+                // already is one fragment of all of them, and a graph after it, unlike one within it, reads only what a
+                // request needs.
+                case FEItem_ShaderGraph graph when !opaqueTail
+                                                   && (current.Count <= 1
+                                                       || !graph.Description.UsesGroupOrigin
+                                                       || (effectItems.Count > 0 && !effectItems.OfType<IFEItem_Custom>().Any())):
                     FlushEffectItems();
                     current = current.Select(input => context.ShaderGraph(
                         input, graph.Description, pendingWorkingScalePolicy)).ToArray();
