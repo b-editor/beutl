@@ -1505,6 +1505,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         await bridge.OpenSessionAsync(session, _timeout.Token);
         var result = await bridge.RunTurnAsync(Turn(session, "rich interaction"), _timeout.Token);
         Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        var listed = await bridge.ListComposerSuggestionsAsync(SuggestionRequest(AgentProviderKind.ClaudeCode, "claude") with
+        {
+            ThreadId = session.ThreadId
+        }, _timeout.Token);
 
         var questions = timeline.OfType<AgentUserQuestionRequested>().Single().Request.Questions;
         Assert.Multiple(() =>
@@ -1517,6 +1521,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(timeline.OfType<AgentUserQuestionResolved>().Single().Answered, Is.True);
             Assert.That(timeline.OfType<AgentComposerSuggestionsChanged>().Single().Suggestions,
                 Does.Contain(new AgentComposerSuggestion("look-chain", null, AgentComposerSuggestionKind.Skill, Source: "claude")));
+            Assert.That(listed, Is.EqualTo(timeline.OfType<AgentComposerSuggestionsChanged>().Single().Suggestions));
             Assert.That(timeline.OfType<AgentToolCallStarted>().Single(item => item.ToolCallId == "claude-agent").Subagent,
                 Is.EqualTo(new AgentSubagent("scene-reviewer", "Review shots")));
             Assert.That(timeline.OfType<AgentReasoningDelta>().Single().ParentToolCallId, Is.EqualTo("claude-agent"));
