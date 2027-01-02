@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.Editor.Html;
 using Beutl.Engine;
 using Beutl.Graphics3D.Models;
 using Beutl.IO;
@@ -56,7 +57,10 @@ public class ResourceRelocationService
         var sceneDirectories = CreateSceneDirectories(references, stagingProject, resourcesDir, cancellationToken);
         int count = 0;
         List<string> failedResources = [];
-        foreach (var group in references.GroupBy(i => i.OriginalUri))
+        var pageCopies = new Dictionary<string, string>(HtmlCompositionElements.PathComparer);
+        // Pages go first, the outermost folder before those in it, so that other references to their files share the copy.
+        foreach (var group in references.GroupBy(i => i.OriginalUri)
+                     .OrderBy(group => WebPageFiles.IsPage(group.Key.LocalPath) ? Path.GetDirectoryName(group.Key.LocalPath)!.Length : int.MaxValue))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var originalUri = group.Key;
@@ -76,6 +80,20 @@ public class ResourceRelocationService
                 if (model != null)
                 {
                     destFilePath = await CopyModelAsync(model, resourcesDir, cancellationToken);
+                }
+                else if (pageCopies.TryGetValue(sourceFilePath, out string? copied))
+                {
+                    destFilePath = copied;
+                }
+                else if (WebPageFiles.IsPage(sourceFilePath)
+                    && group.Any(item => GetFileSource(stagingProject, item.Object, item.PropertyName) is HtmlSource))
+                {
+                    var sceneDirectory = sceneDirectories.FirstOrDefault(pair => sourceFilePath.StartsWith(pair.Key, StringComparison.Ordinal));
+                    string folder = Path.GetDirectoryName(sourceFilePath)!;
+                    string destination = sceneDirectory.Key != null
+                        ? Path.Combine(sceneDirectory.Value, folder[Math.Min(folder.Length, sceneDirectory.Key.Length)..])
+                        : GetUniqueFilePath(resourcesDir, Path.GetFileNameWithoutExtension(sourceFilePath));
+                    destFilePath = await CopyPageAsync(sourceFilePath, destination, projectDirectory, pageCopies, cancellationToken);
                 }
                 else
                 {
@@ -222,6 +240,24 @@ public class ResourceRelocationService
             await CopyFileAsync(file, destination, token);
         }
         return Path.Combine(directory, Path.GetRelativePath(commonDirectory, mainPath));
+    }
+
+    private static async Task<string> CopyPageAsync(string page, string directory, string projectDirectory,
+        Dictionary<string, string> copies, CancellationToken token)
+    {
+        string folder = Path.GetDirectoryName(page)!;
+        var copied = new List<(string File, string Copy)>();
+        foreach (string file in WebPageFiles.FindForCopy(page, projectDirectory))
+        {
+            token.ThrowIfCancellationRequested();
+            string destination = Path.Combine(directory, Path.GetRelativePath(folder, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            await CopyFileAsync(file, destination, token);
+            copied.Add((file, destination));
+        }
+
+        foreach ((string file, string copy) in copied) copies.TryAdd(file, copy);
+        return copied[0].Copy;
     }
 
     internal static (string Directory, string[] Files) GetModelFileLayout(string mainPath, string[] dependencies)

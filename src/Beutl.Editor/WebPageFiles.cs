@@ -1,7 +1,7 @@
 ﻿using System.Net;
-using Beutl.Editor;
+using Beutl.Editor.Html;
 
-namespace Beutl.Services;
+namespace Beutl.Editor;
 
 // The files that a web page needs next to it, for a copy of the page elsewhere.
 internal static class WebPageFiles
@@ -11,6 +11,9 @@ internal static class WebPageFiles
     private const int ManyFiles = 2000;
     private const int MaxNameLength = 1000;
     private static readonly string[] s_texts = [".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg"];
+
+    private static readonly string[] s_documents =
+        [$".{EditorConstants.ProjectFileExtension}", $".{EditorConstants.SceneFileExtension}", $".{EditorConstants.ElementFileExtension}"];
 
     public static bool IsPage(string file)
         => Path.GetExtension(file).ToLowerInvariant() is ".html" or ".htm";
@@ -41,6 +44,24 @@ internal static class WebPageFiles
     // Unless the page names it, as it can a script: what is hidden, such as the history of a repository, and packages.
     private static bool IsLeftOut(string path)
         => path.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.') || part == "node_modules");
+
+    // What a copy of the page takes along, with the page first. excluded is a folder that the copy goes to.
+    public static string[] FindForCopy(string page, string? excluded = null)
+    {
+        page = Path.GetFullPath(page);
+        string[] files = [.. Find(page)];
+        // A folder with a project or a scene in it is not that of the page alone.
+        if (files.Any(IsDocument) || (excluded != null && FilePathComparison.IsSameOrDescendant(Path.GetDirectoryName(page)!, excluded)))
+            files = [.. FindNamed(page)];
+
+        return [page, .. files.Where(file => !IsDocument(file)
+            && (excluded == null || !FilePathComparison.IsSameOrDescendant(excluded, file)))
+            .Distinct(HtmlCompositionElements.PathComparer)
+            .Where(file => !HtmlCompositionElements.PathComparer.Equals(file, page))
+            .Order(StringComparer.Ordinal)];
+    }
+
+    private static bool IsDocument(string file) => s_documents.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
 
     // Those that the page names, for a page whose folder is not its own.
     public static IEnumerable<string> FindNamed(string page) => FindNamed(page, Path.GetDirectoryName(Path.GetFullPath(page))!);

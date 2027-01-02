@@ -2,6 +2,7 @@
 using Beutl.Editor.Services;
 using Beutl.Graphics3D.Models;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
@@ -44,6 +45,8 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
 
         foreach (var group in references.Sources.Values.GroupBy(use => canonical.ResolveCanonicalPath(use.Uri.LocalPath))
                      .OrderByDescending(group => group.Any(use => use.Source is ModelSource))
+                     // The outermost page folder first, whose copy can hold the other pages.
+                     .ThenBy(group => group.Any(IsPage) ? Path.GetDirectoryName(group.Key)!.Length : int.MaxValue)
                      .ThenBy(group => group.Key, StringComparer.Ordinal))
         {
             token.ThrowIfCancellationRequested();
@@ -67,11 +70,22 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
             }
             external.Add(item);
             sourceGroups.Add(item.Path, [.. uses.Select(use => new Relink(use, item.Destination))]);
-            if (isModel && item.CanApply(ProjectAssetAction.Collect))
+            if ((isModel || uses.Any(IsPage)) && item.CanApply(ProjectAssetAction.Collect))
             {
                 foreach (ProjectAssetFile file in item.Files.Skip(1))
                     bundledDependencies.TryAdd(canonical.ResolveCanonicalPath(file.Path), (item.Path, file.Destination));
             }
+        }
+
+        try
+        {
+            AddPageFiles(used, paths, canonical, token);
+            AddPageFiles(retained, paths, canonical, token);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            incomplete = true;
+            s_logger.LogWarning(ex, "Could not check the files of every web page before organizing project assets.");
         }
 
         ProjectAssetIssue? cleanupIssue = shared ? ProjectAssetIssue.SharedReference
@@ -130,7 +144,8 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         var first = uses.FirstOrDefault(use => use.Source is ModelSource) ?? uses[0];
         string mainPath = Path.GetFullPath(first.Uri.LocalPath);
         bool isModel = first.Source is ModelSource;
-        string requestedName = isModel ? Path.GetFileNameWithoutExtension(mainPath) : Path.GetFileName(mainPath);
+        bool isPage = !isModel && existingDestination == null && uses.Any(IsPage);
+        string requestedName = isModel || isPage ? Path.GetFileNameWithoutExtension(mainPath) : Path.GetFileName(mainPath);
         string destination = Path.Combine(paths.Resources, requestedName);
         try
         {
@@ -151,6 +166,12 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
                 (string root, string[] modelFiles) = ResourceRelocationService.GetModelFileLayout(mainPath, first.Files);
                 files = [.. modelFiles.Select(file => PlanFile(file, Path.Combine(destination, Path.GetRelativePath(root, file))))];
             }
+            else if (isPage && File.Exists(mainPath))
+            {
+                string root = Path.GetDirectoryName(mainPath)!;
+                files = [.. WebPageFiles.FindForCopy(mainPath, paths.Root)
+                    .Select(file => PlanFile(file, Path.Combine(destination, Path.GetRelativePath(root, file))))];
+            }
             else
             {
                 files = [PlanFile(mainPath, destination)];
@@ -162,6 +183,29 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new([new(mainPath, destination, null)], ProjectAssetIssue.Unavailable);
+        }
+    }
+
+    private static bool IsPage(ProjectAssetReferences.Use use)
+        => use.Source is HtmlSource && WebPageFiles.IsPage(use.Uri.LocalPath);
+
+    // Only the page itself is referenced, but it can show any file that was copied along with it.
+    private static void AddPageFiles(HashSet<string> files, ProjectAssetPaths paths,
+        FilePathComparison.ResolutionContext canonical, CancellationToken token)
+    {
+        string[] pages = [.. files.Where(file => WebPageFiles.IsPage(file) && paths.IsInside(file) && File.Exists(file))];
+        foreach (string page in pages)
+        {
+            token.ThrowIfCancellationRequested();
+            string folder = Path.GetDirectoryName(page)!;
+            if (!ProjectAssetPaths.IsBelow(paths.Resources, folder) && !ProjectAssetPaths.IsBelow(folder, paths.Resources)
+                && !string.Equals(folder, paths.Resources, StringComparison.Ordinal))
+                continue;
+
+            IEnumerable<string> needed = ProjectAssetPaths.IsBelow(paths.Resources, folder)
+                ? WebPageFiles.FindForCopy(page)
+                : WebPageFiles.FindNamed(page);
+            files.UnionWith(needed.Select(canonical.ResolveCanonicalPath));
         }
     }
 
