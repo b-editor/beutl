@@ -78,6 +78,15 @@ public sealed class Startup
         await Task.WhenAll(_tasks.Values.Select(v => v.Value.Task)).ConfigureAwait(false);
     }
 
+    // Waits for what opening a project that Beutl was started with needs: the extensions, the components, and the projects that
+    // come back after a crash, which have the first window before it.
+    internal Task WaitForOpeningProjects() => WaitForOpeningProjects(_tasks.Select(task => (task.Key, task.Value.Value.Task)));
+
+    // Those that ask a server are left out, so that a slow one does not hold the projects back. Any other task is waited for.
+    internal static Task WaitForOpeningProjects(IEnumerable<(Type Type, Task Task)> tasks)
+        => Task.WhenAll(tasks.Where(task => task.Type != typeof(AuthenticationTask) && task.Type != typeof(SettingsSyncTask)
+            && task.Type != typeof(CheckForUpdatesTask) && task.Type != typeof(CheckForPackageUpdatesTask)).Select(task => task.Task));
+
     // For the startup tasks, while they run.
     internal PackageOperationHandler CreatePackageOperations() => new(_apiApp, _editorService!, _projectService!, Notifications);
 
