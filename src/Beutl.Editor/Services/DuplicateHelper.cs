@@ -75,16 +75,14 @@ internal static class DuplicateHelper
         copy.ZIndex.Value = row;
         GroupElement[] holders = [.. scene.GroupElements.Where(group => group.Holds(element))];
         // A matte on the nearest row keeps the one it has, though the copy can be nearer.
-        int? matteRow = !copy.HasTrackMatte ? null
-            : copy.MatteSourceKind.Value == MatteSourceKind.Layer ? copy.MatteSourceZIndex.Value
-            : FindNearestMatteRow(element);
-        (Element Matte, int Row)[] mattes =
+        int? matteRow = copy.HasTrackMatte && copy.MatteSourceKind.Value == MatteSourceKind.Layer ? copy.MatteSourceZIndex.Value : null;
+        (Element Matte, (MediaTime Time, MediaTime Length, int? Row)[] Sources)[] mattes =
         [
             .. from other in scene.Children
-               where other.HasTrackMatte && other.Range.Intersects(element.Range) && !scene.IsElementLocked(other)
-               let nearest = FindNearestMatteRow(other)
-               where nearest is not null && nearest < row != other.ZIndex.Value < row
-               select (other, nearest.Value)
+               where other.HasTrackMatte && other.MatteSourceKind.Value != MatteSourceKind.Layer
+                   && other.Range.Intersects(element.Range) && !scene.IsElementLocked(other)
+               from matte in other == element ? new[] { other, copy } : [other]
+               select (matte, FindMatteSources(other))
         ];
 
         SceneRowInsertion? insertion = null;
@@ -106,22 +104,55 @@ internal static class DuplicateHelper
             }
         }
 
-        if (matteRow is { } source) SetMatteRow(copy, source);
-        foreach ((Element matte, int nearest) in mattes) SetMatteRow(matte, nearest);
+        if (matteRow is { } source) SetMatteRow(copy, insertion?.GetRow(source) ?? source);
 
         if (scene.Uri is { } uri) copy.Uri = ElementFileNaming.GetUri(uri, copy.Id.Value);
         scene.AddChild(copy, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        foreach ((Element matte, (MediaTime Time, MediaTime Length, int? Row)[] sources) in mattes) KeepMatteSources(matte, sources);
         return (copy, copy.Objects[^1]);
 
-        int? FindNearestMatteRow(Element matte)
-            => matte.MatteSourceKind.Value == MatteSourceKind.Layer
-                ? null
-                : matte.GetMatteSourceZIndex(scene, matte.Start.Value > element.Start.Value ? matte.Start.Value : element.Start.Value);
+        // The nearest row can change wherever an element starts or ends.
+        (MediaTime Time, MediaTime Length, int? Row)[] FindMatteSources(Element matte)
+        {
+            TimeRange range = matte.Range;
+            MediaTime[] times =
+            [
+                .. scene.Children.Where(other => other.Range.Intersects(range))
+                    .SelectMany(other => new[] { other.Range.Start, other.Range.End })
+                    .Where(range.Contains)
+                    .Append(range.Start).Append(range.End)
+                    .Distinct().Order()
+            ];
+            return [.. times.Zip(times.Skip(1), (time, next) => (time, next - time, matte.GetMatteSourceZIndex(scene, time)))];
+        }
 
-        void SetMatteRow(Element matte, int nearest)
+        // One fixed row cannot follow a source that moves between rows, so the choice that keeps the most time wins.
+        void KeepMatteSources(Element matte, (MediaTime Time, MediaTime Length, int? Row)[] sources)
+        {
+            (MediaTime Time, MediaTime Length, int? Row)[] wanted =
+                [.. sources.Select(span => (span.Time, span.Length, span.Row is { } old ? insertion?.GetRow(old) ?? old : (int?)null))];
+            MediaTime kept = wanted.Where(span => matte.GetMatteSourceZIndex(scene, span.Time) == span.Row)
+                .Aggregate(MediaTime.Zero, (sum, span) => sum + span.Length);
+            if (matte != copy && kept == matte.Length.Value) return;
+
+            int? best = null;
+            foreach (int candidate in wanted.Select(span => span.Row).OfType<int>().Distinct())
+            {
+                // While the fixed row is empty, the matte has no source, as before.
+                MediaTime length = wanted
+                    .Where(span => span.Row == candidate
+                        || (span.Row is null && !scene.Children.Any(other => other.ZIndex.Value == candidate && other.Range.Contains(span.Time))))
+                    .Aggregate(MediaTime.Zero, (sum, span) => sum + span.Length);
+                if (length > kept || (matte == copy && best is null && length == kept)) (best, kept) = (candidate, length);
+            }
+
+            if (best is { } chosen) SetMatteRow(matte, chosen);
+        }
+
+        static void SetMatteRow(Element matte, int row)
         {
             matte.MatteSourceKind.Value = MatteSourceKind.Layer;
-            matte.MatteSourceZIndex.Value = insertion?.GetRow(nearest) ?? nearest;
+            matte.MatteSourceZIndex.Value = row;
         }
     }
 
