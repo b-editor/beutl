@@ -411,25 +411,17 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                         audioLayerDelta ??= FindFileImportAudioLayerDelta(scene, itemResults, index);
                         ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, audioLayerDelta.Value);
                     }
+                    else if (description.SkipsLockedLayers && !description.StacksAboveScene)
+                    {
+                        int delta = ElementPlacementHelper.FindUnlockedLayerDelta(scene, elements, materialization.KeepsArrangement);
+                        if (delta != 0) ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, delta);
+                    }
                     else if (materialization.KeepsArrangement)
                     {
                         if (materialization.KeepsStart)
                             ElementPlacementHelper.PlaceOnFreeLayers(scene, elements);
                         else
                             ElementPlacementHelper.PlaceTogether(scene, elements);
-                    }
-                    else if (description.SkipsLockedLayers && !description.StacksAboveScene)
-                    {
-                        (TimeRange range, int first, int last) = DuplicateHelper.ComputePlacementRange(elements);
-                        int layer = first;
-                        while (Enumerable.Range(layer, last - first + 1)
-                                   .Select(row => ElementPlacementHelper.SkipLockedLayers(scene, row, range) - row)
-                                   .FirstOrDefault(delta => delta > 0) is > 0 and var shift)
-                        {
-                            layer += shift;
-                        }
-
-                        if (layer != first) ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, layer - first);
                     }
 
                     foreach (Element element in elements)
@@ -545,10 +537,11 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     }
 
     // The first locked layer among a request's layers, which refuses it. Requests placed on free layers at commit
-    // time already avoid any locked destination.
+    // time, or whose layer nobody chose, already avoid any locked destination.
     private static int? FindLockedTargetLayer(Scene scene, ElementDescription description, IEnumerable<int> layers)
     {
-        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.Group is not null) return null;
+        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.SkipsLockedLayers
+            || description.Group is not null) return null;
 
         foreach (int layer in layers)
         {

@@ -148,7 +148,7 @@ public sealed record ElementDescription
     // A group takes in what is on the layer right below it, as an effect is meant for what it is put on.
     internal bool TakesInNextLayer { get; init; }
 
-    // Nobody chose the layer, so it moves past locks that only show once its length is known.
+    // Nobody chose the layer, so it moves past locks that only show once its length and the layers it takes are known.
     internal bool SkipsLockedLayers { get; init; }
 
     /// <summary>

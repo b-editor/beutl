@@ -209,6 +209,40 @@ internal static class ElementPlacementHelper
         }
     }
 
+    // How far up elements that nobody chose a layer for have to move together, past locks. With keepsArrangement they need
+    // free layers anyway. Others leave an overlap where they are to the scene, unless that would put them into a locked group,
+    // and are not moved onto one.
+    internal static int FindUnlockedLayerDelta(Scene scene, IReadOnlyList<Element> elements, bool keepsArrangement)
+    {
+        bool needsRoom = keepsArrangement || elements.Any(scene.WouldFitIntoLockedGroup);
+        (TimeRange range, int first, _) = DuplicateHelper.ComputePlacementRange(elements);
+        int[] offsets = [.. elements.Select(element => element.ZIndex.Value - first).Distinct()];
+        int layer = first;
+        while (true)
+        {
+            int shift = 0;
+            foreach (int offset in offsets)
+            {
+                int row = checked(layer + offset);
+                shift = SkipLockedLayers(scene, row, range) - row;
+                if (shift > 0) break;
+            }
+
+            if (shift > 0)
+            {
+                layer = checked(layer + shift);
+            }
+            else if ((needsRoom || layer != first) && offsets.Any(offset => scene.ElementIndex.Overlaps(layer + offset, range)))
+            {
+                layer = checked(layer + 1);
+            }
+            else
+            {
+                return layer - first;
+            }
+        }
+    }
+
     internal static HashSet<int> GetLockedRows(Scene scene)
         => scene.Layers.Where(layer => layer.IsLocked.Value).Select(layer => layer.ZIndex.Value).ToHashSet();
 

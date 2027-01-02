@@ -609,6 +609,80 @@ public class ElementAddEntryPointTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task AddingASetWithoutAChosenLayer_MovesAllOfItPastALockedLayer()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-set-skips-locked");
+        Scene scene = editor.Scene;
+        await ScenePanelHelper.Show(editor)!.AddTextAsync();
+        HeadlessTestHelpers.Settle();
+        Element text = scene.Children.Single();
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            text.Start.Value = MediaTime.FromSeconds(10);
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
+        }
+
+        ElementPropertyTabViewModel tab = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.DisplayedElement.Value == text);
+        await tab.AddElementAsync(typeof(Scene3D), null);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(scene.Children.Where(element => element != text).Select(element => (element.Start.Value, element.ZIndex.Value)),
+            Is.EquivalentTo(new[] { (text.Start.Value, 3), (text.Start.Value, 4) }));
+    }
+
+    [AvaloniaTest]
+    public async Task AddingWithoutAChosenLayer_DoesNotMoveOntoATakenLayer()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-skips-taken");
+        Scene scene = editor.Scene;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsLocked = { Value = true } });
+            AddGroup(scene, layer: 0, rows: 2, start: 2, locked: true);
+            scene.Children.Add(new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(2) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                ZIndex = { Value = 3 },
+            });
+        }
+
+        await ScenePanelHelper.Show(editor)!.AddTextAsync();
+        HeadlessTestHelpers.Settle();
+        Element text = scene.Children.Single(element => element.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+        Assert.Multiple(() =>
+        {
+            Assert.That(text.ZIndex.Value, Is.EqualTo(4));
+            Assert.That(text.Length.Value, Is.GreaterThan(MediaTime.FromSeconds(3)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task AddingWithoutAChosenLayer_IsNotFittedIntoALockedGroup()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-not-fitted-into-lock");
+        Scene scene = editor.Scene;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            AddGroup(scene, layer: 0, rows: 1, start: 0, locked: true);
+            scene.Children.Add(new Element
+            {
+                Length = { Value = MediaTime.FromSeconds(10) },
+                ZIndex = { Value = 2 },
+            });
+        }
+
+        await ElementAdding.AddAsync(editor, PlayheadPlacement.SkipLockedLayers(
+            LibraryElementDescription.Create(typeof(RectShape), MediaTime.Zero, MediaTime.FromSeconds(2), 2)));
+        Element added = scene.Children.Single(element => element.Objects.OfType<RectShape>().Any());
+        Assert.That(added.ZIndex.Value, Is.EqualTo(3));
+    }
+
     private static void AddGroup(Scene scene, int layer, int rows, double start, bool locked)
     {
         var group = new Element
