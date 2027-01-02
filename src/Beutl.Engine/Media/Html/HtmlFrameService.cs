@@ -54,6 +54,13 @@ internal sealed class HtmlFrameService
     private long _clock;
     private TimeSpan _extraLaneIdle = TimeSpan.FromSeconds(30);
     private Timer? _idleTimer;
+    private readonly object _workerGate = new();
+    private readonly Queue<Action> _workerQueue = new();
+    private int _workerCount;
+    private int _busyWorkerCount;
+    private int _idleWorkerCount;
+    private int _createdWorkerThreadCount;
+    private TimeSpan _workerIdleTimeout = TimeSpan.FromSeconds(10);
 
     private HtmlFrameService(IHtmlPageProvider provider) => _provider = provider;
 
@@ -172,6 +179,27 @@ internal sealed class HtmlFrameService
             lock (_lock)
             {
                 return _frames.Count;
+            }
+        }
+    }
+
+    internal int CreatedWorkerThreadCount => Volatile.Read(ref _createdWorkerThreadCount);
+
+    internal int MaxBackgroundWorkers => GetMaxBackgroundWorkers();
+
+    internal TimeSpan WorkerIdleTimeout
+    {
+        get => _workerIdleTimeout;
+        set => _workerIdleTimeout = value > TimeSpan.Zero ? value : TimeSpan.FromMilliseconds(1);
+    }
+
+    internal bool HasIdleTimer
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _idleTimer is not null;
             }
         }
     }
@@ -324,12 +352,8 @@ internal sealed class HtmlFrameService
             }
 
             lanes[page] = taken + 1;
-            // A thread of its own: the render waits for the browser, and the clips that wait for it hold the threads of the pool.
-            _ = Task.Factory.StartNew(
-                () => DrawInBackground(page, job, key, fps, lane, drawing, allowWin32Textures),
-                CancellationToken.None,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+            // Dedicated background worker threads (off the ThreadPool): renders wait on the browser while clips waiting on them hold ThreadPool threads.
+            EnqueueBackgroundWork(() => DrawInBackground(page, job, key, fps, lane, drawing, allowWin32Textures));
         }
     }
 
@@ -480,11 +504,7 @@ internal sealed class HtmlFrameService
 
             PageEntry claimed = target;
             TaskCompletionSource claimedDrawing = drawing;
-            _ = Task.Factory.StartNew(
-                () => DrawLookaheadInBackground(claimed, page, job, key, fps, claimedDrawing, allowWin32Textures),
-                CancellationToken.None,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+            EnqueueBackgroundWork(() => DrawLookaheadInBackground(claimed, page, job, key, fps, claimedDrawing, allowWin32Textures));
         }
     }
 
@@ -541,6 +561,7 @@ internal sealed class HtmlFrameService
         }
         finally
         {
+            entry.LastTick = Environment.TickCount64;
             Interlocked.Decrement(ref entry.ActiveDraws);
             lock (_lock)
             {
@@ -591,6 +612,7 @@ internal sealed class HtmlFrameService
             }
             finally
             {
+                entry.LastTick = Environment.TickCount64;
                 Interlocked.Decrement(ref entry.ActiveDraws);
             }
         }
@@ -955,6 +977,7 @@ internal sealed class HtmlFrameService
     {
         List<PageEntry> pages;
         List<Counter<HtmlFrame>> frames;
+        Timer? idleTimer;
         lock (_lock)
         {
             pages = [.. _pages.Values];
@@ -968,7 +991,11 @@ internal sealed class HtmlFrameService
             _pagesThatCannotSay.Clear();
             _weights.Clear();
             _frameBytes = 0;
+            idleTimer = _idleTimer;
+            _idleTimer = null;
         }
+
+        idleTimer?.Dispose();
 
         foreach (Counter<HtmlFrame> frame in frames)
         {
@@ -1037,13 +1064,131 @@ internal sealed class HtmlFrameService
             _pages[key] = entry;
         }
 
-        // Opened by a thread of its own, behind the gate that frames of the lane wait at, so that none of them waits for it.
-        _ = Task.Factory.StartNew(
-            () => OpenExtra(entry, request),
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning,
-            TaskScheduler.Default);
+        // Opened on a dedicated background worker, behind the gate that frames of the lane wait at, so that none of them waits for it.
+        EnqueueBackgroundWork(() => OpenExtra(entry, request));
         return null;
+    }
+
+    private int GetMaxBackgroundWorkers()
+    {
+        int openPages = Math.Max(1, MaxOpenPages);
+        int extraLanes = Math.Max(0, MaxExtraLanes);
+        int maxLanes = Math.Max(1, MaxLanes);
+        return Math.Clamp(Math.Max(openPages + extraLanes, maxLanes) + 2, 4, 16);
+    }
+
+    private void EnqueueBackgroundWork(Action work)
+    {
+        bool spawnWorker = false;
+        lock (_workerGate)
+        {
+            _workerQueue.Enqueue(work);
+            int unoccupiedWorkers = _workerCount - _busyWorkerCount;
+            if (_idleWorkerCount > 0)
+            {
+                Monitor.Pulse(_workerGate);
+            }
+
+            if (unoccupiedWorkers < _workerQueue.Count && _workerCount < GetMaxBackgroundWorkers())
+            {
+                _workerCount++;
+                spawnWorker = true;
+            }
+        }
+
+        if (!spawnWorker)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _createdWorkerThreadCount);
+        var thread = new Thread(RunBackgroundWorker)
+        {
+            IsBackground = true,
+            Name = "HtmlFrameServiceWorker",
+        };
+        try
+        {
+            thread.Start();
+        }
+        catch
+        {
+            lock (_workerGate)
+            {
+                _workerCount--;
+            }
+
+            throw;
+        }
+    }
+
+    private void RunBackgroundWorker()
+    {
+        bool decremented = false;
+        try
+        {
+            while (true)
+            {
+                Action work;
+                lock (_workerGate)
+                {
+                    while (_workerQueue.Count == 0)
+                    {
+                        _idleWorkerCount++;
+                        bool pulsed;
+                        try
+                        {
+                            pulsed = Monitor.Wait(_workerGate, _workerIdleTimeout);
+                        }
+                        finally
+                        {
+                            _idleWorkerCount--;
+                        }
+
+                        if (_workerQueue.Count > 0)
+                        {
+                            break;
+                        }
+
+                        if (!pulsed)
+                        {
+                            _workerCount--;
+                            decremented = true;
+                            return;
+                        }
+                    }
+
+                    work = _workerQueue.Dequeue();
+                    _busyWorkerCount++;
+                }
+
+                try
+                {
+                    work();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogDebug(ex, "An HTML background worker task threw an unhandled exception");
+                }
+                finally
+                {
+                    lock (_workerGate)
+                    {
+                        _busyWorkerCount--;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (!decremented)
+            {
+                lock (_workerGate)
+                {
+                    _workerCount--;
+                }
+            }
+        }
     }
 
     private void OpenExtra(PageEntry entry, HtmlPageRequest request)
@@ -1087,7 +1232,10 @@ internal sealed class HtmlFrameService
         {
             foreach ((InstanceKey key, PageEntry entry) in _pages)
             {
-                if (key.Lane > 0 && entry.IsOpen && now - entry.LastTick >= _extraLaneIdle.TotalMilliseconds)
+                if (key.Lane > 0
+                    && entry.IsOpen
+                    && Volatile.Read(ref entry.ActiveDraws) == 0
+                    && now - entry.LastTick >= _extraLaneIdle.TotalMilliseconds)
                 {
                     (idle ??= []).Add(entry);
                 }
@@ -1117,12 +1265,17 @@ internal sealed class HtmlFrameService
     // last used; one that is used meanwhile is found not to be due then, and the timer is set for the next.
     private void ArmIdleTimer()
     {
+        long now = Environment.TickCount64;
+        long idleMs = Math.Max(1, (long)_extraLaneIdle.TotalMilliseconds);
         long due = long.MaxValue;
         foreach ((InstanceKey key, PageEntry entry) in _pages)
         {
             if (key.Lane > 0 && entry.IsOpen)
             {
-                due = Math.Min(due, entry.LastTick + (long)_extraLaneIdle.TotalMilliseconds);
+                long lastActive = Volatile.Read(ref entry.ActiveDraws) > 0
+                    ? Math.Max(entry.LastTick, now)
+                    : entry.LastTick;
+                due = Math.Min(due, lastActive + idleMs);
             }
         }
 
@@ -1133,7 +1286,7 @@ internal sealed class HtmlFrameService
         }
 
         _idleTimer ??= new Timer(static state => ((HtmlFrameService)state!).CloseIdleLanes(), this, Timeout.Infinite, Timeout.Infinite);
-        _idleTimer.Change(Math.Max(1, due - Environment.TickCount64), Timeout.Infinite);
+        _idleTimer.Change(Math.Max(1, due - now), Timeout.Infinite);
     }
 
     private PageEntry GetOrOpenPage(PageKey page, HtmlPageRequest request, CancellationToken cancellationToken)
@@ -1536,6 +1689,7 @@ internal sealed class HtmlFrameService
         private const int MaxDrawn = 64;
 
         private IHtmlPage? _page;
+        private long _lastTick;
 
         public readonly Lock Gate = new();
 
@@ -1549,8 +1703,12 @@ internal sealed class HtmlFrameService
 
         public long LastUsed { get; set; }
 
-        /// <summary>When the tab was last asked for, as <see cref="Environment.TickCount64"/> says.</summary>
-        public long LastTick { get; set; }
+        /// <summary>When the tab was last asked for or finished drawing, as <see cref="Environment.TickCount64"/> says.</summary>
+        public long LastTick
+        {
+            get => Volatile.Read(ref _lastTick);
+            set => Volatile.Write(ref _lastTick, value);
+        }
 
         /// <summary>Number of in-flight draws currently assigned to this tab; updated via Interlocked.</summary>
         public int ActiveDraws;

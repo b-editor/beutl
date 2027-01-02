@@ -1,4 +1,5 @@
-﻿using Beutl.Media.Html;
+﻿using Beutl.Media;
+using Beutl.Media.Html;
 using Beutl.Media.Source;
 
 namespace Beutl.UnitTests.Engine.Html;
@@ -642,6 +643,152 @@ public sealed class HtmlFrameLaneTests
             Assert.That(service.OpenPageCount, Is.EqualTo(1));
             Assert.That(provider.Opened, Has.Count.EqualTo(1), "a non-seeking page stays on one tab");
             Assert.That(provider.MostDrawsAtOnce, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void Prefetch_and_lookahead_reuse_bounded_background_worker_threads()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 5);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+
+        for (int round = 0; round < 20; round++)
+        {
+            double seconds = round + 1;
+            service.Prefetch([Job(seconds, s_a), Job(seconds, s_b)]);
+            Frame(service, seconds, s_a).Release();
+            Frame(service, seconds, s_b).Release();
+        }
+
+        for (int i = 0; i < 12; i++)
+        {
+            double seconds = 100 + (i / 30.0);
+            var current = Job(seconds, null);
+            service.PrefetchAhead(in current, [Job(100 + ((i + 1) / 30.0), null), Job(100 + ((i + 2) / 30.0), null)]);
+            Frame(service, seconds, null).Release();
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(service.CreatedWorkerThreadCount, Is.GreaterThan(0));
+            Assert.That(service.CreatedWorkerThreadCount, Is.LessThanOrEqualTo(service.MaxBackgroundWorkers));
+            Assert.That(service.CreatedWorkerThreadCount, Is.LessThan(20), "worker threads are reused across frames instead of spawning one per frame");
+        }
+    }
+
+    [Test]
+    public void Idle_timer_does_not_close_an_extra_lane_while_it_is_actively_drawing()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 20);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+        Frame(service, 0, s_a).Release();
+        Assert.That(DrawRoundsUntilTheyOverlap(service, provider, 1), Is.GreaterThanOrEqualTo(0), "the second tab is open");
+
+        using var drawEntered = new ManualResetEventSlim();
+        using var releaseDraw = new ManualResetEventSlim();
+        provider.DrawParts = (request, seconds, parts) =>
+        {
+            if (seconds == 900 && parts?.ToString() == "b+c")
+            {
+                drawEntered.Set();
+                releaseDraw.Wait(TestLimits.Hang);
+            }
+
+            return new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        };
+
+        service.ExtraLaneIdle = TimeSpan.FromMilliseconds(80);
+        service.Prefetch([Job(900, s_a), Job(900, s_b)]);
+        Task drawB = Task.Run(() => Frame(service, 900, s_b).Release());
+        Frame(service, 900, s_a).Release();
+
+        Assert.That(drawEntered.Wait(TestLimits.Hang), Is.True, "lane 1 entered DrawParts");
+        Thread.Sleep(250); // short wait: let ExtraLaneIdle elapse while lane 1 is actively drawing
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.DisposedPages, Is.Zero, "an actively drawing extra lane must not be evicted or closed");
+            Assert.That(service.OpenPageCount, Is.EqualTo(2), "the active extra lane stays registered");
+        }
+
+        releaseDraw.Set();
+        Assert.That(drawB.Wait(TestLimits.Hang), Is.True);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TestLimits.Hang), Is.True, "once idle after drawing, the extra lane closes");
+            Assert.That(service.OpenPageCount, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void Clear_disarms_and_disposes_the_idle_timer()
+    {
+        FakeHtmlPageProvider provider = Provider();
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+        Frame(service, 0, s_a).Release();
+        Assert.That(DrawRoundsUntilTheyOverlap(service, provider, 1), Is.GreaterThanOrEqualTo(0));
+        Assert.That(service.HasIdleTimer, Is.True);
+
+        service.Clear();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(service.HasIdleTimer, Is.False);
+            Assert.That(service.OpenPageCount, Is.EqualTo(0));
+            Assert.That(provider.DisposedPages, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public void Burst_prefetch_beyond_idle_workers_grows_pool_for_concurrent_pages()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+
+        // Warm up 2 worker threads and let them settle back to idle.
+        service.Prefetch([Job(1, s_a, Request(8)), Job(1, s_a, Request(9))]);
+        Frame(service, 1, s_a, Request(8)).Release();
+        Frame(service, 1, s_a, Request(9)).Release();
+
+        // Now burst 4 distinct pages at once; all 4 must overlap concurrently on 4 workers.
+        using var allEntered = new CountdownEvent(4);
+        using var release = new ManualResetEventSlim();
+        provider.DrawParts = (request, seconds, _) =>
+        {
+            if (seconds == 2)
+            {
+                allEntered.Signal();
+                release.Wait(TestLimits.Hang);
+            }
+
+            return new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        };
+
+        service.Prefetch([
+            Job(2, s_a, Request(10)),
+            Job(2, s_a, Request(11)),
+            Job(2, s_a, Request(12)),
+            Job(2, s_a, Request(13)),
+        ]);
+
+        bool overlapped = allEntered.Wait(TestLimits.Hang);
+        release.Set();
+
+        Frame(service, 2, s_a, Request(10)).Release();
+        Frame(service, 2, s_a, Request(11)).Release();
+        Frame(service, 2, s_a, Request(12)).Release();
+        Frame(service, 2, s_a, Request(13)).Release();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(overlapped, Is.True, "burst prefetch must grow beyond currently idle workers to overlap independent page draws");
+            Assert.That(provider.MostDrawsAtOnce, Is.GreaterThanOrEqualTo(4));
+            Assert.That(service.CreatedWorkerThreadCount, Is.LessThanOrEqualTo(service.MaxBackgroundWorkers));
         }
     }
 }

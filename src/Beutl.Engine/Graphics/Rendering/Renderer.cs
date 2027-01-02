@@ -33,8 +33,15 @@ public class Renderer : IRenderer
     private SKSurface? _exportOutputSurface;
     private BitmapColorSpace? _exportOutputColorSpace;
 
-    private class Entry(DrawableRenderNode node, RenderNodeRenderer renderer, Dispatcher dispatcher) : IDisposable
+    private class Entry(
+        DrawableRenderNode node,
+        RenderNodeRenderRequest metadataRequest,
+        Dispatcher dispatcher,
+        Drawable drawable,
+        EventHandler<HierarchyAttachmentEventArgs> detachedHandler) : IDisposable
     {
+        private readonly WeakReference<Drawable> _drawableRef = new(drawable);
+        private EventHandler<HierarchyAttachmentEventArgs>? _detachedHandler = detachedHandler;
         private Rect _bounds;
         public bool HasUnknownEffectBounds { get; private set; }
 
@@ -50,8 +57,6 @@ public class Renderer : IRenderer
 
         public DrawableRenderNode Node { get; } = node;
 
-        public RenderNodeRenderer Renderer { get; } = renderer;
-
         public bool IsDisposed { get; private set; }
 
         public void InvalidateBounds()
@@ -65,14 +70,26 @@ public class Renderer : IRenderer
 
         public Rect RecalculateBounds()
         {
-            RenderNodeMeasurement measurement = Renderer.Measure();
+            RenderNodeMeasurement measurement = RenderNodeRenderer.Measure(Node, metadataRequest);
             _bounds = measurement.QueryBounds;
             HasUnknownEffectBounds = measurement.HasUnknownEffectBounds;
             HasValidBounds = true;
             return _bounds;
         }
 
+        public bool HitTest(Point point)
+            => RenderNodeRenderer.HitTest(Node, point, metadataRequest);
+
         private bool HasValidBounds { get; set; }
+
+        private void UnsubscribeDetachedHandler()
+        {
+            EventHandler<HierarchyAttachmentEventArgs>? handler = Interlocked.Exchange(ref _detachedHandler, null);
+            if (handler is not null && _drawableRef.TryGetTarget(out Drawable? drawable))
+            {
+                drawable.DetachedFromHierarchy -= handler;
+            }
+        }
 
         public void Dispose()
         {
@@ -81,7 +98,7 @@ public class Renderer : IRenderer
             {
                 IsDisposed = true;
                 GC.SuppressFinalize(this);
-                Renderer.Dispose();
+                UnsubscribeDetachedHandler();
                 Node.Dispose();
             }
         }
@@ -149,7 +166,7 @@ public class Renderer : IRenderer
             (int)MathF.Ceiling(height * outputScale));
         _frameClear = new ClearRenderNode(default);
         _completeTarget = new CompleteTargetRenderNode(_frameClear, []);
-        _frameRenderer = CreateEntryRenderer(
+        _frameRenderer = CreateFrameRenderer(
             _completeTarget,
             RenderRequestPurpose.Frame,
             targetPoolOptions: frameTargetPoolOptions);
@@ -282,8 +299,7 @@ public class Renderer : IRenderer
         => _frameRenderer.TargetPoolStatistics;
 
     internal long RetainedRenderTargetBytes
-        => _frameRenderer.TargetPoolStatistics.RetainedBytes
-           + _nodeCache.Sum(static pair => pair.Value.Renderer.TargetPoolStatistics.RetainedBytes);
+        => _frameRenderer.TargetPoolStatistics.RetainedBytes;
 
     public void Dispose()
     {
@@ -453,8 +469,7 @@ public class Renderer : IRenderer
 
         if (!_nodeCache.TryGetValue(drawable, out entry!))
         {
-            AddDetachedHandler(drawable);
-            entry = CreateEntry(resource);
+            entry = CreateEntry(drawable, resource);
             _nodeCache.Add(drawable, entry);
             shouldRender = true;
         }
@@ -480,42 +495,52 @@ public class Renderer : IRenderer
         return entry;
     }
 
-    private Entry CreateEntry(Drawable.Resource resource)
+    private Entry CreateEntry(Drawable drawable, Drawable.Resource resource)
     {
         var node = new DrawableRenderNode(resource);
+        EventHandler<HierarchyAttachmentEventArgs> handler = CreateDetachedHandler();
         try
         {
-            return new Entry(node, CreateEntryRenderer(node), _dispatcher);
+            var entry = new Entry(node, CreateMetadataRequest(), _dispatcher, drawable, handler);
+            drawable.DetachedFromHierarchy += handler;
+            return entry;
         }
         catch
         {
+            drawable.DetachedFromHierarchy -= handler;
             node.Dispose();
             throw;
         }
     }
 
-    private RenderNodeRenderer CreateEntryRenderer(
-        RenderNode node,
+    private RenderNodeRenderRequest CreateMetadataRequest(
         RenderRequestPurpose purpose = RenderRequestPurpose.Auxiliary,
+        RenderCacheOptions? cacheOptions = null,
+        Rect? targetDomain = null)
+        => new()
+        {
+            Intent = Intent,
+            TargetDomain = targetDomain ?? new Rect(default, FrameSize.ToSize(1)),
+            OutputScale = OutputScale,
+            MaxWorkingScale = MaxWorkingScale,
+            CacheOptions = cacheOptions ?? CacheOptions,
+            Purpose = purpose,
+        };
+
+    private RenderNodeRenderer CreateFrameRenderer(
+        RenderNode node,
+        RenderRequestPurpose purpose = RenderRequestPurpose.Frame,
         RenderCacheOptions? cacheOptions = null,
         Rect? targetDomain = null,
         RenderTargetPoolOptions? targetPoolOptions = null)
         => new(
             node,
-            new RenderNodeRenderRequest
-            {
-                Intent = Intent,
-                TargetDomain = targetDomain ?? new Rect(default, FrameSize.ToSize(1)),
-                OutputScale = OutputScale,
-                MaxWorkingScale = MaxWorkingScale,
-                CacheOptions = cacheOptions ?? CacheOptions,
-                Purpose = purpose,
-            },
+            CreateMetadataRequest(purpose, cacheOptions, targetDomain),
             targetFactory: null,
             programCaches: null,
             targetPoolOptions: targetPoolOptions);
 
-    private void AddDetachedHandler(Drawable drawable)
+    private EventHandler<HierarchyAttachmentEventArgs> CreateDetachedHandler()
     {
         var weakRef = new WeakReference<Renderer>(this);
         Dispatcher dispatcher = _dispatcher;
@@ -553,7 +578,7 @@ public class Renderer : IRenderer
             });
         }
 
-        drawable.DetachedFromHierarchy += Handler;
+        return Handler;
     }
 
     private void EvictEntryCore(Drawable drawable)
@@ -593,7 +618,7 @@ public class Renderer : IRenderer
         {
             Entry entry = _allCurrentEntries[i];
             // Same scale pair as the render pass to avoid thrashing scale-stateful nodes.
-            if (entry.Renderer.HitTest(point))
+            if (entry.HitTest(point))
             {
                 Drawable.Resource? hit = entry.Node.Drawable?.Resource;
                 // A presenter's source may cover more than its content. Select an actual drawable,
@@ -619,7 +644,7 @@ public class Renderer : IRenderer
             Entry entry = _allCurrentEntries[i];
             // Places what a group holds.
             entry.GetBounds();
-            AddHits(entry.Node, point, entry.Renderer.HitTest(point));
+            AddHits(entry.Node, point, entry.HitTest(point));
         }
 
         return hits;
@@ -660,8 +685,7 @@ public class Renderer : IRenderer
 
             // The point is in the frame, but a group can have moved what is there from beside it.
             Rect domain = new Rect(default, FrameSize.ToSize(1)).Union(new Rect(local, new Size(1, 1)));
-            using RenderNodeRenderer renderer = CreateEntryRenderer(node, targetDomain: domain);
-            AddHits(node, local, renderer.HitTest(local));
+            AddHits(node, local, RenderNodeRenderer.HitTest(node, local, CreateMetadataRequest(targetDomain: domain)));
         }
 
         bool IsInBox(Drawable drawable)
@@ -699,8 +723,8 @@ public class Renderer : IRenderer
                     continue;
                 }
 
-                using RenderNodeRenderer renderer = CreateEntryRenderer(child.Node);
-                if (renderer.HitTest(local) && HitTestPresented(child.Node, side[i], local) is { } hit)
+                if (RenderNodeRenderer.HitTest(child.Node, local, CreateMetadataRequest())
+                    && HitTestPresented(child.Node, side[i], local) is { } hit)
                 {
                     return hit;
                 }
@@ -848,10 +872,10 @@ public class Renderer : IRenderer
         {
             Rect localBounds = default;
             bool hasBounds = false;
+            RenderNodeRenderRequest request = CreateMetadataRequest();
             foreach (RenderNode content in localTransform.Children)
             {
-                using RenderNodeRenderer contentRenderer = CreateEntryRenderer(content);
-                RenderNodeMeasurement measurement = contentRenderer.Measure();
+                RenderNodeMeasurement measurement = RenderNodeRenderer.Measure(content, request);
                 if (measurement.HasUnknownEffectBounds)
                 {
                     unknown = true;
@@ -887,8 +911,7 @@ public class Renderer : IRenderer
 
     private Rect? MeasureOutOfDrawable(DrawableRenderNode node, RenderNode[] path, out bool unknown)
     {
-        using RenderNodeRenderer renderer = CreateEntryRenderer(node);
-        RenderNodeMeasurement measurement = renderer.Measure();
+        RenderNodeMeasurement measurement = RenderNodeRenderer.Measure(node, CreateMetadataRequest());
         unknown = measurement.HasUnknownEffectBounds;
         return unknown ? null : MapOutOfDrawable(measurement.QueryBounds, path);
     }
@@ -1099,16 +1122,16 @@ public class Renderer : IRenderer
 
         return (bounds, matrix);
 
-        // Reuse one RenderNodeRenderer per child across both domains instead of creating and disposing two.
         (Rect Bounds, Rect ShiftedBounds) MeasureContentPair(Rect shiftedDomain)
         {
             Rect measured = default;
             Rect shifted = default;
+            RenderNodeRenderRequest baseRequest = CreateMetadataRequest();
+            RenderNodeRenderRequest shiftedRequest = baseRequest with { TargetDomain = shiftedDomain };
             foreach (RenderNode content in contents)
             {
-                using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
-                measured = measured.Union(renderer.Measure().QueryBounds);
-                shifted = shifted.Union(renderer.Measure(renderer.DefaultRequest with { TargetDomain = shiftedDomain }).QueryBounds);
+                measured = measured.Union(RenderNodeRenderer.Measure(content, baseRequest).QueryBounds);
+                shifted = shifted.Union(RenderNodeRenderer.Measure(content, shiftedRequest).QueryBounds);
             }
 
             return (measured, shifted);
@@ -1194,10 +1217,10 @@ public class Renderer : IRenderer
         if (resource is null) return new DrawnTransform(null, node.Transform);
 
         Rect bounds = default;
+        RenderNodeRenderRequest request = CreateMetadataRequest();
         foreach (RenderNode content in node.Children)
         {
-            using RenderNodeRenderer renderer = CreateEntryRenderer(content, targetDomain: null);
-            bounds = bounds.Union(renderer.Measure().QueryBounds);
+            bounds = bounds.Union(RenderNodeRenderer.Measure(content, request).QueryBounds);
         }
 
         // The origin is within what the drawable measures, and what it draws can go beyond.
@@ -1499,10 +1522,6 @@ public class Renderer : IRenderer
         }
 
         long released = _frameRenderer.ReleaseRetainedTargets();
-        foreach (KeyValuePair<Drawable, Entry> pair in _nodeCache)
-        {
-            released = checked(released + pair.Value.Renderer.ReleaseRetainedTargets());
-        }
 
         if (released > 0 && GraphicsContextFactory.SharedContext is { } context)
         {
@@ -1538,7 +1557,7 @@ public class Renderer : IRenderer
         _dispatcher.VerifyAccess();
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         _completeTarget.UpdateRoots([]);
-        RenderNodeRenderer replacement = CreateEntryRenderer(
+        RenderNodeRenderer replacement = CreateFrameRenderer(
             _completeTarget,
             RenderRequestPurpose.Frame,
             cacheOptions);

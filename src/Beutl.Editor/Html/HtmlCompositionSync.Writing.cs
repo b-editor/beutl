@@ -35,11 +35,15 @@ internal sealed partial class HtmlCompositionSync
             var key = new DirtyKey(clipId, element);
             lock (_gate)
             {
+                if (_disposed)
+                {
+                    return;
+                }
+
                 placement.Dirty[key] = placement.Dirty.GetValueOrDefault(key) | kind;
                 placement.NoteReplay();
+                ScheduleFlushUnderGate();
             }
-
-            _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -56,12 +60,16 @@ internal sealed partial class HtmlCompositionSync
 
         lock (_gate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             // Whether the owner follows the file is for the write to say, which looks at the scene once for all the edits of a moment.
             placement.DirtyVariables.RemoveAll(d => ReferenceEquals(d.Variable, variable));
             placement.DirtyVariables.Add(new DirtyVariable(variable, owner));
+            ScheduleFlushUnderGate();
         }
-
-        _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
     }
 
     // A default that the file changed is another variable in the place of the old one. Undo and redo swap the two again, which is an edit of the
