@@ -84,6 +84,34 @@ public sealed class TimelineContextMenuTests
     }
 
     [AvaloniaTest]
+    public async Task Duplicate_command_places_the_copy_beside_the_selection()
+    {
+        using TimelineTestHost host = await CreateHostAsync();
+        Element original = host.Scene.Children.Single();
+        host.Model.SelectElement(host.Model.GetViewModelFor(original)!);
+        host.Model.ClickedFrame = MediaTime.FromSeconds(6);
+
+        host.Model.Duplicate.Execute();
+
+        Element copy = host.Scene.Children.Single(element => element != original);
+        Assert.That((copy.Start.Value, copy.ZIndex.Value), Is.EqualTo((original.Start.Value, 1)));
+    }
+
+    [AvaloniaTest]
+    public async Task Duplicate_in_the_element_menu_places_the_copy_at_the_click()
+    {
+        using TimelineTestHost host = await CreateHostAsync();
+        Element original = host.Scene.Children.Single();
+        FAMenuFlyout menu = OpenMenu(host, 0);
+        host.Model.ClickedFrame = MediaTime.FromSeconds(6);
+
+        HeadlessTestHelpers.Click(FindItem(menu, Strings.Duplicate), move: true);
+
+        Element copy = host.Scene.Children.Single(element => element != original);
+        Assert.That((copy.Start.Value, copy.ZIndex.Value), Is.EqualTo((MediaTime.FromSeconds(6), 0)));
+    }
+
+    [AvaloniaTest]
     public async Task Element_menu_offers_what_several_elements_allow()
     {
         using TimelineTestHost host = await CreateHostAsync(clipCount: 2);
