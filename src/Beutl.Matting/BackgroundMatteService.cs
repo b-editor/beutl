@@ -542,6 +542,10 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
         _readerOf = null;
     }
 
+    private int _stepErrorCount;
+
+    internal int StepErrorCount => Volatile.Read(ref _stepErrorCount);
+
     private bool TryStep()
     {
         try
@@ -550,6 +554,7 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
         }
         catch (Exception ex)
         {
+            Interlocked.Increment(ref _stepErrorCount);
             s_logger.LogError(ex, "The analysis of backgrounds could not go on");
             return false;
         }
