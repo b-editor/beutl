@@ -83,6 +83,9 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
             project.MoveScenes(map);
     }
 
+    public AgentMovedFiles? MovedFilesOf(string projectPath)
+        => _projects.TryGetValue(Normalize(projectPath), out var project) ? project.MovedFiles : null;
+
     // Whether the project is closed for a moment while an agent renames it or one of its scenes. No turn starts meanwhile.
     // findSceneEditor gives, once the project is open again, an editor of the scene with a file, with or without an Agent tab. Exists
     // is false when the project has no such scene any more.
@@ -304,11 +307,17 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             controller.KeepScenes();
             controller.MoveScenes(map);
         }
+        // Each draft follows each move once. The writes run in the order of the moves, after those of the drafts known here.
+        AgentMovedFiles move = AgentMovedFiles.OfOneMove(map);
         foreach ((string key, AgentDraft? draft) in _liveDrafts.ToArray())
         {
-            if (MovedFiles.Move(draft) is { } moved && !ReferenceEquals(moved, draft))
+            if (move.Move(draft) is { } moved && !ReferenceEquals(moved, draft))
                 _ = SaveDraftByKeyAsync(key, moved);
         }
+
+        // Those of earlier sessions are only on disk.
+        HashSet<string> known = [.. _liveDrafts.Keys];
+        _ = QueueDraftWrite(() => drafts.UpdateAllAsync(path, (key, draft) => known.Contains(key) ? draft : move.Move(draft)!));
     }
 
     public void TrackSession(IAgentRuntime runtime, Guid threadId)

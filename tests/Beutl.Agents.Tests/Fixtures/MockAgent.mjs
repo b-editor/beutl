@@ -378,6 +378,10 @@ function codex(frame) {
         case "thread/read": {
             assert.ok(!params.includeTurns);
             mark("thread/read " + params.threadId);
+            if (params.threadId === "silent-child") {
+                writeFileSync("context-pending", "");
+                break;
+            }
             const parent = threadParents[params.threadId];
             if (parent) reply(id, { thread: { id: params.threadId, source: { subagent: { thread_spawn: { parent_thread_id: parent, depth: 1 } } } } });
             else if (params.threadId === "other-root") reply(id, { thread: { id: params.threadId, parentThreadId: null, source: "appServer" } });
@@ -554,6 +558,13 @@ function codex(frame) {
             if (params.input[0].text === "elicit and wait") {
                 awaitsElicitation = true;
                 elicitations = [["pending", { _meta: { codex_approval_kind: "mcp_tool_call", tool_name: "pending", persist: ["session"] } }]];
+                elicit(notify);
+                break;
+            }
+            if (params.input[0].text.startsWith("edit from ")) {
+                const from = params.input[0].text.slice("edit from ".length);
+                awaitsElicitation = from === "silent-child";
+                elicitations = [["edit", { threadId: from, turnId: "child-turn" }, "item/fileChange/requestApproval"]];
                 elicit(notify);
                 break;
             }

@@ -44,6 +44,11 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
                 return null;
 
             string fullPath = Path.GetFullPath(path, projectDirectory);
+            if (!IsWithinDirectory(projectDirectory, fullPath))
+                return null;
+            // A scene of the project can have another folder now.
+            if (movedFiles is not null)
+                fullPath = Path.GetFullPath(movedFiles.Find(fullPath));
             return IsWithinDirectory(projectDirectory, fullPath)
                 && ResolveLocalPath(projectDirectory) is { IsDirectory: true } localDirectory
                 && ResolveLocalPath(fullPath) is { } localTarget

@@ -37,7 +37,7 @@ internal sealed class SceneDiskRename(
     // Gives the new name in place of the dialog when set, for an agent and for tests.
     internal Func<SceneDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
 
-    // Told where the file of the scene has moved, before the project opens again.
+    // Told where the scene's file and the contents of its own folder have moved, before the project opens again.
     internal Action<Func<string, string?>>? FilesMoved { get; init; }
 
     public async Task<string?> RenameAsync(Project? project, Scene scene)
@@ -187,9 +187,9 @@ internal sealed class SceneDiskRename(
 
             DocumentRenameHelpers.UpdateRecentPathsForSceneRename(ViewConfig, target.SceneFile, newSceneFile);
             // A window of the scene's own waits for it under its new name.
-            Func<string, string?> map = DocumentRenameHelpers.CreatePathMap(target.SceneFile, newSceneFile, isFolder: false);
-            editorService.MoveDetachedScenes(map);
-            FilesMoved?.Invoke(map);
+            editorService.MoveDetachedScenes(
+                DocumentRenameHelpers.CreatePathMap(target.SceneFile, newSceneFile, isFolder: false));
+            FilesMoved?.Invoke(DocumentRenameHelpers.CreatePathMap(target.SceneFile, newSceneFile, target.IsFolder));
 
             reservation.Dispose();
 

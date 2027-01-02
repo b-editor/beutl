@@ -481,6 +481,26 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task CodexCancelsAnEditOfASubagentLookedUpWhenTheTurnStops()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var session = Session(AgentProviderKind.Codex, "codex");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        await bridge.SetPermissionModeAsync(session.ThreadId, AgentPermissionMode.AutoAcceptEdits, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "edit from other-child"), _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+
+        var turn = Turn(session, "edit from silent-child");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await WaitForPendingContextQuery();
+        await bridge.CancelTurnAsync(turn.ThreadId, turn.TurnId, _timeout.Token);
+
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
+        Assert.That(ReadMockLog().Where(line => line.StartsWith("elicit:", StringComparison.Ordinal)),
+            Is.EqualTo(new[] { """elicit:edit {"decision":"accept"}""", """elicit:edit {"decision":"cancel"}""" }));
+    }
+
+    [Test]
     public async Task CodexAsksForApprovalsOfItsSubagents()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();

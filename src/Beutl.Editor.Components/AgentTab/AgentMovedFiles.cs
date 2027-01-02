@@ -8,10 +8,15 @@ internal sealed class AgentMovedFiles
 {
     // Each gives the new path of a file that one rename moved, or null.
     private volatile Func<string, string?>[] _moves = [];
+    private bool _isOneMove;
 
     public bool IsEmpty => _moves.Length == 0;
 
     public void Add(Func<string, string?> map) => _moves = [.. _moves, map];
+
+    // For what is kept up to date with each move in turn. A later move can have taken the file on before this one is applied, so the
+    // file need not be found there.
+    public static AgentMovedFiles OfOneMove(Func<string, string?> map) => new() { _moves = [map], _isOneMove = true };
 
     // The path that a file has now. One that is still there stays, and so does one that is found nowhere.
     public string Find(string path)
@@ -20,6 +25,9 @@ internal sealed class AgentMovedFiles
         if (moves.Length == 0 || string.IsNullOrEmpty(path) || path.StartsWith('\\') || path.StartsWith("//", StringComparison.Ordinal)
             || path.Contains('\0') || !Path.IsPathFullyQualified(path))
             return path;
+
+        if (_isOneMove)
+            return moves[0](path) ?? path;
 
         bool? exists = null;
         // The path can be of any time between the moves, so the latest ones are tried first.

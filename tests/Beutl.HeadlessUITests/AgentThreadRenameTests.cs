@@ -19,6 +19,103 @@ public sealed class AgentThreadRenameTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
+    public async Task Drafts_keep_the_moved_files_after_a_restart(bool live)
+    {
+        await using var setup = await Renaming.StartAsync();
+        string before = Path.Combine(Path.GetDirectoryName(setup.File)!, "notes.txt");
+        File.WriteAllText(before, "notes");
+        var thread = await setup.Workspace.Runtime.CreateThreadAsync(setup.File,
+            setup.Workspace.ProviderDescriptors[0], "Other", AgentPermissionMode.Auto);
+        string key = AgentDraftStore.Key(thread.Id);
+        var draft = new AgentDraft("Draft", [new(before)]);
+        if (live)
+            await setup.Sessions.SaveDraftByKeyAsync(key, draft);
+        else
+            await new AgentDraftStore(setup.Workspace.Root).SaveByKeyAsync(setup.File, key, draft);
+
+        string after = Path.Combine(setup.Workspace.Root, "After", "notes.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(after)!);
+        File.Move(before, after);
+        setup.Rename(project: true);
+        setup.Sessions.AttachEditor(setup.Editor("A"));
+        setup.EndReopening();
+        await setup.FinishAsync();
+        var current = await setup.Sessions.LoadDraftByKeyAsync(key, CancellationToken.None);
+        Assert.That(current.Draft!.Attachments.Single().Path, Is.EqualTo(after));
+
+        await using var reopened = new AgentThreadSessionHub(setup.Workspace.Root);
+        var restored = await reopened.ForProject(setup.File).LoadDraftByKeyAsync(key, CancellationToken.None);
+        Assert.That(restored.Draft!.Attachments.Single().Path, Is.EqualTo(after));
+    }
+
+    // B goes to C and then A to B, before the drafts are written. Each file follows only its own move.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Drafts_follow_each_of_several_renames_once(bool live)
+    {
+        await using var setup = await Renaming.StartAsync();
+        string folder = Path.GetDirectoryName(setup.File)!;
+        string a = Path.Combine(folder, "a.txt"), b = Path.Combine(folder, "b.txt"), c = Path.Combine(folder, "c.txt");
+        File.WriteAllText(a, "a");
+        File.WriteAllText(b, "b");
+        string key = AgentDraftStore.DefaultDraftKey;
+        var store = new AgentDraftStore(setup.Workspace.Root);
+        var draft = new AgentDraft("Draft", [new(a), new(b)]);
+        await (live ? setup.Sessions.SaveDraftByKeyAsync(key, draft) : store.SaveByKeyAsync(setup.File, key, draft));
+
+        File.Move(b, c);
+        setup.Workspace.ThreadSessions.MoveScenes(setup.File, path => path == b ? c : null);
+        File.Move(a, b);
+        setup.Workspace.ThreadSessions.MoveScenes(setup.File, path => path == a ? b : null);
+        setup.Sessions.AttachEditor(setup.Editor("A"));
+        setup.EndReopening();
+        await setup.FinishAsync();
+
+        var current = await setup.Sessions.LoadDraftByKeyAsync(key, CancellationToken.None);
+        var stored = await store.LoadByKeyAsync(setup.File, key);
+        Assert.That(current.Draft!.Attachments.Select(file => file.Path), Is.EqualTo(new[] { b, c }));
+        Assert.That(stored.Draft!.Attachments.Select(file => file.Path), Is.EqualTo(new[] { b, c }));
+    }
+
+    [AvaloniaTest]
+    public async Task Relative_image_paths_follow_a_renamed_folder_inside_the_project()
+    {
+        await using var setup = await Renaming.StartAsync();
+        AgentThreadController controller = setup.Controller;
+        string folder = Path.GetDirectoryName(setup.File)!;
+        string before = Path.Combine(folder, "One"), after = Path.Combine(folder, "Two");
+        Directory.CreateDirectory(before);
+        File.WriteAllBytes(Path.Combine(before, "frame.png"), Convert.FromBase64String(Png));
+        controller.Transcript.ApplyEntry(new AgentAssistantMessageCompleted(
+            controller.ThreadId, controller.ActiveTurnId, DateTimeOffset.UtcNow, "![frame](One/frame.png)", "reply"));
+
+        Directory.Move(before, after);
+        setup.Workspace.ThreadSessions.MoveScenes(setup.File, path =>
+            path.StartsWith(before + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? Path.Combine(after, Path.GetRelativePath(before, path)) : null);
+
+        string? expected = AgentUiImageSource.Resolve(Path.Combine(after, "frame.png"), null);
+        Assert.That(expected, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(controller.Timeline.OfType<AgentAssistantItem>().Single().Images.SingleOrDefault()?.Path, Is.EqualTo(expected));
+            Assert.That(AgentUiImageSource.Resolve("One/frame.png", folder, setup.Sessions.MovedFiles), Is.EqualTo(expected));
+        });
+
+        // Neither a path out of the project nor one that leads out of it is followed.
+        string outside = Path.Combine(setup.Workspace.Root, "outside.png");
+        File.WriteAllBytes(outside, Convert.FromBase64String(Png));
+        var leaving = new AgentMovedFiles();
+        leaving.Add(path => path == Path.Combine(folder, "gone.png") ? outside : null);
+        var entering = new AgentMovedFiles();
+        entering.Add(path => path == Path.Combine(setup.Workspace.Root, "gone.png") ? Path.Combine(after, "frame.png") : null);
+        Assert.That(AgentMarkdownLocalPath.Resolve("gone.png", folder, leaving), Is.Null);
+        Assert.That(AgentMarkdownLocalPath.Resolve("../gone.png", folder, entering), Is.Null);
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
     public async Task New_cards_resolve_images_from_the_current_directory(bool project)
     {
         await using var setup = await Renaming.StartAsync();

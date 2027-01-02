@@ -445,7 +445,8 @@ export class CodexAdapter implements Adapter {
             }
             case "item/fileChange/requestApproval": {
                 if (this.mode === "autoAcceptEdits")
-                    return { decision: "accept" };
+                    // The turn may have been stopped while the subagent was looked up.
+                    return { decision: this.active === active && active?.turn.signal.aborted ? "cancel" : "accept" };
                 const decision = turn ? await turn.permission({ toolName: "Codex file change", description: params.reason ?? undefined }) : "rejectOnce";
                 return { decision: turn?.signal.aborted ? "cancel" : approval(decision) };
             }
