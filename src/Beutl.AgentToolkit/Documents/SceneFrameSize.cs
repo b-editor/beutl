@@ -35,6 +35,33 @@ internal static class SceneFrameSize
         document[nameof(Scene.FrameSize)] = JsonSerializer.SerializeToNode(new PixelSize(width, height), JsonHelper.SerializerOptions);
     }
 
+    // Every member of a patch is intended, so its members must agree even where one repeats the current size.
+    public static void ThrowIfPatchConflicts(JsonObject patch)
+    {
+        if (patch[nameof(Scene.FrameSize)] is not { } node)
+        {
+            return;
+        }
+
+        PixelSize frameSize = Read(node);
+        Check(Width, frameSize.Width);
+        Check(Height, frameSize.Height);
+
+        void Check(string name, int fromFrameSize)
+        {
+            if (TryReadSide(patch, name, out int? side) && side is { } value && value != fromFrameSize)
+            {
+                throw Conflict(name, fromFrameSize, value);
+            }
+        }
+    }
+
+    private static ReconcileException Conflict(string name, int fromFrameSize, int value)
+        => ReconcileException.Rejected(
+            $"FrameSize gives the scene a {name} of {fromFrameSize}, and {name} gives it {value}.",
+            name,
+            $"Change either FrameSize or {name}, or give both the same value.");
+
     private static int Choose(string name, int fromFrameSize, int? side, int current)
     {
         if (side is not { } value || value == current)
@@ -44,10 +71,7 @@ internal static class SceneFrameSize
 
         if (fromFrameSize != current && fromFrameSize != value)
         {
-            throw ReconcileException.Rejected(
-                $"FrameSize gives the scene a {name} of {fromFrameSize}, and {name} gives it {value}.",
-                name,
-                $"Change either FrameSize or {name}, or give both the same value.");
+            throw Conflict(name, fromFrameSize, value);
         }
 
         return value;

@@ -223,6 +223,32 @@ public sealed class KeyFrameShorthandTests
         Assert.That(rect.Pen.Value!.TrimEnd.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_bare_array_on_a_component_track_warns_about_a_late_keyframe(bool typed)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var blur = new Blur();
+        element.AddObject(new RectShape { FilterEffect = { Value = blur } });
+        IComponentAnimation components = ComponentAnimations.Separate(blur.Sigma);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject desired = session.Documents.Read(scene);
+        JsonObject animation = desired["Elements"]![0]!["Objects"]![0]!["FilterEffect"]!["Animations"]!["Sigma"]!.AsObject();
+        animation["Animations"] = JsonNode.Parse("""{"Width":[{"t":3,"v":10}]}""");
+        if (!typed)
+        {
+            animation.Remove("$type");
+            animation.Remove("Id");
+        }
+
+        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(desired: desired, quiet: false);
+
+        Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+        Assert.That(components.Components.Single(p => p.Name == "Width").GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(1));
+        Assert.That(apply.Value!.Validation!.Select(outcome => outcome.Message), Has.Some.Contains("local range"));
+    }
+
     [Test]
     public void A_new_pen_that_cannot_be_read_says_why()
     {
