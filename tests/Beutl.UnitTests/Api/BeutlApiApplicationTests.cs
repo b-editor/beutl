@@ -648,9 +648,7 @@ public sealed class BeutlApiApplicationTests
 
         Task[] readers = Enumerable.Range(0, readerCount).Select(_ => Task.Run(async () =>
         {
-            if (Interlocked.Increment(ref startedReaders) == readerCount)
-                allReadersStarted.TrySetResult();
-
+            bool signaled = false;
             int iteration = 0;
             while (!writerDone.IsCancellationRequested || iteration < 30)
             {
@@ -687,6 +685,13 @@ public sealed class BeutlApiApplicationTests
                         // Expected when writer signs out or switches accounts mid-request.
                     }
                 }
+
+                if (!signaled)
+                {
+                    signaled = true;
+                    if (Interlocked.Increment(ref startedReaders) == readerCount)
+                        allReadersStarted.TrySetResult();
+                }
             }
         })).ToArray();
 
@@ -711,6 +716,13 @@ public sealed class BeutlApiApplicationTests
                         app,
                         DateTime.UtcNow);
                     ApiTestAuthentication.SignIn(app, dpopUser);
+                    if (i == 0)
+                    {
+                        bool sawDpop = await TestLimits.UntilAsync(() => Volatile.Read(ref sameOriginDpopCount) > 0);
+                        if (!sawDpop)
+                            errors.Enqueue("Readers did not observe DPoP auth during DPoP phase.");
+                    }
+
                     await dpopUser.RefreshAsync(CancellationToken.None, force: true);
                     dpopUser.CommitAuthenticationState(
                         new AuthResponse
@@ -724,6 +736,13 @@ public sealed class BeutlApiApplicationTests
 
                     // Switch to a Bearer user, then sign out.
                     ApiTestAuthentication.SignIn(app, $"bearer-{i}", $"bearer-token-{i}");
+                    if (i == 0)
+                    {
+                        bool sawBearer = await TestLimits.UntilAsync(() => Volatile.Read(ref sameOriginBearerCount) > 0);
+                        if (!sawBearer)
+                            errors.Enqueue("Readers did not observe Bearer auth during Bearer phase.");
+                    }
+
                     app.SignOut(deleteFile: false);
                 }
             }
@@ -742,7 +761,47 @@ public sealed class BeutlApiApplicationTests
             Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
             Assert.That(tokenRefreshCount, Is.EqualTo(writerCycles));
             Assert.That(foreignOriginCount, Is.GreaterThanOrEqualTo(readerCount * 10));
+            Assert.That(Volatile.Read(ref sameOriginDpopCount), Is.GreaterThan(0));
+            Assert.That(Volatile.Read(ref sameOriginBearerCount), Is.GreaterThan(0));
             Assert.That(sameOriginBearerCount + sameOriginDpopCount + sameOriginAnonymousCount, Is.GreaterThanOrEqualTo(readerCount * 10));
+        }
+    }
+
+    [Test]
+    public async Task Constructor_IgnoresSuppliedHttpClientAuthorizationHeader()
+    {
+        var seenAuthorizations = new List<AuthenticationHeaderValue?>();
+        using var httpClient = new HttpClient(new DelegateHandler(request =>
+        {
+            seenAuthorizations.Add(request.Headers.Authorization);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }));
+        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "stale-supplied-token");
+
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: static _ => { });
+
+        using (await app.HttpClient.GetAsync("/api/v3/account/library"))
+        {
+        }
+
+        ApiTestAuthentication.SignIn(app, "user-1", "active-user-token");
+        using (await app.HttpClient.GetAsync("/api/v3/account/library"))
+        {
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+            Assert.That(seenAuthorizations, Has.Count.EqualTo(2));
+            Assert.That(seenAuthorizations[0], Is.Null);
+            Assert.That(seenAuthorizations[1]?.Scheme, Is.EqualTo("Bearer"));
+            Assert.That(seenAuthorizations[1]?.Parameter, Is.EqualTo("active-user-token"));
         }
     }
 

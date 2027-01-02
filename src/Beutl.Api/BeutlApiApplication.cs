@@ -123,13 +123,19 @@ public partial class BeutlApiApplication : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(packageInstallerHttpClientFactory);
 
         httpClient.BaseAddress = new Uri(BaseUrl);
+        httpClient.DefaultRequestHeaders.Authorization = null;
         _httpClient = new HttpClient(new NativeProofHandler(httpClient,
             () => _disposed ? null : _authenticatedUser.Value?.GetAuthenticationState().Response, new Uri(BaseUrl)))
         {
             Timeout = httpClient.Timeout,
         };
         foreach (var header in httpClient.DefaultRequestHeaders)
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
+        {
+            if (!string.Equals(header.Key, "Authorization", StringComparison.OrdinalIgnoreCase))
+            {
+                _httpClient.DefaultRequestHeaders.TryAddWithoutValidation(header.Key, header.Value);
+            }
+        }
         _extensionProvider = extensionProvider;
         _updateConfig = updateConfig;
         _extensionServices = services ?? new EmptyServiceProvider();
