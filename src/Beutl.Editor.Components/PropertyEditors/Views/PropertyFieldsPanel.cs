@@ -39,6 +39,20 @@ public sealed partial class PropertyFieldsPanel : Panel
     // Of the fields with two numbers that end in the middle of the panel, and of those that end at its edge.
     private readonly NumberColumns _middleColumns = new();
     private readonly NumberColumns _edgeColumns = new();
+    private Control? _between;
+
+    // Lays control over the gap between the first two fields that share a row, without taking room from them. The control
+    // has a fixed width and height.
+    internal void AddBetween(Control control)
+    {
+        _between = control;
+        control.ZIndex = 1;
+        // The gap takes the pointer too, so that the control over it stays while the pointer goes there.
+        Background = Avalonia.Media.Brushes.Transparent;
+        LogicalChildren.Add(control);
+        VisualChildren.Add(control);
+        InvalidateMeasure();
+    }
 
     static PropertyFieldsPanel()
     {
@@ -82,6 +96,7 @@ public sealed partial class PropertyFieldsPanel : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         PlaceNumbers(availableSize.Width);
+        _between?.Measure(Size.Infinity);
         // One that has never been measured does not tell the panel when its field shows.
         foreach (Control hidden in Children.Where(child => !IsShown(child)))
             hidden.Measure(availableSize);
@@ -106,14 +121,27 @@ public sealed partial class PropertyFieldsPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         double y = 0;
+        Rect? gap = null;
         foreach (Row row in Rows(finalSize.Width))
         {
             if (y > 0) y += GapAbove(row);
             double rowHeight = row.Cells.Max(cell => cell.Control.DesiredSize.Height);
             foreach (Cell cell in row.Cells)
                 cell.Control.Arrange(new Rect(cell.X, y, cell.Width, rowHeight));
+            if (_between is not null && gap is null && row.Cells is [var left, var right])
+            {
+                double middle = (left.X + left.Width + right.X) / 2;
+                gap = new Rect(
+                    Math.Round(middle - _between.Width / 2), Math.Round(y + (rowHeight - _between.Height) / 2), _between.Width, _between.Height);
+            }
 
             y += rowHeight;
+        }
+
+        if (_between is not null)
+        {
+            _between.IsVisible = gap is not null;
+            if (gap is { } place) _between.Arrange(place);
         }
 
         return finalSize;

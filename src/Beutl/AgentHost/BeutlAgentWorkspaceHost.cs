@@ -176,6 +176,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         }
         finally
         {
+            // The turn may have renamed its project.
+            projectPath = turn.ProjectFile ?? projectPath;
             await ReadHtmlCompositionsAsync(projectPath);
             var (edited, scenes) = await Dispatcher.UIThread.InvokeAsync(() => (endpoint.TurnHistory.Finish(turn), turn.CaptureScenes()));
             int count = edited.Sum(edit => edit.Count);

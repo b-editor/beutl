@@ -1021,6 +1021,7 @@ public partial class PropertyExpressionTests
 
     private static PointRow CreateCombinedPointEditor(TranslateTransform transform)
     {
+        Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.Find(transform.X)!.SetKeepsSeparated(false);
         var contexts = new List<IPropertyEditorContext>();
         PropertyEditorResolver.CreateContexts(PropertyAdapterFactory.CreateAdapters(transform),
             [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);

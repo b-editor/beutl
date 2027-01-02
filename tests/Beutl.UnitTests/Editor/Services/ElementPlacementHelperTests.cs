@@ -64,6 +64,59 @@ public class ElementPlacementHelperTests
         Assert.That(ElementPlacementHelper.FindFreeLayer(timeline.Scene, [timeline["clip"]], 1), Is.Null);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FindUnlockedLayerDelta_GivesUpWhenNoUnlockedLayerIsLeft(bool keepsArrangement)
+    {
+        using var timeline = new GroupTestTimeline($"endless@0+{int.MaxValue} 0-1, near@0+{int.MaxValue - 1} 2-3");
+        timeline["endless"].IsLocked.Value = true;
+        timeline["near"].IsLocked.Value = true;
+        Scene scene = timeline.Scene;
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ElementPlacementHelper.SkipLockedLayers(scene, 1, TimeRange.FromSeconds(1)), Is.Null);
+            Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(0, 1, 2)], keepsArrangement), Is.Null);
+            Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2)], keepsArrangement), Is.EqualTo(int.MaxValue - 2));
+            // Only one layer is left for two.
+            Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2), Clip(2, 1, 3)], keepsArrangement), Is.Null);
+        });
+
+        scene.Children.Add(Clip(2, 1, int.MaxValue));
+        Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2)], keepsArrangement), Is.Null);
+
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = int.MaxValue }, IsLocked = { Value = true } });
+        Assert.That(ElementPlacementHelper.FindUnlockedLayerDelta(scene, [Clip(2, 1, 2)], keepsArrangement), Is.Null);
+    }
+
+    [TestCase("a@0 0-1, b@2 0-1", "a b", 3)]
+    [TestCase("g@0+10 0-1, a@1 0-1", "g a", 11)]
+    [TestCase("g@0+10 0-1, inner@1+20 0-1", "g inner", 22)]
+    [TestCase("g@0+5 0-1, other@9 0-1", "g", 10)]
+    [TestCase("g@0+5 0-1, other@9 2-3", "g", 6)]
+    [TestCase("g@0+5 0-1, other@9+4 0-1", "g", 14)]
+    [TestCase("a@0 0-1, other@7+20 2-3, g@5+1 2-3", "a g", 23)]
+    [TestCase("outer@0+30 0-1, g@1+5 0-1, a@2 0-1", "g a", 7)]
+    [TestCase("outer@0+30 0-1, g@1+5 0-1, other@9 0-1", "g", 10)]
+    public void FindLayerBesideSources_KeepsTheRowsOfGroups(string elements, string sources, int expected)
+    {
+        using var timeline = new GroupTestTimeline(elements);
+        Assert.That(ElementPlacementHelper.FindLayerBesideSources(timeline.Scene, timeline[sources.Split(' ')]), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void FindLayerBesideSources_GivesUpWhenNoLayerIsLeft()
+    {
+        using var timeline = new GroupTestTimeline($"g@0+{int.MaxValue} 0-1, h@1+{int.MaxValue - 10} 2-3, k@2+5 4-5, other@5+{int.MaxValue} 4-5");
+        Assert.Multiple(() =>
+        {
+            Assert.That(ElementPlacementHelper.FindLayerBesideSources(timeline.Scene, [timeline["g"]]), Is.Null);
+            Assert.That(ElementPlacementHelper.FindLayerBesideSources(timeline.Scene, [timeline["h"]]), Is.Null);
+            Assert.That(ElementPlacementHelper.FindLayerBesideSources(timeline.Scene, [timeline["k"]]), Is.Null);
+        });
+    }
+
     [Test]
     public void FindFreeAnchor_SparseRows_OnlySeeTheLayersTheyLandOn()
     {

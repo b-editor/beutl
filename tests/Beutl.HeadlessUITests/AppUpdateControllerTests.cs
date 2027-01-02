@@ -285,6 +285,28 @@ public sealed class AppUpdateControllerTests
     }
 
     [AvaloniaTest]
+    [TestCase(HttpStatusCode.OK)]
+    [TestCase(HttpStatusCode.InternalServerError)]
+    public async Task ACheckThatTheUserAsksForTellsAgainOfTheUpdateUnderWay(HttpStatusCode status)
+    {
+        UpdateDialogViewModel? vm = null;
+        var controller = new AppUpdateController(
+            update => vm = ViewModel(update, new Handler(status)), _notifications, downloadsAutomatically: () => true);
+        await CheckForUpdatesTask.HandleUpdateCheckAsync(null, Update(), controller, _notifications);
+        UpdateDialogViewModel started = vm!;
+        await started.UpdateTask!.WaitAsync(TestLimits.Hang);
+        HeadlessTestHelpers.Settle();
+        string title = status == HttpStatusCode.OK ? MessageStrings.UpdateReady_Title : MessageStrings.UpdateFailed_Title;
+        Assert.That(_shown[^1].Title, Is.EqualTo(title));
+        _shown.Clear();
+
+        await CheckForUpdatesTask.AnswerCheckAsync(null, Update(), controller, _notifications);
+
+        Assert.That(vm, Is.SameAs(started));
+        Assert.That(_shown.Select(shown => shown.Title), Is.EqualTo(new[] { title }));
+    }
+
+    [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
     public async Task AReleaseWithoutADownloadOffersItsReleasePage(bool legacy)

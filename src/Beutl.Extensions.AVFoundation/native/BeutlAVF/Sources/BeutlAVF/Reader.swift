@@ -103,6 +103,7 @@ final class VideoReaderContext {
     private let thresholdFrameCount: Int
     private let pixelFormat: OSType
     private let isHdr: Bool
+    private let isAnamorphic: Bool
 
     private var reader: AVAssetReader
     private var output: AVAssetReaderTrackOutput
@@ -132,7 +133,12 @@ final class VideoReaderContext {
         self.reader = reader
         self.output = output
 
-        let dimensions = track.naturalSize
+        // naturalSize already applies the pixel aspect ratio, but decoded frames keep the stored size. Both are in the
+        // stored orientation: like the other decoders, this one leaves out the rotation in preferredTransform.
+        var dimensions = track.naturalSize
+        let stretched = Self.stretchedSize(of: track)
+        self.isAnamorphic = stretched != nil
+        if let stretched { dimensions = stretched }
         let frameRational = rational32(from: Double(track.nominalFrameRate))
         // Samples are numbered at the rate the caller gets, since it turns times into numbers at that rate.
         self.frameRate = Double(frameRational.num) / Double(frameRational.den)
@@ -155,6 +161,26 @@ final class VideoReaderContext {
             isHdr: tags.isHdr ? 1 : 0,
             transferFunction: tags.transfer,
             colorPrimaries: tags.primaries)
+    }
+
+    // The size with square pixels that loses no detail, or nil when the pixels are square already.
+    private static func stretchedSize(of track: AVAssetTrack) -> CGSize? {
+        guard let desc = track.formatDescriptions.first else { return nil }
+        let handle = desc as! CMFormatDescription
+        let stored = CMVideoFormatDescriptionGetDimensions(handle)
+        guard stored.width > 0, stored.height > 0 else { return nil }
+        let shown = CMVideoFormatDescriptionGetPresentationDimensions(
+            handle, usePixelAspectRatio: true, useCleanAperture: false)
+        let width = Double(stored.width), height = Double(stored.height)
+        guard shown.width > 0, shown.height > 0 else { return nil }
+        let ratio = (Double(shown.width) / Double(shown.height)) / (width / height)
+        guard ratio.isFinite, ratio > 0 else { return nil }
+
+        let size = ratio > 1
+            ? CGSize(width: (width * ratio).rounded(), height: height)
+            : CGSize(width: width, height: (height / ratio).rounded())
+        guard size.width <= 32768, size.height <= 32768 else { return nil }
+        return size == CGSize(width: width, height: height) ? nil : size
     }
 
     func readFrame(index: Int, outBuffer: UnsafeMutableRawPointer, capacityBytes: Int, rowBytes: Int) throws {
@@ -207,15 +233,24 @@ final class VideoReaderContext {
         capacityBytes: Int,
         rowBytes: Int
     ) throws {
-        if isHdr {
-            try PixelConvert.copyToRGBA16161616(
-                pixelBuffer: pixelBuffer, destBuffer: outBuffer,
-                destCapacityBytes: capacityBytes, destRowBytes: rowBytes)
-        } else {
-            try PixelConvert.copyToBGRA8888(
-                pixelBuffer: pixelBuffer, destBuffer: outBuffer,
-                destCapacityBytes: capacityBytes, destRowBytes: rowBytes)
+        let copy = isHdr ? PixelConvert.copyToRGBA16161616 : PixelConvert.copyToBGRA8888
+        let width = Int(info.width), height = Int(info.height)
+        let storedWidth = CVPixelBufferGetWidth(pixelBuffer), storedHeight = CVPixelBufferGetHeight(pixelBuffer)
+        guard isAnamorphic, storedWidth != width || storedHeight != height else {
+            try copy(pixelBuffer, outBuffer, capacityBytes, rowBytes)
+            return
         }
+
+        let bytesPerPixel = isHdr ? 8 : 4
+        let storedRowBytes = storedWidth * bytesPerPixel
+        let storedBytes = storedRowBytes * storedHeight
+        let stored = UnsafeMutableRawPointer.allocate(byteCount: max(storedBytes, 1), alignment: 16)
+        defer { stored.deallocate() }
+        try copy(pixelBuffer, stored, storedBytes, storedRowBytes)
+        try PixelConvert.scale(
+            src: stored, width: storedWidth, height: storedHeight, srcRowBytes: storedRowBytes,
+            dst: outBuffer, dstWidth: width, dstHeight: height, dstRowBytes: rowBytes,
+            dstCapacityBytes: capacityBytes, bytesPerPixel: bytesPerPixel)
     }
 
     private func seek(to timestamp: CMTime) throws {

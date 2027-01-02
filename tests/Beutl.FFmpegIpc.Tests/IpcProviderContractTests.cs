@@ -692,6 +692,36 @@ public class IpcProviderContractTests
         Assert.That(await provider.ReadNextSamples(3), Is.Null);
     }
 
+    [TestCase(0, 10)]
+    [TestCase(3, 10)]
+    [TestCase(1, 16)]
+    public async Task ReadNextSamples_FillsReadsThatSpanMoreThanTwoChunks(int skipped, int length)
+    {
+        const int sampleCount = 14;
+        await using var host = new FakeHost((request, buffers) =>
+        {
+            var payload = request.GetPayload<RequestSampleMessage>()!;
+            float[] values = [.. Enumerable.Range((int)payload.Offset, (int)payload.Length).Select(i => i + 1f)];
+            buffers[payload.BufferIndex].Write(MemoryMarshal.AsBytes(values.AsSpan()));
+            return IpcMessage.Create(request.Id, MessageType.ProvideSample, new ProvideSampleMessage
+            {
+                NumSamples = values.Length,
+                DataLength = values.Length * sizeof(float),
+            });
+        });
+        using var provider = new IpcSampleProvider(
+            host.Connection, host.Buffers, sampleCount, 4, AudioChannelLayout.GetDefault(1));
+        if (skipped > 0)
+        {
+            using AudioBuffer? head = await provider.ReadNextSamples(skipped);
+        }
+
+        using AudioBuffer? audio = await provider.ReadNextSamples(length);
+
+        Assert.That(audio!.GetChannelData(0).ToArray(), Is.EqualTo(Enumerable.Range(skipped, length)
+            .Select(i => i < sampleCount ? i + 1f : 0)));
+    }
+
     [TestCase(6)]
     [TestCase(8)]
     public async Task ReadNextSamples_RejectsStereoByteCountForMultichannelData(int channels)

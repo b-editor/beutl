@@ -64,9 +64,31 @@ internal sealed class GraphEditorDragSnapshot
         Rational rate = editor.Scene.GetFrameRate();
         var changes = Entries.Select(entry => (Entry: entry, Result: transform(entry))).ToArray();
         if (changes.Any(change => !double.IsFinite(change.Result.Time))) return false;
-        // Clamp the group as a whole so its spacing is preserved at time zero.
-        double correction = Math.Max(0, -changes.Min(x => x.Result.Time));
-        var times = changes.Select(change => MediaTime.FromSeconds(change.Result.Time + correction).RoundToFrame(rate, MidpointRounding.AwayFromZero)).ToArray();
+        // Clamp the group as a whole so its spacing is preserved at time zero. A group that began before zero, as after
+        // its clip was trimmed, stops where it began.
+        MediaTime limit = Entries.Min(x => x.Time);
+        if (limit > MediaTime.Zero) limit = MediaTime.Zero;
+        double correction = Math.Max(0, limit.ToSeconds() - changes.Min(x => x.Result.Time));
+        // Keys between frames, as after a change of the frame rate, keep their times when nothing moves them in time.
+        bool keepsTimes = timeScale == 1
+            && (transformHandles || changes.All(change => change.Result.Time == change.Entry.Time.ToSeconds()));
+        MediaTime[] times = keepsTimes
+            ? [.. Entries.Select(x => x.Time)]
+            : [.. changes.Select(change => MediaTime.FromSeconds(change.Result.Time + correction).RoundToFrame(rate, MidpointRounding.AwayFromZero))];
+        if (limit < MediaTime.Zero && limit.RoundToFrame(rate, MidpointRounding.AwayFromZero) != limit)
+        {
+            MediaTime moved = times.Min();
+            if (timeScale == 1 && updateValues && (correction > 0 || moved < limit))
+            {
+                times = [.. Entries.Select(x => x.Time)];
+            }
+            else if (moved < limit)
+            {
+                // A scaled group stops on the first frame after the limit.
+                long frames = limit.ToFrame(rate, MidpointRounding.ToPositiveInfinity) - moved.ToFrame(rate, MidpointRounding.AwayFromZero);
+                times = [.. times.Select(time => MediaTime.FromFrames(time.ToFrame(rate, MidpointRounding.AwayFromZero) + frames, rate))];
+            }
+        }
         var selected = Entries.Select(x => x.Model).ToHashSet();
         // Only selected segments are mirrored. Reject unsupported interpolation before any
         // part of the transform changes the animation, retaining the last valid preview.

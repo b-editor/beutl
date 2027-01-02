@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
+using Beutl.Models;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -84,8 +85,47 @@ internal sealed class OutputPresetSyncStore
         value.Remove(NameProperty);
         // One of the user's presets has no PresetKey, or one that is no text, which IsSyncValue would refuse.
         value.Remove(PresetKeyProperty);
-        (value[JsonProperty] as JsonObject)?.Remove(DestinationFileProperty);
+        if (value[JsonProperty] is JsonObject json)
+        {
+            if (LegacyFileExtension(entry) is { } extension)
+                json[ExportPresetFormat.FileExtension] = extension;
+            json.Remove(DestinationFileProperty);
+        }
+
         return value;
+    }
+
+    // The ending that a preset of an earlier version has only in its destination file, which does not sync. Null for .mp4, which
+    // a preset without one is for anyway, and for the former defaults: an ending of their own would make them the user's.
+    internal static string? LegacyFileExtension(JsonObject entry)
+    {
+        if (entry[ExtensionProperty] is not JsonValue output || !output.TryGetValue(out string? type) || type != ExportPresetFormat.SceneOutput
+            || entry[JsonProperty] is not JsonObject json || json.ContainsKey(ExportPresetFormat.FileExtension)
+            || json[DestinationFileProperty] is not JsonValue destination || !destination.TryGetValue(out string? file)
+            || Path.GetExtension(file) is not { Length: > 1 } ending)
+        {
+            return null;
+        }
+
+        if (entry[NameProperty] is JsonValue name && name.TryGetValue(out string? text) && ExportPresetFormat.IsBuiltIn(text, null, json))
+            return null;
+
+        ending = ending.ToLowerInvariant();
+        return ending == ".mp4" ? null : ending;
+    }
+
+    // Whether the entry here is what the synced value says. Earlier versions synced a preset without the ending of its destination file.
+    internal static bool IsSyncedAs(JsonObject entry, JsonObject value)
+    {
+        JsonObject here = ToSyncValue(entry);
+        if (SettingsSyncJson.DeepEquals(here, value))
+            return true;
+
+        if (value[JsonProperty] is not JsonObject json || json.ContainsKey(ExportPresetFormat.FileExtension) || LegacyFileExtension(entry) is null)
+            return false;
+
+        here[JsonProperty]!.AsObject().Remove(ExportPresetFormat.FileExtension);
+        return SettingsSyncJson.DeepEquals(here, value);
     }
 
     // The entry a synced value makes here, with the destination file of the entry it replaces.

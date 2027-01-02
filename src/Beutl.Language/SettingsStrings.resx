@@ -1329,7 +1329,7 @@
     <value>Update timing</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Automatic updates take effect before a project opens on the next launch.</value>
+    <value>Automatic updates take effect when Beutl starts, before a project opens.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Notify only</value>

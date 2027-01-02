@@ -1,4 +1,6 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Reactive.Bindings;
 
@@ -36,6 +38,7 @@ public static class NestedEditorContextHelper
                 var node = new JsonObject();
                 item.WriteToJson(node);
                 array.Add(node);
+                for (int i = KeptSlots(item); i > 0; i--) array.Add(new JsonObject());
             }
         }
 
@@ -47,15 +50,28 @@ public static class NestedEditorContextHelper
         if (json.TryGetPropertyValue(key, out JsonNode? propsNode)
             && propsNode is JsonArray propsArray)
         {
-            foreach ((JsonNode? node, IJsonSerializable? context) in propsArray.Zip(editors))
+            int index = 0;
+            foreach (IJsonSerializable? context in editors)
             {
-                if (context != null && node != null)
+                if (index >= propsArray.Count) break;
+
+                if (context != null && propsArray[index] is { } node)
                 {
                     context.ReadFromJson(node.AsObject());
                 }
+
+                index += 1 + KeptSlots(context);
             }
         }
     }
+
+    // The element panel had a field for each of two properties that now share one. Their saved state keeps a slot for each, so
+    // that what earlier versions saved still reaches the fields after them.
+    private static int KeptSlots(IJsonSerializable? editor)
+        => editor is PropertyEditorViewModel { EditedProperties.Count: 2 } joined
+           && PropertyEditorResolver.RegistrationOf(joined)?.Surface == PropertyEditorSurface.Field
+            ? 1
+            : 0;
 
     public static void ReadNestedJson(
         JsonObject json,

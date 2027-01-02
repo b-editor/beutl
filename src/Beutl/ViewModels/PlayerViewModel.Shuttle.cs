@@ -75,6 +75,10 @@ public partial class PlayerViewModel
             {
                 return;
             }
+
+            // 通常再生は等速の前進再生なので、停止で戻った方向を引き継いで次の速度へ進める
+            PlaybackSpeed.Value = 1.0f;
+            PlaybackDirection.Value = ViewModels.PlaybackDirection.Forward;
         }
 
         if (PlaybackDirection.Value != newDirection)

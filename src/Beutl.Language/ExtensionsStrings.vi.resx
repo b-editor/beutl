@@ -147,6 +147,12 @@ Nếu URL đáng ngờ, chúng tôi khuyên bạn không nên mở.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Đã hoàn tất cập nhật tự động tiện ích mở rộng</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Bản cập nhật tiện ích mở rộng đã sẵn sàng</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Khởi động lại Beutl để áp dụng các bản cập nhật tiện ích mở rộng đã tải xuống ({0}). Nếu không, chúng sẽ được áp dụng ở lần khởi chạy tiếp theo.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>Đã gỡ cài đặt '{0}' thành công.</value>
   </data>
