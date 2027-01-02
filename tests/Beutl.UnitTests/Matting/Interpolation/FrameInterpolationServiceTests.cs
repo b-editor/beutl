@@ -396,7 +396,7 @@ public sealed class FrameInterpolationServiceTests
         live.Changed += () => changes.Release();
         foreach (int width in new[] { 16, 32 })
             Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
-        // Each size tells when it starts and when it is ready, which is when it last counts as used by itself.
+        // Each size tells when it starts and when it is ready.
         for (int i = 0; i < 4; i++)
             Assert.That(changes.Wait(s_limit), Is.True);
 
@@ -416,6 +416,70 @@ public sealed class FrameInterpolationServiceTests
         Assert.That(late.Wait(s_limit), Is.True);
         Assert.That(live.PrepareAsync(new PixelSize(48, 16), CancellationToken.None).Wait(s_limit), Is.True);
         Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_size_that_took_long_to_get_ready_counts_as_used_as_soon_as_it_is(bool fails)
+    {
+        var time = new HookedTime();
+        var go = new ManualResetEventSlim();
+        var hold = new ManualResetEventSlim();
+        using var changes = new SemaphoreSlim(0);
+        LiveInterpolation? live = null;
+        bool admitted = false;
+        live = new LiveInterpolation(size =>
+        {
+            if (size.Width == 32)
+            {
+                if (!go.Wait(s_limit))
+                    throw new TimeoutException();
+                time.Advance(TimeSpan.FromSeconds(20));
+                // The other size stays in use meanwhile.
+                _ = live!.PrepareAsync(new PixelSize(16, 16), CancellationToken.None);
+                // Asks for a third size where the clock is read only after this one can be seen as ready.
+                time.BeforeReading = () =>
+                {
+                    if (live.State == MediaAnalysisState.Running)
+                        return;
+                    time.BeforeReading = null;
+                    AskForThird();
+                };
+                if (fails)
+                    throw new InvalidOperationException("No.");
+            }
+            else if (size.Width == 48)
+            {
+                hold.Wait(s_limit);
+            }
+
+            return new Live();
+        }, time);
+        try
+        {
+            live.Changed += () => changes.Release();
+            Assert.That(live.PrepareAsync(new PixelSize(16, 16), CancellationToken.None).Wait(s_limit), Is.True);
+            Assert.That(FindOfWidth(live, 32), Is.Null);
+            go.Set();
+            for (int i = 0; i < 4; i++)
+                Assert.That(changes.Wait(s_limit), Is.True);
+            time.BeforeReading = null;
+            AskForThird();
+
+            Assert.That(admitted, Is.False);
+        }
+        finally
+        {
+            go.Set();
+            hold.Set();
+            live.Dispose();
+        }
+
+        void AskForThird()
+        {
+            FindOfWidth(live!, 48);
+            admitted |= live!.State == MediaAnalysisState.Running;
+        }
     }
 
     [Test]
@@ -443,7 +507,12 @@ public sealed class FrameInterpolationServiceTests
         var time = new FakeTimeProvider();
         using var released = new SemaphoreSlim(0);
         using var changes = new SemaphoreSlim(0);
-        using var live = new LiveInterpolation(_ => new Live(() => released.Release()), time);
+        int created = 0;
+        using var live = new LiveInterpolation(_ =>
+        {
+            Interlocked.Increment(ref created);
+            return new Live(() => released.Release());
+        }, time);
         live.Changed += () => changes.Release();
         foreach (int width in new[] { 16, 32, 48, 64 })
             Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
@@ -457,12 +526,20 @@ public sealed class FrameInterpolationServiceTests
             Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
         time.Advance(TimeSpan.FromSeconds(6));
         Assert.That(released.CurrentCount, Is.Zero);
+        // Those that were let go of may not have been disposed yet, but would be made anew.
+        foreach (int width in new[] { 16, 32, 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(4));
 
         time.Advance(TimeSpan.FromSeconds(10));
         Assert.That(released.Wait(s_limit), Is.True);
         Assert.That(released.Wait(s_limit), Is.True);
         time.Advance(TimeSpan.FromMinutes(1));
         Assert.That(released.Wait(100), Is.False);
+        // The two that were used last stay.
+        foreach (int width in new[] { 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(4));
     }
 
     [Test]
@@ -667,6 +744,26 @@ public sealed class FrameInterpolationServiceTests
             {
             }
         }
+    }
+
+    private sealed class HookedTime : TimeProvider
+    {
+        private readonly FakeTimeProvider _time = new();
+
+        public volatile Action? BeforeReading;
+
+        public override long TimestampFrequency => _time.TimestampFrequency;
+
+        public void Advance(TimeSpan delta) => _time.Advance(delta);
+
+        public override long GetTimestamp()
+        {
+            BeforeReading?.Invoke();
+            return _time.GetTimestamp();
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => _time.CreateTimer(callback, state, dueTime, period);
     }
 
     // Lays the two frames over each other, and makes them opaque as macOS does.

@@ -200,12 +200,22 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
 
             if (_leftOut == size)
                 _leftOut = null;
-            entry = new Entry(
-                size, Task.Factory.StartNew(() => create(size), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default),
-                ++_started)
-            {
-                Used = _time.GetTimestamp(),
-            };
+            entry = new Entry(size, ++_started) { Used = _time.GetTimestamp() };
+            entry.Interpolator = Task.Factory.StartNew(
+                () =>
+                {
+                    try
+                    {
+                        return create(size);
+                    }
+                    finally
+                    {
+                        // Getting ready can take longer than a size counts as in use. This comes before the task is seen as done.
+                        lock (_lock)
+                            entry.Used = _time.GetTimestamp();
+                    }
+                },
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             _sizes.Insert(0, entry);
             if (_sizes.Count > MaxSizes)
                 LookAgainLater();
@@ -216,9 +226,6 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             {
                 if (finished.Exception is { } exception)
                     s_logger.LogWarning(exception.InnerException, "Frames of {Size} cannot be interpolated", size);
-                // Getting ready can take longer than a size counts as in use.
-                lock (_lock)
-                    entry.Used = _time.GetTimestamp();
                 Changed?.Invoke();
             },
             CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -277,11 +284,12 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         }
     }
 
-    private sealed class Entry(PixelSize size, Task<ILiveInterpolator> interpolator, long order)
+    private sealed class Entry(PixelSize size, long order)
     {
         public PixelSize Size { get; } = size;
 
-        public Task<ILiveInterpolator> Interpolator { get; } = interpolator;
+        // Set once, before the entry is kept.
+        public Task<ILiveInterpolator> Interpolator { get; set; } = null!;
 
         public long Order { get; } = order;
 
