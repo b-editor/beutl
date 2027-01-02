@@ -14,5 +14,5 @@ internal static class AddedKeyFramesExtensions
         EngineObject? fallbackOwner = null)
         => added.Add(
             animation, AnimationOperations.ConvertKeyTime(animation, time, scene, fallbackOwner),
-            () => AnimationOperations.InsertKeyFrame(animation, null, time, logger, fallbackOwner, scene));
+            () => AnimationOperations.InsertKeyFrame(animation, null, time, logger, fallbackOwner, scene, forEdit: true));
 }

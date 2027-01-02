@@ -97,13 +97,6 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         ShowSeparation();
     }
 
-    // The row's commands run on the row of each other element too, so that its two properties change together there.
-    public override void InsertKeyFrame(MediaTime keyTime)
-    {
-        if (Mirrors((editor, shift) => editor.InsertKeyFrame(keyTime + shift))) return;
-        EditAll(editor => editor.InsertKeyFrame(keyTime));
-    }
-
     // Through the joined keyframes: an editor of each property would fit that property's next easing to what remains, and
     // the properties would then differ.
     public override void RemoveKeyFrame(MediaTime keyTime)
@@ -222,6 +215,10 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         base.BeginPreview();
         foreach (NumberEditorViewModel<T> component in _adapter.Components)
             component.BeginValuePreview();
+        // Fit integer components together before the individual editors write their values.
+        // Otherwise a resting axis may get fewer keys than the moving one and split the row.
+        if (typeof(T) == typeof(int) && !_adapter.IsSeparated.Value && NewKeyTime.Value != null)
+            AddEditedKeyFrame();
     }
 
     private protected override void EndOwnPreview(bool confirmed)

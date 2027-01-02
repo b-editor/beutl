@@ -76,15 +76,6 @@ public sealed class FrameCacheBudget : IDisposable
 
     public long Usage => CalculateByteCount();
 
-    // Whether the frame fits once every frame that may go has gone: all but those of manager from start up to it.
-    internal bool HasRoomFor(FrameCacheManager manager, int start, int frame, long bytes)
-    {
-        lock (_lock)
-        {
-            return manager.TotalByteCount + bytes <= _limit || manager.CalculateByteCount(start, frame) + bytes <= _limit;
-        }
-    }
-
     internal bool HasRoomToKeep(long bytes)
     {
         lock (_lock)

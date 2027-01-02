@@ -417,6 +417,108 @@ public sealed class StoredFramesTests
     }
 
     [AvaloniaTest]
+    public async Task An_edit_of_a_nested_scene_invalidates_restored_frames_before_the_first_draw([Values] bool duringLoad)
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        string folder = Path.Combine(TestShell.ProjectRoot(editor), "Inner");
+        Directory.CreateDirectory(folder);
+        var inner = new Scene(64, 36, "Inner") { Uri = new Uri(Path.Combine(folder, "Inner.scene")), Duration = { Value = Time(20) } };
+        var element = new Element { Uri = new Uri(Path.Combine(folder, "picture.layer")), Length = { Value = Time(20) } };
+        element.Objects.Add(new RectShape { Width = { Value = 12 }, Height = { Value = 28 }, Fill = { Value = new SolidColorBrush(Colors.Red) } });
+        inner.Children.Add(element);
+        CoreSerializer.StoreToUri(inner, inner.Uri);
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(inner);
+        CoreSerializer.StoreToUri(project, project.Uri!);
+        await TestShell.AddElementAsync(editor, () => new SceneDrawable { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) } },
+            Time(4), Time(14), layer: 1);
+        await TestShell.WaitForAutoSavesAsync(editor);
+        await Render(editor, 2, 10);
+        editor.GetRequiredService<IEditorClock>().Seek(Time(0));
+
+        string file = project.Uri!.LocalPath;
+        await Close();
+        await _store.FlushAsync();
+        using var gate = new ManualResetEventSlim(!duringLoad);
+        using var delayed = DelayStore(gate);
+        try
+        {
+            await TestShell.Project.OpenProject(file);
+            Scene[] scenes = [.. TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>()];
+            inner = scenes.Single(s => s.Name.Value == "Inner");
+            Scene outer = scenes.Single(s => s != inner);
+            TestShell.Editor.ActivateTabItem(outer);
+            editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            editor.Player.RestTime = s_timeout;
+            if (!duringLoad)
+            {
+                await editor.StoredFramesLoaded.WaitAsync(s_timeout);
+                Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 8) }));
+            }
+
+            TestShell.Editor.ActivateTabItem(inner);
+            var nested = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            inner.Children.Single().Objects.OfType<RectShape>().Single().Width.Value = 54;
+            gate.Set();
+            await editor.StoredFramesLoaded.WaitAsync(s_timeout);
+            nested.HistoryManager.Commit("resize");
+            await TestShell.WaitForAutoSavesAsync(nested);
+            TestShell.Editor.ActivateTabItem(outer);
+            Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 2) }));
+            await AssertRedrawn(editor, 8);
+        }
+        finally
+        {
+            gate.Set();
+            await Close();
+        }
+    }
+
+    private FrameStore DelayStore(ManualResetEventSlim gate)
+    {
+        var delayed = new FrameStore(_folder, _limit, _ =>
+        {
+            gate.Wait(s_timeout);
+            return long.MaxValue;
+        });
+        TestShell.Editor.FrameStoreFactory = () => delayed;
+        return delayed;
+    }
+
+    [AvaloniaTest]
+    public async Task Clearing_while_the_store_lists_its_files_does_not_bring_back_frames_or_skips()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 12);
+        editor.Player.SkippedFrames.Restore(new Rational(Rate), [(5, 10)]);
+        string path = project.Uri!.LocalPath;
+        await Close();
+        await _store.FlushAsync();
+        using var gate = new ManualResetEventSlim();
+        using var delayed = DelayStore(gate);
+        try
+        {
+            editor = await TestShell.ReopenAsync(path);
+            editor.Player.RestTime = s_timeout;
+            await Render(editor, 0, 2);
+            await Until(() => editor.BufferStatus.CacheBlocks.Value.Length > 0);
+            editor.FindToolTab<TimelineTabViewModel>()!.DeleteAllFrameCache.Execute();
+            await Render(editor, 12, 14);
+            gate.Set();
+            await editor.StoredFramesLoaded.WaitAsync(s_timeout);
+            await delayed.FlushAsync();
+            Assert.That(GetReady(editor), Is.EqualTo(new[] { (12, 2) }));
+            Assert.That(editor.Player.SkippedFrames.IsEmpty, Is.True);
+            Assert.That(delayed.TotalBytes, Is.Zero);
+        }
+        finally
+        {
+            gate.Set();
+            await Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Clearing_the_last_frames_also_clears_previously_saved_skips()
     {
         (Project project, EditViewModel editor) = await OpenEditor();

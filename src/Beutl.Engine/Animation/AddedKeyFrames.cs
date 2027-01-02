@@ -20,7 +20,7 @@ internal sealed class AddedKeyFrames
 
     // Adds a keyframe to animation at keyTime, which is on its clock and has none on that frame.
     public KeyFrame<T> Add<T>(KeyFrameAnimation<T> animation, MediaTime keyTime)
-        => (KeyFrame<T>)Add(animation, keyTime, () => KeyFrameInsertion.Insert(animation, null, keyTime))!;
+        => (KeyFrame<T>)Add(animation, keyTime, () => KeyFrameInsertion.Insert(animation, null, keyTime, forEdit: true))!;
 
     // The same for an edit that puts the keyframe in itself: insert adds it to animation at keyTime, or gives null where it
     // adds none.

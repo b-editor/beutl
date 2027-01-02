@@ -264,6 +264,85 @@ public sealed class CombinedEditorTests
     }
 
     [AvaloniaTest]
+    public void Joined_integer_insertion_matches_the_scalar_at_a_rounding_boundary()
+    {
+        var owner = new Beutl.Graphics3D.Textures.DrawableTextureSource();
+        var rate = new Rational(30);
+        MediaTime at = MediaTime.FromFrames(7, rate);
+        foreach (var property in new[] { owner.TextureWidth, owner.TextureHeight })
+        {
+            var track = new KeyFrameAnimation<int>();
+            track.KeyFrames.Add(new KeyFrame<int> { Value = { Value = 256 } });
+            track.KeyFrames.Add(new KeyFrame<int>
+            {
+                KeyTime = { Value = MediaTime.FromFrames(10, rate) },
+                Value = { Value = property == owner.TextureWidth ? 261 : 256 }
+            });
+            property.SetKeyFrameAnimation(track);
+        }
+        using var history = new PropertyEditorTestHost.HistoryScope(owner);
+        using var row = CreateCombined<CombinedEditorViewModel<int, Beutl.Media.PixelSize, (int, int)>>(owner);
+        row.Accept(Services(history.History));
+        var width = owner.TextureWidth.GetKeyFrameAnimation()!;
+        int[] before = Sample();
+        Assert.That(before[7], Is.EqualTo(259));
+
+        row.InsertKeyFrame(at);
+
+        Assert.That(width.KeyFrames.Single(key => key.KeyTime.Value == at).Value, Is.EqualTo(259));
+        Assert.That(Sample(), Is.EqualTo(before));
+        Assert.That(IsSeparated(row), Is.False);
+
+        int[] Sample() => [.. Enumerable.Range(0, 11).Select(i => width.Interpolate(MediaTime.FromFrames(i, rate)))];
+    }
+
+    [AvaloniaTest]
+    [TestCase(null)]
+    [TestCase(480)]
+    [TestCase(512)]
+    public void Fitting_a_bounce_keeps_integer_dimensions_together(int? editedWidth)
+    {
+        var owner = new Beutl.Graphics3D.Textures.DrawableTextureSource();
+        var rate = new Rational(30);
+        MediaTime at = MediaTime.FromFrames(4, rate);
+        var width = Track(512);
+        var height = Track(256);
+        owner.TextureWidth.SetKeyFrameAnimation(width);
+        owner.TextureHeight.SetKeyFrameAnimation(height);
+        using var history = new PropertyEditorTestHost.HistoryScope(owner);
+        using var row = CreateCombined<CombinedEditorViewModel<int, Beutl.Media.PixelSize, (int, int)>>(owner);
+        using var clock = new ReactivePropertySlim<MediaTime>(at);
+        row.Accept(Services(history.History, clock));
+        Assert.That(IsSeparated(row), Is.False);
+        if (editedWidth is { } target)
+        {
+            row.PreviewEdit((480, 256), new ValueEditRequest { EditedComponents = 1 });
+            row.PreviewEdit((target, 256), new ValueEditRequest { EditedComponents = 1 });
+            row.ConfirmEdit((512, 256), (target, 256));
+        }
+        else row.InsertKeyFrame(at);
+
+        HeadlessTestHelpers.Settle();
+        Assert.That(width.Interpolate(at), Is.EqualTo(editedWidth ?? 512));
+        Assert.That(height.KeyFrames.Select(k => k.KeyTime.Value), Is.EqualTo(width.KeyFrames.Select(k => k.KeyTime.Value)));
+        Assert.That(IsSeparated(row), Is.False);
+        if (editedWidth != 512)
+        {
+            Assert.That(width.KeyFrames.Count, Is.GreaterThan(3));
+            Assert.That(history.History.Undo(), Is.True);
+        }
+        Assert.That((width.KeyFrames.Count, height.KeyFrames.Count), Is.EqualTo((2, 2)));
+
+        KeyFrameAnimation<int> Track(int end)
+        {
+            var a = new KeyFrameAnimation<int>();
+            a.KeyFrames.Add(new KeyFrame<int> { Value = { Value = 256 } });
+            a.KeyFrames.Add(new KeyFrame<int> { KeyTime = { Value = MediaTime.FromFrames(11, rate) }, Value = { Value = end }, Easing = { Value = new BounceEaseOut() } });
+            return a;
+        }
+    }
+
+    [AvaloniaTest]
     public void Width_and_height_keep_their_own_names()
     {
         var shape = new RectShape();

@@ -71,7 +71,7 @@ public partial class EditViewModel
             frames.Store.Changed -= OnStoreChanged;
             _storeTimer.Stop();
         }).DisposeWith(_disposables);
-        _ = LoadStoredFramesAsync(frames);
+        StoredFramesLoaded = LoadStoredFramesAsync(frames);
 
         void OnStoreChanged() => Dispatcher.UIThread.Post(() =>
         {
@@ -123,16 +123,66 @@ public partial class EditViewModel
         return SaveFrameStateAsync();
     }
 
+    internal Task StoredFramesLoaded { get; private set; } = Task.CompletedTask;
+
+    // Restored pictures may be used before the compositor has ever evaluated their nested
+    // scenes. The first edit discards those pictures. A fresh render then follows live edits.
+    private void WatchStoredPlacements()
+    {
+        Project? project = Scene.FindHierarchicalParent<Project>();
+        foreach (Element element in Scene.Children)
+        {
+            var pending = new Stack<SceneDrawable>(element.EnumerateAllChildren<SceneDrawable>());
+            if (pending.Count == 0) continue;
+            var scenes = new HashSet<Scene> { Scene };
+            while (pending.TryPop(out SceneDrawable? placement))
+            {
+                if (SceneReference.IsDynamic(placement.ReferencedScene) && project != null)
+                {
+                    scenes.UnionWith(project.Items.OfType<Scene>());
+                    break;
+                }
+
+                if (SceneReference.Find(project, placement.ReferencedScene) is not { } inner || !scenes.Add(inner)) continue;
+                foreach (SceneDrawable child in inner.EnumerateAllChildren<SceneDrawable>()) pending.Push(child);
+            }
+
+            scenes.Remove(Scene);
+            if (scenes.Count == 0) continue;
+            var watch = new CompositeDisposable().DisposeWith(_disposables);
+            foreach (Scene inner in scenes)
+            {
+                inner.Edited += Changed;
+                inner.Start.Edited += Changed;
+                inner.FrameSize.Edited += Changed;
+                Disposable.Create(() =>
+                {
+                    inner.Edited -= Changed;
+                    inner.Start.Edited -= Changed;
+                    inner.FrameSize.Edited -= Changed;
+                }).DisposeWith(watch);
+            }
+
+            void Changed(object? sender, EventArgs args)
+            {
+                watch.Dispose();
+                if (_disposed) return;
+                OnNestedFrameCacheInvalidated(sender, new ElementEditedEventArgs { AffectedRange = [.. WithTransitions([element.Range])] });
+            }
+        }
+    }
+
     private async Task LoadStoredFramesAsync(SceneFrames frames)
     {
         try
         {
-            // The store lists what it has first, and the editor shows itself.
+            // A child can be edited while the store is still listing files. Give the
+            // affected frames new versions before the old pictures can be restored.
+            WatchStoredPlacements();
             await frames.Store.FlushAsync();
             await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
             if (_disposed || !frames.Store.IsEnabled) return;
 
-            // An edit that comes meanwhile gives its frames new versions.
             FrameStampSource source = DescribeSavedScene();
             string stamp = await Task.Run(() => ComputeStamp(source));
             if (_disposed || !frames.Store.IsEnabled) return;
@@ -141,7 +191,8 @@ public partial class EditViewModel
             if (SceneDiskChanges.HasChanged(Scene)) return;
 
             Rational rate = Scene.GetFrameRate();
-            if (await Task.Run(() => frames.Load(stamp, rate)) is not { } skipped || _disposed || Scene.GetFrameRate() != rate) return;
+            if (await Task.Run(() => frames.Load(stamp, rate)) is not { } skipped || frames.WasCleared
+                || _disposed || Scene.GetFrameRate() != rate) return;
 
             _hasStoredSkippedFrames = skipped.Length > 0;
             Player.SkippedFrames.Restore(rate, skipped);

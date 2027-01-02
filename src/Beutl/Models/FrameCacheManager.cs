@@ -455,8 +455,13 @@ public sealed partial class FrameCacheManager : IDisposable
 
     // Whether the frame, which takes so many bytes, fits without dropping one of those from start up to it. All others go for it.
     internal bool HasRoomFor(int start, int frame, long bytes)
-        => (_budget?.HasRoomFor(this, start, frame, bytes) ?? CalculateByteCount(start, frame) + bytes <= _maxSize.Value)
-            || Frames?.HasRoomFor(start, frame, bytes, GetShape()) == true;
+    {
+        long limit = _budget?.MaxSize ?? _maxSize.Value;
+        // Count evictable entries only when neither the whole cache nor the disk has room.
+        return TotalByteCount + bytes <= limit
+            || Frames?.HasRoomFor(start, frame, bytes, GetShape()) == true
+            || CalculateByteCount(start, frame) + bytes <= limit;
+    }
 
     // Whether a frame of so many bytes fits beside all that were rendered to be played later.
     internal bool HasRoomToKeep(long bytes)
