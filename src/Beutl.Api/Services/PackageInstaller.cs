@@ -416,7 +416,13 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
                             .ConfigureAwait(false);
                         continue;
                     }
-                    if (Helper.PackagePathResolver.GetInstalledPath(packageToInstall) is null)
+                    if (Helper.PackagePathResolver.GetInstalledPath(packageToInstall) is { } extracted)
+                    {
+                        // A refused or abandoned install leaves its packages extracted, with licenses nobody accepted.
+                        if (!useSavedSelection && stagedSource is null && selectedArchive is null)
+                            CollectLicense(packageToInstall, extracted, context);
+                    }
+                    else
                     {
                         await InstallResolvedPackageAsync(
                                 packageToInstall,
@@ -510,14 +516,19 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
         string? installedPath = Helper.PackagePathResolver.GetInstalledPath(packageToInstall);
         if (installedPath != null)
         {
-            using var reader = new PackageFolderReader(installedPath);
-            NuspecReader nuspec = reader.NuspecReader;
+            CollectLicense(packageToInstall, installedPath, context);
+        }
+    }
 
-            if (nuspec.GetRequireLicenseAcceptance()
-                && nuspec.GetLicenseMetadata() is { } license)
-            {
-                context.LicensesRequiringApproval.Add((packageToInstall, license));
-            }
+    private static void CollectLicense(PackageIdentity package, string installedPath, PackageInstallContext context)
+    {
+        using var reader = new PackageFolderReader(installedPath);
+        NuspecReader nuspec = reader.NuspecReader;
+
+        if (nuspec.GetRequireLicenseAcceptance()
+            && nuspec.GetLicenseMetadata() is { } license)
+        {
+            context.LicensesRequiringApproval.Add((package, license));
         }
     }
 

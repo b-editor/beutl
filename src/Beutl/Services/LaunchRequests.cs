@@ -19,7 +19,8 @@ internal sealed class LaunchRequests
     // Starts that come together, such as several files opened at once, each find the windows as the one before has left them.
     private readonly SemaphoreSlim _projectGate = new(1, 1);
 
-    // startup completes once the startup tasks are over. They register the extensions, which a project can need to be read.
+    // startup completes once the startup tasks that projects need are over. They register the extensions, which a project can need
+    // to be read, and bring back the projects of a crash.
     public LaunchRequests(MainWindows windows, Task startup, Action<string> openLink)
     {
         _windows = windows;

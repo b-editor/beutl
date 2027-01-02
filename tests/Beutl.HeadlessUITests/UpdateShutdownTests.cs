@@ -102,6 +102,65 @@ public class UpdateShutdownTests
     }
 
     [AvaloniaTest]
+    [TestCase(false, false, "quit")]
+    [TestCase(true, false, "relaunch")]
+    [TestCase(true, true, "quit")]
+    public async Task A_direct_relaunch_has_the_scheduled_update_start_Beutl_again(bool relaunch, bool packageChanges, string expected)
+    {
+        AppRuntime? runtime = null;
+        var (main, _) = await CreateShellAsync(created: app => runtime = app);
+        var launches = new List<string>();
+        PackageChangesQueue queue = main._beutlClients.GetResource<PackageChangesQueue>();
+        var package = new PackageIdentity("Beutl.RelaunchTest", NuGetVersion.Parse("1.0.0"));
+        try
+        {
+            if (packageChanges) queue.UninstallQueue(package);
+            runtime!.SetUpdateOnQuit(() => launches.Add("quit"), () => launches.Add("relaunch"));
+
+            Assert.That(await (relaunch ? runtime.RelaunchAsync() : main.TryDisposeForWindowCloseAsync()), Is.True);
+            await main.WaitForDisposalAsync();
+
+            Assert.That(launches, Is.EqualTo(new[] { expected }));
+        }
+        finally
+        {
+            if (packageChanges) queue.Cancel(package.Id);
+            await DisposeShellAsync(main);
+        }
+    }
+
+    // A download that shutdown stops can queue itself for a retry.
+    [AvaloniaTest]
+    public async Task Package_changes_queued_while_shutdown_waits_leave_the_relaunch_to_the_package_tools()
+    {
+        AppRuntime? runtime = null;
+        var launches = new List<string>();
+        var package = new PackageIdentity("Beutl.RelaunchTest", NuGetVersion.Parse("1.0.0"));
+        PackageChangesQueue? queue = null;
+        var (main, _) = await CreateShellAsync(created: app => runtime = app, waitForPackages: _ =>
+        {
+            launches.Add("waited");
+            queue!.UninstallQueue(package);
+            return Task.CompletedTask;
+        });
+        queue = main._beutlClients.GetResource<PackageChangesQueue>();
+        try
+        {
+            runtime!.SetUpdateOnQuit(() => launches.Add("quit"), () => launches.Add("relaunch"));
+
+            Assert.That(await runtime.RelaunchAsync(), Is.True);
+            await main.WaitForDisposalAsync();
+
+            Assert.That(launches, Is.EqualTo(new[] { "waited", "quit" }));
+        }
+        finally
+        {
+            queue.Cancel(package.Id);
+            await DisposeShellAsync(main);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_failed_save_keeps_the_scheduled_update_for_the_next_attempt_to_quit()
     {
         var (main, scene) = await CreateShellAsync();
@@ -343,11 +402,14 @@ public class UpdateShutdownTests
     }
 
     // handoff sees the shell when Beutl hands the package changes over on its way out.
-    private static async Task<(MainViewModel Main, Scene Scene)> CreateShellAsync(Action<MainViewModel>? handoff = null)
+    private static async Task<(MainViewModel Main, Scene Scene)> CreateShellAsync(Action<MainViewModel>? handoff = null, Action<AppRuntime>? created = null,
+        Func<TimeSpan, Task>? waitForPackages = null)
     {
         await TestReset.ResetShellAsync();
         MainViewModel? shell = null;
-        var main = new MainViewModel(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, _ => handoff?.Invoke(shell!));
+        var runtime = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, _ => handoff?.Invoke(shell!), waitForPackages);
+        created?.Invoke(runtime);
+        var main = new MainViewModel(runtime);
         shell = main;
         main.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         string directory = Path.Combine(BeutlHomeIsolation.CurrentHome!, "update-shutdown-" + Guid.NewGuid().ToString("N"));
