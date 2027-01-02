@@ -409,7 +409,7 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         {
             foreach (DispatcherOperation operation in drained)
             {
-                operation.Cancel();
+                CancelDrainedOperation(operation);
             }
         }
 
@@ -417,8 +417,22 @@ internal sealed class QueueSynchronizationContext(Dispatcher dispatcher, TimePro
         {
             foreach (DispatcherOperation operation in drainedTimers)
             {
-                operation.Cancel();
+                CancelDrainedOperation(operation);
             }
+        }
+    }
+
+    private static void CancelDrainedOperation(DispatcherOperation operation)
+    {
+        if (operation.HasCancelCallback)
+        {
+            // Cancel off the shutdown path so ExecuteSynchronously continuations attached to one pending
+            // Task cannot block Shutdown() or prevent later drained Tasks from being canceled.
+            ThreadPool.UnsafeQueueUserWorkItem(static op => op.Cancel(), operation, preferLocal: false);
+        }
+        else
+        {
+            operation.Cancel();
         }
     }
 

@@ -28,6 +28,8 @@ internal sealed class DispatcherOperation
 
     public ExecutionContext? ExecutionContext => _executionContext;
 
+    public bool HasCancelCallback => _onCancel is not null;
+
     public void Run()
     {
         if (Interlocked.Exchange(ref _completed, 1) != 0)

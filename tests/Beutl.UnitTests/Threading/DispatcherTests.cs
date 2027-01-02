@@ -702,6 +702,64 @@ public class DispatcherTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Shutdown_WithExecuteSynchronouslyContinuationWaitingOnAnotherPendingInvoke_DoesNotHang(bool returnsValue)
+    {
+        var dispatcher = Dispatcher.Spawn();
+        dispatcher.Thread.IsBackground = true;
+        using var blockerStarted = new ManualResetEventSlim();
+        using var releaseBlocker = new ManualResetEventSlim();
+
+        try
+        {
+            dispatcher.Dispatch(() =>
+            {
+                blockerStarted.Set();
+                releaseBlocker.Wait(TestLimits.Hang);
+            });
+
+            Assert.That(blockerStarted.Wait(TestLimits.Hang), Is.True);
+
+            Task first = returnsValue
+                ? dispatcher.InvokeAsync(() => 1)
+                : dispatcher.InvokeAsync(() => { });
+            Task second = returnsValue
+                ? dispatcher.InvokeAsync(() => 2)
+                : dispatcher.InvokeAsync(() => { });
+
+            Task continuation = first.ContinueWith(
+                _ =>
+                {
+                    try
+                    {
+                        second.Wait(TestLimits.Hang);
+                    }
+                    catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is TaskCanceledException))
+                    {
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+
+            await Task.Run(dispatcher.Shutdown).WaitAsync(TestLimits.Hang);
+            await continuation.WaitAsync(TestLimits.Hang);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.IsCanceled, Is.True);
+                Assert.That(second.IsCanceled, Is.True);
+            });
+        }
+        finally
+        {
+            releaseBlocker.Set();
+            dispatcher.Shutdown();
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
+        }
+    }
+
     // Advances a fixed step per GetUtcNow() so a timer deterministically slips past between
     // the dispatcher's flush and wait clock reads.
     private sealed class AdvancingTimeProvider(DateTimeOffset start, TimeSpan step) : TimeProvider
