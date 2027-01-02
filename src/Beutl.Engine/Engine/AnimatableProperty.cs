@@ -155,9 +155,24 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
     public T Evaluate(EvaluationContext context)
     {
         T value;
-
+        ExpressionEvaluationState<T>? expressionState = Volatile.Read(ref _expressionState);
+        if (context.PropertyOverrides is { } overrides && overrides.TryGetValue(this, out T overrideValue))
+        {
+            if (expressionState is { Expression: not KeyFrameAnimation<T> })
+            {
+                if (expressionState.TryAcceptValue(this, _owner, _name, overrideValue,
+                        static (property, result) => property.ValidateAndCoerce(result), out value))
+                {
+                    return value;
+                }
+            }
+            else if (ExpressionEvaluationState<T>.IsFinite(overrideValue))
+            {
+                return ValidateAndCoerce(overrideValue);
+            }
+        }
         // Keyframes on top are evaluated without an ExpressionContext.
-        if (Volatile.Read(ref _expressionState) is { Expression: not KeyFrameAnimation<T> } expressionState
+        else if (expressionState is { Expression: not KeyFrameAnimation<T> }
             && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
                 static (property, result) => property.ValidateAndCoerce(result), out value))
         {

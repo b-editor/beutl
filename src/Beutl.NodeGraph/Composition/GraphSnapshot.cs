@@ -23,6 +23,8 @@ public sealed class GraphSnapshot : IDisposable
     private readonly Dictionary<(int, int), List<int>> _inputConnectionMap = new();
     private readonly HashSet<(int, int)> _connectedInputs = [];
     private readonly Dictionary<(int, int), OutputPicture> _outputPictures = new();
+    private readonly NodePortValueOverrides _portOverrides = new();
+    private readonly HashSet<IProperty> _suppressedProperties = new(ReferenceEqualityComparer.Instance);
     // Counts changes: one made while a build runs, from another thread, is then built the next time.
     private int _changes = 1;
     private int _builtChanges;
@@ -59,15 +61,31 @@ public sealed class GraphSnapshot : IDisposable
         Uninitialize();
 
         // Rejected edges retain their connections, but must not leave an old expression value
-        // overriding the property's local value or animation. Restore valid expressions before
-        // creating resources so recovered connections can supply their values again.
+        // overriding the property's local value or animation. Restore valid expressions on the
+        // document thread, and suppress rejected port expressions locally so this snapshot does
+        // not read stale document values before the posted update runs.
+        _suppressedProperties.Clear();
+        List<IConnectionExpressionController>? expressionUpdates = null;
         foreach (GraphNode node in model.Nodes)
         {
             foreach (IInputPort input in node.GetConnectedInputs())
             {
-                if (input is IConnectionExpressionController expression)
-                    expression.UpdateExpression(node.CanConnectInput(input));
+                bool enabled = node.CanConnectInput(input);
+                if (!enabled && input.Property?.GetEngineProperty() is { } suppressedProperty)
+                {
+                    _suppressedProperties.Add(suppressedProperty);
+                }
+
+                if (input is IConnectionExpressionController expression && expression.NeedsExpressionUpdate(enabled))
+                {
+                    (expressionUpdates ??= []).Add(expression);
+                }
             }
+        }
+
+        if (expressionUpdates != null)
+        {
+            PostExpressionUpdates(expressionUpdates);
         }
 
         int nodeCount = model.Nodes.Count;
@@ -347,20 +365,45 @@ public sealed class GraphSnapshot : IDisposable
 
     public void Evaluate(CompositionContext context)
     {
-        foreach (var ctx in _contexts)
+        _portOverrides.Reset(context.PropertyOverrides, _suppressedProperties);
+        CompositionConditions evalConditions = ReferenceEquals(context.Conditions.PropertyOverrides, _portOverrides)
+            ? context.Conditions
+            : context.Conditions with { PropertyOverrides = _portOverrides };
+        bool syncDocumentPorts = !context.DisableResourceShare && (context as GraphCompositionContext)?.LoopStep is null;
+        List<IDocumentPortValueSynchronizer>? pendingPorts = null;
+        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues = null;
+
+        try
         {
-            ctx.Inherit(context);
-            ctx.Outer = context as GraphCompositionContext;
-            ctx.LoopStep = ctx.Outer?.LoopStep;
+            foreach (var ctx in _contexts)
+            {
+                ctx.Inherit(context);
+                ctx.Conditions = evalConditions;
+                ctx.Outer = context as GraphCompositionContext;
+                ctx.LoopStep = ctx.Outer?.LoopStep;
 
-            LoadAnimatedValues(ctx.Resource, ctx.Time);
+                LoadAnimatedValues(ctx.Resource, ctx.Time);
 
-            ctx.Resource.Update(ctx);
+                ctx.Resource.Update(ctx);
 
-            PropagateOutputs(ctx.Resource);
+                PropagateOutputs(ctx.Resource, syncDocumentPorts, ref pendingPorts, ref fallbackPortValues);
+            }
+        }
+        catch
+        {
+            CancelPendingDocumentUpdates(pendingPorts, fallbackPortValues);
+            throw;
         }
 
-        PostChangedStatuses();
+        PostDocumentUpdates(pendingPorts, fallbackPortValues);
+    }
+
+    internal void PropagateOverridesTo(CompositionContext context)
+    {
+        if (context.PropertyOverrides is NodePortValueOverrides target && !ReferenceEquals(target, _portOverrides))
+        {
+            target.MergeFrom(_portOverrides);
+        }
     }
 
     // Adds the render node each OutputNode of model received in the last evaluation.
@@ -480,7 +523,11 @@ public sealed class GraphSnapshot : IDisposable
         }
     }
 
-    private void PropagateOutputs(GraphNode.Resource resource)
+    private void PropagateOutputs(
+        GraphNode.Resource resource,
+        bool syncDocumentPorts,
+        ref List<IDocumentPortValueSynchronizer>? pendingPorts,
+        ref List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues)
     {
         GraphNode node = resource.RequireOriginal();
         for (int itemIdx = 0; itemIdx < resource.Members.Length; itemIdx++)
@@ -511,9 +558,29 @@ public sealed class GraphSnapshot : IDisposable
                     });
                 }
 
-                if (conn is { OriginalConnection.Input.Value.Value: IEnginePropertyBackedInputPort inputNodePort })
+                if (conn is { OriginalConnection.Input.Value.Value: IEnginePropertyBackedInputPort inputNodePort and IInputPort inputPort })
                 {
-                    inputNodePort.CopyFrom(inputValue);
+                    if (inputPort.Property?.GetEngineProperty() is { } engineProperty)
+                    {
+                        _portOverrides.Set(engineProperty, inputValue);
+                    }
+
+                    if (syncDocumentPorts)
+                    {
+                        if (inputNodePort is IDocumentPortValueSynchronizer synchronizer)
+                        {
+                            if (synchronizer.QueueDocumentValue(inputValue))
+                            {
+                                (pendingPorts ??= []).Add(synchronizer);
+                            }
+                        }
+                        else
+                        {
+                            IItemValue snapshotValue = inputPort.CreateItemValue();
+                            snapshotValue.PropagateFrom(inputValue);
+                            (fallbackPortValues ??= []).Add((inputNodePort, snapshotValue));
+                        }
+                    }
                 }
             }
         }
@@ -567,9 +634,11 @@ public sealed class GraphSnapshot : IDisposable
 
     private readonly record struct EvaluatedConnectionStatus(ConnectionStatus Status, bool HasFailedPicture = false);
 
-    private void PostChangedStatuses()
+    private void PostDocumentUpdates(
+        List<IDocumentPortValueSynchronizer>? pendingPorts,
+        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues)
     {
-        List<(Connection, EvaluatedConnectionStatus)>? changed = null;
+        List<(Connection Connection, EvaluatedConnectionStatus Status)>? changed = null;
         for (int i = 0; i < _statuses.Length; i++)
         {
             EvaluatedConnectionStatus status = _statuses[i];
@@ -580,8 +649,87 @@ public sealed class GraphSnapshot : IDisposable
             (changed ??= []).Add((_connections[i].OriginalConnection, status));
         }
 
-        if (changed != null)
-            PostStatuses(changed);
+        bool hasPendingPorts = pendingPorts is { Count: > 0 };
+        bool hasFallbackPortValues = fallbackPortValues is { Count: > 0 };
+        if (changed == null && !hasPendingPorts && !hasFallbackPortValues)
+            return;
+
+        void Write()
+        {
+            if (changed != null)
+            {
+                foreach ((Connection connection, EvaluatedConnectionStatus status) in changed)
+                {
+                    // A connection removed meanwhile keeps the Disconnected that its removal set.
+                    if (connection.HierarchicalParent != null)
+                    {
+                        connection.HasFailedPicture = status.HasFailedPicture;
+                        connection.Status.Value = status.Status;
+                    }
+                }
+            }
+
+            if (hasPendingPorts)
+            {
+                foreach (IDocumentPortValueSynchronizer synchronizer in pendingPorts!)
+                {
+                    synchronizer.ApplyPendingDocumentValue();
+                }
+            }
+
+            if (hasFallbackPortValues)
+            {
+                foreach ((IEnginePropertyBackedInputPort port, IItemValue value) in fallbackPortValues!)
+                {
+                    try
+                    {
+                        port.CopyFrom(value);
+                    }
+                    finally
+                    {
+                        value.Dispose();
+                    }
+                }
+            }
+        }
+
+        if (PostToDocumentThread is { } post)
+        {
+            try
+            {
+                post(Write);
+            }
+            catch
+            {
+                CancelPendingDocumentUpdates(pendingPorts, fallbackPortValues);
+                throw;
+            }
+        }
+        else
+        {
+            Write();
+        }
+    }
+
+    private static void CancelPendingDocumentUpdates(
+        List<IDocumentPortValueSynchronizer>? pendingPorts,
+        List<(IEnginePropertyBackedInputPort Port, IItemValue Value)>? fallbackPortValues)
+    {
+        if (pendingPorts is not null)
+        {
+            foreach (IDocumentPortValueSynchronizer synchronizer in pendingPorts)
+            {
+                synchronizer.CancelPendingDocumentValue();
+            }
+        }
+
+        if (fallbackPortValues is not null)
+        {
+            foreach ((_, IItemValue value) in fallbackPortValues)
+            {
+                value.Dispose();
+            }
+        }
     }
 
     private static void PostStatuses(List<(Connection Connection, EvaluatedConnectionStatus Status)> statuses)
@@ -603,6 +751,186 @@ public sealed class GraphSnapshot : IDisposable
             post(Write);
         else
             Write();
+    }
+
+    private static void PostExpressionUpdates(List<IConnectionExpressionController> updates)
+    {
+        void Write()
+        {
+            foreach (IConnectionExpressionController controller in updates)
+            {
+                controller.SyncExpression();
+            }
+        }
+
+        if (PostToDocumentThread is { } post)
+            post(Write);
+        else
+            Write();
+    }
+
+    private sealed class NodePortValueOverrides : IPropertyValueOverride
+    {
+        private readonly Dictionary<IProperty, IItemValue> _values = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<IProperty> _suppressed = new(ReferenceEqualityComparer.Instance);
+        private IPropertyValueOverride? _parent;
+
+        public void Reset(IPropertyValueOverride? parent, HashSet<IProperty> suppressed)
+        {
+            _values.Clear();
+            _suppressed.Clear();
+            if (suppressed.Count > 0)
+            {
+                _suppressed.UnionWith(suppressed);
+            }
+
+            _parent = parent;
+        }
+
+        public void Set(IProperty property, IItemValue value) => _values[property] = value;
+
+        public void MergeFrom(NodePortValueOverrides child)
+        {
+            foreach (var (property, itemValue) in child._values)
+            {
+                _values[property] = itemValue;
+            }
+
+            if (child._suppressed.Count > 0)
+            {
+                _suppressed.UnionWith(child._suppressed);
+            }
+        }
+
+        public bool TryGetValue<T>(IProperty<T> property, out T value)
+        {
+            if (_values.TryGetValue(property, out IItemValue? itemValue))
+            {
+                if (itemValue is IReadOnlyItemValue<T> typed)
+                {
+                    value = typed.GetValue()!;
+                    return true;
+                }
+
+                if (itemValue.GetBoxed() is T boxed)
+                {
+                    value = boxed;
+                    return true;
+                }
+            }
+
+            if (_parent is not null)
+            {
+                return _parent.TryGetValue(property, out value);
+            }
+
+            value = default!;
+            return false;
+        }
+
+        public bool IsNodePortSuppressed(IProperty property)
+            => (_suppressed.Count > 0 && _suppressed.Contains(property))
+               || (_parent is not null && _parent.IsNodePortSuppressed(property));
+
+        public IPropertyValueOverride? Snapshot()
+        {
+            IPropertyValueOverride? parentSnapshot = _parent?.Snapshot();
+            if (_values.Count == 0 && _suppressed.Count == 0)
+                return parentSnapshot;
+
+            Dictionary<IProperty, object?>? values = null;
+            if (_values.Count > 0)
+            {
+                values = new Dictionary<IProperty, object?>(_values.Count, ReferenceEqualityComparer.Instance);
+                foreach (var (property, itemValue) in _values)
+                {
+                    values[property] = itemValue.GetBoxed();
+                }
+            }
+
+            HashSet<IProperty>? suppressed = _suppressed.Count > 0
+                ? new HashSet<IProperty>(_suppressed, ReferenceEqualityComparer.Instance)
+                : null;
+
+            return new ImmutablePropertyValueOverrides(values, suppressed, parentSnapshot);
+        }
+
+        public bool ContentEquals(IPropertyValueOverride? other) => ReferenceEquals(this, other);
+    }
+
+    private sealed class ImmutablePropertyValueOverrides(
+        Dictionary<IProperty, object?>? values,
+        HashSet<IProperty>? suppressed,
+        IPropertyValueOverride? parent) : IPropertyValueOverride
+    {
+        private readonly Dictionary<IProperty, object?>? _values = values;
+        private readonly HashSet<IProperty>? _suppressed = suppressed;
+        private readonly IPropertyValueOverride? _parent = parent;
+
+        public bool TryGetValue<T>(IProperty<T> property, out T value)
+        {
+            if (_values is not null && _values.TryGetValue(property, out object? raw))
+            {
+                if (raw is T typed)
+                {
+                    value = typed;
+                    return true;
+                }
+
+                if (raw is null && default(T) is null)
+                {
+                    value = default!;
+                    return true;
+                }
+            }
+
+            if (_parent is not null)
+            {
+                return _parent.TryGetValue(property, out value);
+            }
+
+            value = default!;
+            return false;
+        }
+
+        public bool IsNodePortSuppressed(IProperty property)
+            => (_suppressed is not null && _suppressed.Contains(property))
+               || (_parent is not null && _parent.IsNodePortSuppressed(property));
+
+        public IPropertyValueOverride Snapshot() => this;
+
+        public bool ContentEquals(IPropertyValueOverride? other)
+        {
+            if (ReferenceEquals(this, other)) return true;
+            if (other is not ImmutablePropertyValueOverrides that) return false;
+
+            int thisValueCount = _values?.Count ?? 0;
+            int thatValueCount = that._values?.Count ?? 0;
+            if (thisValueCount != thatValueCount) return false;
+
+            int thisSuppressedCount = _suppressed?.Count ?? 0;
+            int thatSuppressedCount = that._suppressed?.Count ?? 0;
+            if (thisSuppressedCount != thatSuppressedCount) return false;
+
+            if (!IPropertyValueOverride.AreEquivalent(_parent, that._parent)) return false;
+
+            if (_values is not null)
+            {
+                foreach (var (property, val) in _values)
+                {
+                    if (!that._values!.TryGetValue(property, out object? otherVal)
+                        || !EqualityComparer<object?>.Default.Equals(val, otherVal))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            if (_suppressed is not null && !_suppressed.SetEquals(that._suppressed!))
+                return false;
+
+            return true;
+        }
     }
 
     private static void DisposeItemValues(IItemValue[] itemValues, int count, ref ExceptionDispatchInfo? failure)
@@ -639,6 +967,8 @@ public sealed class GraphSnapshot : IDisposable
         _outputConnectionMap.Clear();
         _connectedInputs.Clear();
         _inputConnectionMap.Clear();
+        _suppressedProperties.Clear();
+        _portOverrides.Reset(null, _suppressedProperties);
         OutputPicture[] outputPictures = [.. _outputPictures.Values];
         _outputPictures.Clear();
 

@@ -118,7 +118,26 @@ public class SimpleProperty<T>(T defaultValue, IValidator<T>? validator = null)
 
     public T Evaluate(EvaluationContext context)
     {
-        if (Volatile.Read(ref _expressionState) is { } expressionState
+        ExpressionEvaluationState<T>? expressionState = Volatile.Read(ref _expressionState);
+        if (context.PropertyOverrides is { } overrides && overrides.TryGetValue(this, out T overrideValue))
+        {
+            if (expressionState is not null)
+            {
+                if (expressionState.TryAcceptValue(this, _owner, _name, overrideValue,
+                        static (property, result) => property.ValidateAndCoerce(result), out T accepted))
+                {
+                    return accepted;
+                }
+            }
+            else if (ExpressionEvaluationState<T>.IsFinite(overrideValue))
+            {
+                return ValidateAndCoerce(overrideValue);
+            }
+
+            return _currentValue;
+        }
+
+        if (expressionState is not null
             && expressionState.TryEvaluate(this, context, _owner, _name, ref _propertyLookup,
                 static (property, result) => property.ValidateAndCoerce(result), out T value))
         {

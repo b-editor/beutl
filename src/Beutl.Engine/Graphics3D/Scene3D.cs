@@ -273,7 +273,7 @@ public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
             }
 
             DisableResourceShare = context.DisableResourceShare;
-            Conditions = context.Conditions;
+            Conditions = context.Conditions.Snapshot();
 
             // Consume lights and objects from flow
             using var consumedLights = new PooledList<Light3D.Resource>();
