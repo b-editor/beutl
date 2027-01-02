@@ -168,7 +168,8 @@
         <GridSplitter Grid.RowSpan="2"
                       Grid.Column="1" />
 
-        <view:GraphEditorView Grid.Column="2"
+        <view:GraphEditorView x:Name="GraphView"
+                              Grid.Column="2"
                               DataContext="{Binding SelectedAnimation.Value}"
                               IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
     </Grid>

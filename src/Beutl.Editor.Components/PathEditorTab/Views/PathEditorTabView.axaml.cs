@@ -20,7 +20,7 @@ using BtlPoint = Beutl.Graphics.Point;
 
 namespace Beutl.Editor.Components.PathEditorTab.Views;
 
-public partial class PathEditorTabView : PathEditorViewBase
+public partial class PathEditorTabView : PathEditorViewBase, ICommandTargetView
 {
     private readonly Flyout _pointSettingsFlyout = new() { Placement = PlacementMode.Center };
     private readonly ScrollViewer _pointSettingsScroll = new();
@@ -30,6 +30,7 @@ public partial class PathEditorTabView : PathEditorViewBase
     private IDisposable? _strokeBindingRevoker;
     private IDisposable? _fillBindingRevoker;
 
+    object ICommandTargetView.CommandTarget => Interaction;
 
     public PathEditorTabView()
     {

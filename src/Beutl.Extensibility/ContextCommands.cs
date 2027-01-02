@@ -106,6 +106,9 @@ public class ContextCommandDefinition(
     // Set on a command that asks for its argument in the palette, so a key cannot run it.
     internal bool IsPaletteOnly { get; init; }
 
+    // Set on a command that only makes sense as a key, such as one that acts while it is held, so the palette does not list it.
+    internal bool IsKeyOnly { get; init; }
+
     // A key always has a context, and this class itself runs ExecuteAsync only without one.
     internal bool RunsFromKeys
         => !IsPaletteOnly && (ExecuteAsync is null || GetType() != typeof(ContextCommandDefinition));

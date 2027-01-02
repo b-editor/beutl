@@ -134,7 +134,7 @@ public sealed class CommandPaletteService
             }
 
             ContextCommandDefinition definition = entry.Definition;
-            if (!definition.HasHandler)
+            if (!definition.HasHandler || definition.IsKeyOnly)
             {
                 continue;
             }
@@ -167,6 +167,16 @@ public sealed class CommandPaletteService
                 }
 
                 continue;
+            }
+
+            // A command for a part of the tab's view cannot run on the tab's context.
+            if (definition.KeyboardContextType is { } contextType && !contextType.IsInstanceOfType(context))
+            {
+                context = _handlerProvider.ResolveView(entry.ExtensionType);
+                if (!contextType.IsInstanceOfType(context))
+                {
+                    continue;
+                }
             }
 
             Extension? owner = FindExtension(entry.ExtensionType);
