@@ -147,6 +147,12 @@ Se l'URL sembra sospetto, si consiglia di non aprirlo.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Aggiornamento automatico delle estensioni completato</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Aggiornamenti delle estensioni pronti</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Riavvia Beutl per applicare gli aggiornamenti delle estensioni scaricati ({0}). Altrimenti verranno applicati al prossimo avvio.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>'{0}' è stato disinstallato correttamente.</value>
   </data>
