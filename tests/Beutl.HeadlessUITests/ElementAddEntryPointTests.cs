@@ -524,6 +524,44 @@ public class ElementAddEntryPointTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task AddingWithoutAChosenLayer_SkipsLockedLayersAndGroups()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-skips-locked");
+        Scene scene = editor.Scene;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsLocked = { Value = true } });
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsLocked = { Value = true } });
+        }
+
+        await ScenePanelHelper.Show(editor)!.AddTextAsync();
+        HeadlessTestHelpers.Settle();
+        Element text = scene.Children.Single();
+        Assert.That(text.ZIndex.Value, Is.EqualTo(1));
+
+        ElementPropertyTabViewModel tab = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.DisplayedElement.Value == text);
+        await tab.AddElementAsync(typeof(RectShape), null);
+        HeadlessTestHelpers.Settle();
+        Assert.That(scene.Children.Single(element => element != text).ZIndex.Value, Is.EqualTo(3));
+
+        await ElementAdding.AddAsync(editor, LibraryElementDescription.Create(typeof(DrawableGroup), text.Start.Value, text.Length.Value, 4));
+        Element group = scene.Children.Single(element => element.ZIndex.Value == 4);
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            group.Objects.OfType<PortalObject>().Single().Count.Value = 2;
+            group.IsLocked.Value = true;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PlayheadPlacement.Find(editor, scene).Layer, Is.EqualTo(7));
+            Assert.That(PlayheadPlacement.FindLayer(scene, text.Range), Is.EqualTo(7));
+        });
+    }
+
     [Test]
     public void A_refused_paste_says_why()
     {
