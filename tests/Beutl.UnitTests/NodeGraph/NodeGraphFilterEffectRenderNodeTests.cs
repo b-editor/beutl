@@ -30,6 +30,33 @@ public class NodeGraphFilterEffectRenderNodeTests
 {
     private static readonly Rect s_effectSourceBounds = new(24, 24, 64, 40);
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void DelayAnimationNode_PropagatesWiredChildEffectOverrides(bool isolated)
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var context = new CompositionContext(MediaTime.FromSeconds(1)) { DisableResourceShare = isolated };
+            var delay = new FilterEffectNode<DelayAnimationEffect>();
+            NodeGraphFilterEffect graph = BuildEffectGraph(delay);
+            GraphModel model = graph.Model.Value!;
+            var child = new FactoryNode<OpacityEffect>();
+            model.Nodes.Add(child);
+            model.Connect(child.NamedInput("Opacity"), NodeGraphTestHelpers.Source(model, 40f));
+            model.Connect(delay.NamedInput("Effect"), child.Items.OfType<IOutputPort>().Single());
+
+            var direct = new DelayAnimationEffect
+            {
+                Effect = { Value = new OpacityEffect { Opacity = { Value = 40f } } },
+            };
+
+            using var expected = RasterizeEffect(direct, context);
+            using var actual = RasterizeEffect(graph, context);
+            AssertRasterizationMatches(expected, actual, "opacity");
+        });
+    }
+
     [Test]
     public void BloomNode_MatchesDirectEffect()
     {

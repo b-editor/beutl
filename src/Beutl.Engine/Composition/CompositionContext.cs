@@ -165,6 +165,17 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
         }
     }
 
+    // A condition, so that nested scenes, time samples, delayed effects, and 3D render nodes automatically inherit it.
+    internal override IPropertyValueOverride? PropertyOverrides
+    {
+        get => Conditions.PropertyOverrides;
+        set
+        {
+            if (!ReferenceEquals(Conditions.PropertyOverrides, value))
+                Conditions = Conditions with { PropertyOverrides = value };
+        }
+    }
+
     /// <inheritdoc cref="CompositionConditions.FrameRate"/>
     public Rational FrameRate
     {
@@ -207,6 +218,29 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
         set => Conditions = Conditions with { EvaluationServices = value };
     }
 
+    /// <summary>Copies ambient evaluation settings from <paramref name="source"/> onto this context.</summary>
+    internal void InheritFrom(CompositionContext source)
+    {
+        Time = source.Time;
+        DisplayTime = source.DisplayTime;
+        DisableResourceShare = source.DisableResourceShare;
+        Conditions = source.Conditions;
+        StandInTimeOffset = source.StandInTimeOffset;
+    }
+
+    /// <summary>
+    /// Creates a clean derived <see cref="CompositionContext"/> at <paramref name="time"/> carrying this context's
+    /// ambient settings (resource-sharing policy and output conditions, including property overrides).
+    /// </summary>
+    internal CompositionContext Derive(MediaTime time, bool? disableResourceShare = null, bool snapshotOverrides = false)
+    {
+        return new CompositionContext(time)
+        {
+            DisableResourceShare = disableResourceShare ?? DisableResourceShare,
+            Conditions = snapshotOverrides ? Conditions.Snapshot() : Conditions,
+        };
+    }
+
     /// <summary>Captures an independent evaluation clock while preserving this context's services and policies.</summary>
     /// <remarks>The captured context belongs to the current render request; it must not outlive its services.</remarks>
     public virtual CompositionContext WithTime(MediaTime time)
@@ -214,6 +248,7 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
         var result = (CompositionContext)MemberwiseClone();
         result.Time = time;
         result.DisableResourceShare = true;
+        result.Conditions = Conditions.Snapshot();
         result.Flow = null;
         result.FlowOwner = null;
         result.ReplayedFlow = null;

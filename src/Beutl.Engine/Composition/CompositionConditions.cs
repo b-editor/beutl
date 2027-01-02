@@ -75,6 +75,19 @@ public sealed record CompositionConditions
     // What stands in for objects of the evaluated scene, where expressions refer to them.
     internal ObjectSubstitution? Substitution { get; init; }
 
+    // Per-evaluation property value overrides supplied by an evaluator (such as GraphSnapshot).
+    internal IPropertyValueOverride? PropertyOverrides { get; init; }
+
+    // Freezes any mutable overrides so this conditions record can safely outlive the current evaluation.
+    internal CompositionConditions Snapshot()
+    {
+        if (PropertyOverrides is null) return this;
+        IPropertyValueOverride? frozen = PropertyOverrides.Snapshot();
+        return ReferenceEquals(frozen, PropertyOverrides)
+            ? this
+            : this with { PropertyOverrides = frozen };
+    }
+
     /// <summary>Filter effects that leave out their per-pixel color stages in this evaluation.</summary>
     /// <remarks>
     /// An editor reads the colors an effect receives from a frame where the effects after it change no colors, while

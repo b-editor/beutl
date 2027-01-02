@@ -19,12 +19,26 @@ public interface IEnginePropertyBackedInputPort
 
 internal interface IConnectionExpressionController
 {
-    void UpdateExpression(bool enabled);
+    bool NeedsExpressionUpdate(bool enabled);
+
+    void SyncExpression();
 }
 
-public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController
+internal interface IDocumentPortValueSynchronizer
 {
+    bool QueueDocumentValue(IItemValue itemValue);
+
+    void ApplyPendingDocumentValue();
+
+    void CancelPendingDocumentValue();
+}
+
+public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController, IDocumentPortValueSynchronizer
+{
+    private readonly Lock _pendingValueLock = new();
     private IProperty<T>? _property;
+    private bool _hasPendingValue;
+    private T? _pendingValue;
 
     protected EnginePropertyBackedInputPort()
     {
@@ -75,6 +89,7 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
             }
         }
 
+        ClearPendingDocumentValue();
         _property = null;
         Property = null;
     }
@@ -99,38 +114,144 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
         // be recorded separately from the connection (or replayed on a replaced object). The user's
         // expression rides along in the port expression, so undoing the connection gives it back.
         using var suppression = HistoryReplay.Enter();
-        if (!Connection.Value.IsNull && property.Expression is not NodePortExpression<T>)
-            property.Expression = new NodePortExpression<T> { Replaced = property.Expression };
-        else if (Connection.Value.IsNull && property.Expression is NodePortExpression<T> expression && !HasOtherConnectedInput())
+        if (!Connection.Value.IsNull)
+        {
+            if (property.Expression is not NodePortExpression<T> exp)
+            {
+                exp = new NodePortExpression<T> { Replaced = property.Expression };
+                ApplyPendingValueTo(exp);
+                property.Expression = exp;
+            }
+            else
+            {
+                ApplyPendingValueTo(exp);
+            }
+        }
+        else if (property.Expression is NodePortExpression<T> expression && !HasOtherConnectedInput())
+        {
             property.Expression = expression.Replaced;
+        }
     }
 
-    void IConnectionExpressionController.UpdateExpression(bool enabled)
+    private void ApplyPendingValueTo(NodePortExpression<T> exp)
     {
+        lock (_pendingValueLock)
+        {
+            if (!_hasPendingValue) return;
+            T? value = _pendingValue;
+            _pendingValue = default;
+            _hasPendingValue = false;
+            exp.Value = value;
+        }
+    }
+
+    bool IConnectionExpressionController.NeedsExpressionUpdate(bool enabled)
+    {
+        if (_property is not IExpressionProperty<T> property) return false;
+        if (enabled)
+        {
+            if (!Connection.Value.IsNull) return property.Expression is not NodePortExpression<T>;
+            return property.Expression is NodePortExpression<T> && !HasOtherConnectedInput();
+        }
+
+        return property.Expression is NodePortExpression<T> && !HasOtherConnectedInput(acceptedOnly: true);
+    }
+
+    void IConnectionExpressionController.SyncExpression()
+    {
+        // Re-check acceptance live on the document thread so a stale callback queued before recovery
+        // never tears down an expression that is now valid again.
+        bool enabled = this.FindHierarchicalParent<GraphNode>() is { } node && node.CanConnectInput(this);
         if (enabled)
         {
             UpdateExpression();
         }
-        else if (_property is IExpressionProperty<T> { Expression: NodePortExpression<T> expression } property
-                 && !HasOtherConnectedInput(acceptedOnly: true))
+        else
         {
-            using var suppression = HistoryReplay.Enter();
-            property.Expression = expression.Replaced;
+            ClearPendingDocumentValue();
+            if (_property is IExpressionProperty<T> { Expression: NodePortExpression<T> expression } property
+                && !HasOtherConnectedInput(acceptedOnly: true))
+            {
+                using var suppression = HistoryReplay.Enter();
+                property.Expression = expression.Replaced;
+            }
         }
     }
+
+    private void ClearPendingDocumentValue()
+    {
+        lock (_pendingValueLock)
+        {
+            _pendingValue = default;
+            _hasPendingValue = false;
+        }
+    }
+
+    bool IDocumentPortValueSynchronizer.QueueDocumentValue(IItemValue itemValue)
+    {
+        if (itemValue is not ItemValue<T> typed) return false;
+
+        lock (_pendingValueLock)
+        {
+            if (Connection.Value.IsNull || _property is not IExpressionProperty<T> property)
+                return false;
+
+            if (_hasPendingValue)
+            {
+                // A document-thread callback is already queued for this port; overwrite the pending slot
+                // so that the callback applies the latest evaluation (e.g. 10 -> 20 -> 10 leaves 10).
+                _pendingValue = typed.Value;
+                return false;
+            }
+
+            if (property.Expression is NodePortExpression<T> exp
+                && EqualityComparer<T>.Default.Equals(exp.Value, typed.Value))
+            {
+                return false;
+            }
+
+            _pendingValue = typed.Value;
+            _hasPendingValue = true;
+            return true;
+        }
+    }
+
+    void IDocumentPortValueSynchronizer.ApplyPendingDocumentValue()
+    {
+        lock (_pendingValueLock)
+        {
+            if (!_hasPendingValue) return;
+            T? value = _pendingValue;
+            _pendingValue = default;
+            _hasPendingValue = false;
+
+            if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+            {
+                exp.Value = value;
+            }
+        }
+    }
+
+    void IDocumentPortValueSynchronizer.CancelPendingDocumentValue() => ClearPendingDocumentValue();
 
     public void CopyFrom(IItemValue itemValue)
     {
         if (itemValue is not ItemValue<T> typed) return;
-        if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+        lock (_pendingValueLock)
         {
-            exp.Value = typed.Value;
+            _pendingValue = default;
+            _hasPendingValue = false;
+            if (!Connection.Value.IsNull && _property is IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+            {
+                exp.Value = typed.Value;
+            }
         }
     }
 
     private protected override void OnConnectionChanged()
     {
         base.OnConnectionChanged();
+        ClearPendingDocumentValue();
         UpdateExpression();
     }
 }
@@ -169,6 +290,28 @@ public class NodePortExpression<T> : IReplacingExpression<T>, INodePortExpressio
 
     public T Evaluate(ExpressionContext context)
     {
+        if (context.PropertyOverrides is { } overrides)
+        {
+            if (context.CurrentProperty is IProperty<T> currentProperty
+                && overrides.TryGetValue(currentProperty, out T overrideValue))
+            {
+                return overrideValue;
+            }
+
+            if (overrides.IsNodePortSuppressed(context.CurrentProperty))
+            {
+                if (Replaced is { } replaced)
+                {
+                    return replaced.Evaluate(context);
+                }
+
+                if (context.CurrentProperty is IProperty<T> fallbackProperty)
+                {
+                    return fallbackProperty.Value;
+                }
+            }
+        }
+
         return Value!;
     }
 

@@ -142,6 +142,64 @@ public class SimplePropertyTests
         Assert.That(animatable.Value, Is.EqualTo(7));
         Assert.That(animatable.IsValueSet, Is.False);
     }
+
+    [Test]
+    public void Evaluate_NonFiniteOverride_FallsBackAndReportsError(
+        [Values(float.NaN, float.PositiveInfinity, float.NegativeInfinity)] float invalidValue,
+        [Values] bool withExpression)
+    {
+        var range = new System.ComponentModel.DataAnnotations.RangeAttribute(0f, 100f);
+        var property = new SimpleProperty<float>(7f);
+        property.SetAttributes("Value", [range]);
+        property.SetValidator(property.CreateValidator([range]));
+        property.Value = 42f;
+        if (withExpression)
+        {
+            property.Expression = Expression.Create<float>("5");
+        }
+
+        var overrideProvider = new SinglePropertyOverride<float>(property, invalidValue);
+        var context = new EvaluationContext(MediaTime.Zero) { PropertyOverrides = overrideProvider };
+
+        float result = property.Evaluate(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(42f));
+            Assert.That(property.ExpressionError, withExpression ? Does.Contain("finite number") : Is.Null);
+        });
+
+        overrideProvider.Value = 15f;
+        Assert.Multiple(() =>
+        {
+            Assert.That(property.Evaluate(context), Is.EqualTo(15f));
+            Assert.That(property.ExpressionError, Is.Null);
+        });
+    }
+
+    private sealed class SinglePropertyOverride<T>(IProperty<T> target, T value) : IPropertyValueOverride
+    {
+        public T Value { get; set; } = value;
+
+        public bool TryGetValue<TValue>(IProperty<TValue> property, out TValue value)
+        {
+            if (ReferenceEquals(property, target) && Value is TValue typed)
+            {
+                value = typed;
+                return true;
+            }
+
+            value = default!;
+            return false;
+        }
+
+        public bool IsNodePortSuppressed(IProperty property) => false;
+
+        public IPropertyValueOverride Snapshot() => new SinglePropertyOverride<T>(target, Value);
+
+        public bool ContentEquals(IPropertyValueOverride? other)
+            => other is SinglePropertyOverride<T> that && EqualityComparer<T>.Default.Equals(Value, that.Value);
+    }
 }
 
 public partial class TestEngineObjectForProperty : EngineObject

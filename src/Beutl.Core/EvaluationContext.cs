@@ -1,11 +1,30 @@
 ﻿namespace Beutl;
 
+// Per-evaluation property value overrides supplied by an evaluator (such as GraphSnapshot) so concurrent
+// evaluations never mutate shared document expressions.
+internal interface IPropertyValueOverride
+{
+    bool TryGetValue<T>(IProperty<T> property, out T value);
+
+    bool IsNodePortSuppressed(IProperty property);
+
+    // Returns an immutable snapshot safe to retain past the current evaluation, or null when empty.
+    IPropertyValueOverride? Snapshot();
+
+    bool ContentEquals(IPropertyValueOverride? other);
+
+    static bool AreEquivalent(IPropertyValueOverride? left, IPropertyValueOverride? right)
+        => ReferenceEquals(left, right) || (left is not null && left.ContentEquals(right));
+}
+
 // The time a property or an expression is evaluated at. CompositionContext and ExpressionContext add the rest.
 public class EvaluationContext(MediaTime time)
 {
     public MediaTime Time { get; set; } = time;
 
     internal virtual ObjectSubstitution? Substitution { get; set; }
+
+    internal virtual IPropertyValueOverride? PropertyOverrides { get; set; }
 
     // The clock and substitution of the stand-in that gave each object read during an expression, by reference.
     private Dictionary<object, StandInClock>? _standInClocks;

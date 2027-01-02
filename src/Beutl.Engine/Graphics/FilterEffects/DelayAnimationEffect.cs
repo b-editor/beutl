@@ -296,13 +296,14 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
                 host?.Start ?? MediaTime.Zero,
                 context.ContinuesBeforeStart);
             _disableResourceShare = context.DisableResourceShare;
-            _conditions = context.Conditions;
+            CompositionConditions snapshotConditions = context.Conditions.Snapshot();
+            _conditions = snapshotConditions;
             _childGlobalTime = effectClock?.Time ?? context.Time;
             // A delayed copy is as far from the enclosing scene's clock as the effect it copies.
             _childStandInTimeOffset = (context.StandInTimeOffset ?? MediaTime.Zero) + (_childGlobalTime - context.Time);
             _childConditions = effectClock is { } clock
-                ? context.Conditions with { Substitution = clock.Substitution }
-                : context.Conditions;
+                ? snapshotConditions with { Substitution = clock.Substitution }
+                : snapshotConditions;
             _fontRevision = context.Fonts?.Revision ?? 0;
 
             // Catalog and proxy changes must invalidate the cached delayed targets.
@@ -311,6 +312,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
                 || !ReferenceEquals(oldConditions.Fonts, _conditions.Fonts)
                 || !ReferenceEquals(oldConditions.Decoders, _conditions.Decoders)
                 || !ObjectSubstitution.AreEquivalent(oldChildConditions.Substitution, _childConditions.Substitution)
+                || !IPropertyValueOverride.AreEquivalent(oldChildConditions.PropertyOverrides, _childConditions.PropertyOverrides)
                 || oldFontRevision != _fontRevision;
             if (!versionBumped && (oldClock != _clock || oldChildTime != _childGlobalTime || selectionChanged))
             {
