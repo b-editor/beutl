@@ -1,10 +1,13 @@
-﻿using Beutl.Api.Clients;
+﻿using System.Net.Http.Headers;
+using Beutl.Api.Clients;
 
 namespace Beutl.Api;
 
 // Wrap the supplied client so existing transports, test handlers and streaming behavior are retained.
 internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse?> currentAuthentication, Uri origin) : HttpMessageHandler
 {
+    private readonly string _originAuthority = origin.GetLeftPart(UriPartial.Authority);
+
     internal static readonly HttpRequestOptionsKey<string> ProofKey = new("Beutl.DPoP.PrivateKey");
     internal static readonly HttpRequestOptionsKey<bool> TokenRequest = new("Beutl.OAuth.TokenRequest");
     private static readonly AsyncLocal<AuthResponse?> s_requestAuthentication = new();
@@ -48,22 +51,45 @@ internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse
         {
             bool tokenRequest = request.Options.TryGetValue(TokenRequest, out bool value) && value;
             request.Options.TryGetValue(ProofKey, out string? privateKey);
+            if (tokenRequest)
+            {
+                forwarded.Headers.Authorization = null;
+            }
+            else if (forwarded.Headers.Authorization is null
+                     && request.RequestUri is { IsAbsoluteUri: true } requestUri
+                     && string.Equals(requestUri.GetLeftPart(UriPartial.Authority), _originAuthority, StringComparison.Ordinal))
+            {
+                AuthResponse? auth = s_requestAuthentication.Value ?? currentAuthentication();
+                if (auth is not null)
+                {
+                    forwarded.Headers.Authorization = new AuthenticationHeaderValue(auth.AuthorizationScheme, auth.Token);
+                    privateKey ??= auth.DpopPrivateKey;
+                }
+            }
+
             var authorization = forwarded.Headers.Authorization;
             if (!tokenRequest && authorization?.Scheme.Equals("DPoP", StringComparison.OrdinalIgnoreCase) == true)
             {
-                // Keep the key captured with the request's token across a concurrent refresh.
-                AuthResponse? auth = s_requestAuthentication.Value;
-                if (auth?.Token != authorization.Parameter) auth = currentAuthentication();
-                if (auth is not null && auth.Token == authorization.Parameter)
-                    privateKey ??= auth.DpopPrivateKey;
+                if (privateKey is null)
+                {
+                    // Keep the key captured with the request's token across a concurrent refresh.
+                    AuthResponse? auth = s_requestAuthentication.Value;
+                    if (auth?.Token != authorization.Parameter) auth = currentAuthentication();
+                    if (auth is not null && auth.Token == authorization.Parameter)
+                        privateKey = auth.DpopPrivateKey;
+                }
+
                 if (privateKey is null) throw new InvalidOperationException("The device key for this token is unavailable.");
             }
             if (privateKey is not null)
             {
                 Uri uri = request.RequestUri ?? throw new InvalidOperationException("Missing request URI.");
-                if (uri.GetLeftPart(UriPartial.Authority) != origin.GetLeftPart(UriPartial.Authority))
+                if (!uri.IsAbsoluteUri
+                    || !string.Equals(uri.GetLeftPart(UriPartial.Authority), _originAuthority, StringComparison.Ordinal))
+                {
                     throw new InvalidOperationException("Device credentials cannot be sent to another server.");
-                if (tokenRequest) forwarded.Headers.Authorization = null;
+                }
+
                 forwarded.Headers.Remove("DPoP");
                 string proof = await NativeProofKey.SignAsync(privateKey, request.Method, uri,
                     tokenRequest ? null : authorization?.Parameter, cancellationToken).ConfigureAwait(false);

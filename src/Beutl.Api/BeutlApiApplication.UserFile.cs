@@ -62,7 +62,6 @@ public partial class BeutlApiApplication
             if (savedTime != writeTime)
             {
                 user.CommitAuthenticationState(saved, savedTime);
-                SetAuthorization(saved);
             }
 
             _persistAuthenticatedUser(user);

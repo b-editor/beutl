@@ -124,7 +124,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
 
         httpClient.BaseAddress = new Uri(BaseUrl);
         _httpClient = new HttpClient(new NativeProofHandler(httpClient,
-            () => _authenticatedUser.Value?.GetAuthenticationState().Response, new Uri(BaseUrl)))
+            () => _disposed ? null : _authenticatedUser.Value?.GetAuthenticationState().Response, new Uri(BaseUrl)))
         {
             Timeout = httpClient.Timeout,
         };
@@ -344,7 +344,6 @@ public partial class BeutlApiApplication : IAsyncDisposable
             _authenticationSessionCts = null;
             _authenticationGeneration++;
             _authenticationAttemptVersion++;
-            ClearAuthorization();
         }
 
         try

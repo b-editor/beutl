@@ -1,7 +1,11 @@
-﻿using System.Net;
+﻿using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Beutl.Api;
+using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.UnitTests.TestInfrastructure;
@@ -346,21 +350,37 @@ public sealed class BeutlApiApplicationTests
     [Test]
     public async Task SignOut_ForgetsTheUserAndDeletesTheSavedSignIn()
     {
-        using var httpClient = new HttpClient();
+        var handler = new CapturingHandler();
+        using var httpClient = new HttpClient(handler);
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         ApiTestAuthentication.SignIn(app, "test-user", "token");
         string userFile = IsolatedUserFile();
         try
         {
             File.WriteAllText(userFile, """{"token":"token"}""");
-            Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Not.Null);
+            using (HttpResponseMessage signedInResponse = await app.HttpClient.GetAsync("/api/v3/account/library"))
+            {
+                Assert.That(signedInResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(handler.LastAuthorization?.ToString(), Is.EqualTo("Bearer token"));
+            }
 
             app.SignOut();
+
+            using (HttpResponseMessage signedOutResponse = await app.HttpClient.GetAsync("/api/v3/account/library"))
+            {
+                Assert.That(signedOutResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(app.AuthenticatedUser.Value, Is.Null);
                 Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(handler.LastAuthorization, Is.Null);
                 Assert.That(File.Exists(userFile), Is.False);
             }
         }
@@ -373,7 +393,8 @@ public sealed class BeutlApiApplicationTests
     [Test]
     public async Task SignOut_KeepingTheFile_ForgetsTheUserAndLeavesTheSavedSignInAsItWas()
     {
-        using var httpClient = new HttpClient();
+        var handler = new CapturingHandler();
+        using var httpClient = new HttpClient(handler);
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         ApiTestAuthentication.SignIn(app, "test-user", "token");
         string userFile = IsolatedUserFile();
@@ -381,14 +402,29 @@ public sealed class BeutlApiApplicationTests
         try
         {
             File.WriteAllText(userFile, saved);
-            Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Not.Null);
+            using (HttpResponseMessage signedInResponse = await app.HttpClient.GetAsync("/api/v3/account/library"))
+            {
+                Assert.That(signedInResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(handler.LastAuthorization?.ToString(), Is.EqualTo("Bearer token"));
+            }
 
             app.SignOut(deleteFile: false);
+
+            using (HttpResponseMessage signedOutResponse = await app.HttpClient.GetAsync("/api/v3/account/library"))
+            {
+                Assert.That(signedOutResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(app.AuthenticatedUser.Value, Is.Null);
                 Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+                Assert.That(handler.LastAuthorization, Is.Null);
                 Assert.That(File.Exists(userFile), Is.True);
             }
 
@@ -397,6 +433,316 @@ public sealed class BeutlApiApplicationTests
         finally
         {
             File.Delete(userFile);
+        }
+    }
+
+    [Test]
+    public async Task HttpClient_AttachesAuthorizationPerRequestWithoutMutatingDefaultsOrLeakingCrossOrigin()
+    {
+        var handler = new CapturingHandler();
+        using var httpClient = new HttpClient(handler);
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig());
+
+        string dpopKey = NativeProofKey.Create();
+        var dpopAuth = new AuthResponse
+        {
+            Token = "dpop-token",
+            RefreshToken = "dpop-refresh",
+            Expiration = DateTime.UtcNow.AddHours(1),
+            DpopPrivateKey = dpopKey,
+        };
+        ApiTestAuthentication.SignIn(app, new AuthenticatedUser(
+            new Profile(ApiTestAuthentication.CreateProfileResponse("dpop-user"), app),
+            dpopAuth,
+            app,
+            DateTime.UtcNow));
+
+        // Same-origin implicit authorization attaches DPoP header and proof without mutating DefaultRequestHeaders.
+        using (await app.HttpClient.GetAsync("/api/v3/account/library"))
+        {
+        }
+
+        AuthenticationHeaderValue? sameOriginAuth = handler.LastAuthorization;
+        string? sameOriginProof = handler.LastDpopProof;
+
+        // Foreign-origin request receives neither Authorization nor DPoP proof.
+        using (await app.HttpClient.GetAsync("https://other.test/private"))
+        {
+        }
+
+        AuthenticationHeaderValue? foreignOriginAuth = handler.LastAuthorization;
+        string? foreignOriginProof = handler.LastDpopProof;
+
+        // Explicit Authorization header takes precedence over active user authentication.
+        using (var explicitRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v3/account/library"))
+        {
+            explicitRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "explicit-token");
+            using (await app.HttpClient.SendAsync(explicitRequest))
+            {
+            }
+        }
+
+        AuthenticationHeaderValue? explicitAuth = handler.LastAuthorization;
+        string? explicitProof = handler.LastDpopProof;
+
+        // Request-scoped authentication takes precedence over current user when the request has no explicit header.
+        var scopedAuth = new AuthResponse
+        {
+            Token = "scoped-token",
+            RefreshToken = "scoped-refresh",
+            Expiration = DateTime.UtcNow.AddHours(1),
+        };
+        using (NativeProofHandler.EnterAuthenticationScope(scopedAuth))
+        {
+            using (await app.HttpClient.GetAsync("/api/v3/account/library"))
+            {
+            }
+        }
+
+        AuthenticationHeaderValue? scopedRequestAuth = handler.LastAuthorization;
+        string? scopedRequestProof = handler.LastDpopProof;
+
+        // Token requests strip any explicit Authorization header and do not attach current authentication.
+        using (var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/oauth2/token"))
+        {
+            tokenRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "stale-token");
+            tokenRequest.Options.Set(NativeProofHandler.TokenRequest, true);
+            using (await app.HttpClient.SendAsync(tokenRequest))
+            {
+            }
+        }
+
+        AuthenticationHeaderValue? tokenRequestAuth = handler.LastAuthorization;
+        string? tokenRequestProof = handler.LastDpopProof;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+            Assert.That(sameOriginAuth?.ToString(), Is.EqualTo("DPoP dpop-token"));
+            Assert.That(sameOriginProof, Is.Not.Null.And.Not.Empty);
+            Assert.That(foreignOriginAuth, Is.Null);
+            Assert.That(foreignOriginProof, Is.Null);
+            Assert.That(explicitAuth?.ToString(), Is.EqualTo("Bearer explicit-token"));
+            Assert.That(explicitProof, Is.Null);
+            Assert.That(scopedRequestAuth?.ToString(), Is.EqualTo("Bearer scoped-token"));
+            Assert.That(scopedRequestProof, Is.Null);
+            Assert.That(tokenRequestAuth, Is.Null);
+            Assert.That(tokenRequestProof, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ConcurrentAuthenticationUpdatesAndHttpRequests_AreThreadSafeAndNeverLeakCrossOrigin()
+    {
+        var tokenThumbprints = new ConcurrentDictionary<string, string>();
+        var errors = new ConcurrentQueue<string>();
+        int sameOriginBearerCount = 0;
+        int sameOriginDpopCount = 0;
+        int sameOriginAnonymousCount = 0;
+        int foreignOriginCount = 0;
+        int tokenRefreshCount = 0;
+        string apiAuthority = new Uri(BeutlApiApplication.BaseUrl).GetLeftPart(UriPartial.Authority);
+        string keyA = NativeProofKey.Create();
+        string keyB = NativeProofKey.Create();
+        string thumbprintA = NativeProofKey.Thumbprint(keyA);
+        string thumbprintB = NativeProofKey.Thumbprint(keyB);
+
+        var handler = new DelegateHandler(request =>
+        {
+            Uri uri = request.RequestUri!;
+            AuthenticationHeaderValue? auth = request.Headers.Authorization;
+            bool hasDpop = request.Headers.TryGetValues("DPoP", out IEnumerable<string>? proofs);
+
+            if (!string.Equals(uri.GetLeftPart(UriPartial.Authority), apiAuthority, StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref foreignOriginCount);
+                if (auth is not null || hasDpop)
+                    errors.Enqueue($"Leaked credentials to foreign origin {uri}: auth={auth}, hasDpop={hasDpop}");
+            }
+            else if (uri.AbsolutePath == "/api/auth/oauth2/token")
+            {
+                if (auth is not null)
+                    errors.Enqueue($"Token endpoint received unexpected Authorization header: {auth}");
+                int seq = Interlocked.Increment(ref tokenRefreshCount);
+                string refreshedToken = $"dpop-server-refreshed-{seq}";
+                tokenThumbprints[refreshedToken] = thumbprintA;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(new
+                        {
+                            access_token = refreshedToken,
+                            refresh_token = $"dpop-server-refresh-{seq}",
+                            token_type = "DPoP",
+                            expires_in = 900,
+                        }),
+                        Encoding.UTF8,
+                        "application/json"),
+                });
+            }
+            else if (auth is null)
+            {
+                Interlocked.Increment(ref sameOriginAnonymousCount);
+                if (hasDpop)
+                    errors.Enqueue($"Unexpected DPoP header on unauthenticated request to {uri}");
+            }
+            else if (string.Equals(auth.Scheme, "DPoP", StringComparison.OrdinalIgnoreCase))
+            {
+                Interlocked.Increment(ref sameOriginDpopCount);
+                string[] proofList = hasDpop ? proofs!.ToArray() : [];
+                if (proofList.Length != 1)
+                {
+                    errors.Enqueue($"Expected single DPoP proof for token {auth.Parameter}, got {proofList.Length}");
+                }
+                else
+                {
+                    string[] parts = proofList[0].Split('.');
+                    using var header = JsonDocument.Parse(DecodeBase64Url(parts[0]));
+                    using var claims = JsonDocument.Parse(DecodeBase64Url(parts[1]));
+                    string actualThumbprint = NativeProofKey.Hash(header.RootElement.GetProperty("jwk").GetRawText());
+                    string? actualAth = claims.RootElement.GetProperty("ath").GetString();
+                    string expectedAth = NativeProofKey.Hash(auth.Parameter!);
+                    if (actualAth != expectedAth)
+                        errors.Enqueue($"DPoP ath mismatch for token {auth.Parameter}");
+                    if (!tokenThumbprints.TryGetValue(auth.Parameter!, out string? expectedThumbprint)
+                        || actualThumbprint != expectedThumbprint)
+                    {
+                        errors.Enqueue($"DPoP key mismatch for token {auth.Parameter}");
+                    }
+                }
+            }
+            else if (string.Equals(auth.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase))
+            {
+                Interlocked.Increment(ref sameOriginBearerCount);
+                if (hasDpop)
+                    errors.Enqueue($"Unexpected DPoP header for Bearer token {auth.Parameter}");
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+
+        using var httpClient = new HttpClient(handler);
+        await using var app = new BeutlApiApplication(
+            httpClient,
+            new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
+            new Beutl.Configuration.ViewConfig(),
+            new Beutl.Configuration.UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: static _ => { });
+
+        const int writerCycles = 25;
+        const int readerCount = 6;
+        for (int i = 0; i < writerCycles; i++)
+        {
+            tokenThumbprints[$"dpop-initial-{i}"] = thumbprintA;
+            tokenThumbprints[$"dpop-rotated-{i}"] = thumbprintB;
+        }
+
+        int startedReaders = 0;
+        var allReadersStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var writerDone = new CancellationTokenSource();
+
+        Task[] readers = Enumerable.Range(0, readerCount).Select(_ => Task.Run(async () =>
+        {
+            if (Interlocked.Increment(ref startedReaders) == readerCount)
+                allReadersStarted.TrySetResult();
+
+            int iteration = 0;
+            while (!writerDone.IsCancellationRequested || iteration < 30)
+            {
+                iteration++;
+                if (app.HttpClient.DefaultRequestHeaders.Authorization is not null)
+                    errors.Enqueue("DefaultRequestHeaders.Authorization was unexpectedly non-null.");
+
+                if (iteration % 3 == 0)
+                {
+                    using HttpResponseMessage foreign = await app.HttpClient.GetAsync("https://other.test/public");
+                    if (foreign.StatusCode != HttpStatusCode.OK)
+                        errors.Enqueue($"Unexpected foreign status {foreign.StatusCode}");
+                }
+                else if (iteration % 3 == 1)
+                {
+                    using HttpResponseMessage local = await app.HttpClient.GetAsync("/api/v3/account/library");
+                    if (local.StatusCode != HttpStatusCode.OK)
+                        errors.Enqueue($"Unexpected local status {local.StatusCode}");
+                }
+                else
+                {
+                    try
+                    {
+                        await app.SendAuthenticatedAsync(async (authorization, token) =>
+                        {
+                            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v3/user");
+                            request.Headers.Authorization = AuthenticationHeaderValue.Parse(authorization);
+                            using HttpResponseMessage response = await app.HttpClient.SendAsync(request, token);
+                            return response.StatusCode;
+                        }, CancellationToken.None);
+                    }
+                    catch (AuthenticationRequiredException)
+                    {
+                        // Expected when writer signs out or switches accounts mid-request.
+                    }
+                }
+            }
+        })).ToArray();
+
+        await allReadersStarted.Task.WaitAsync(TestLimits.Hang);
+
+        Task writer = Task.Run(async () =>
+        {
+            try
+            {
+                for (int i = 0; i < writerCycles; i++)
+                {
+                    // Sign in with DPoP-bound user, refresh via the token endpoint, then rotate key.
+                    var dpopUser = new AuthenticatedUser(
+                        new Profile(ApiTestAuthentication.CreateProfileResponse($"dpop-{i}"), app),
+                        new AuthResponse
+                        {
+                            Token = $"dpop-initial-{i}",
+                            RefreshToken = $"dpop-refresh-{i}",
+                            Expiration = DateTime.UtcNow.AddHours(1),
+                            DpopPrivateKey = keyA,
+                        },
+                        app,
+                        DateTime.UtcNow);
+                    ApiTestAuthentication.SignIn(app, dpopUser);
+                    await dpopUser.RefreshAsync(CancellationToken.None, force: true);
+                    dpopUser.CommitAuthenticationState(
+                        new AuthResponse
+                        {
+                            Token = $"dpop-rotated-{i}",
+                            RefreshToken = $"dpop-refresh-2-{i}",
+                            Expiration = DateTime.UtcNow.AddHours(1),
+                            DpopPrivateKey = keyB,
+                        },
+                        DateTime.UtcNow);
+
+                    // Switch to a Bearer user, then sign out.
+                    ApiTestAuthentication.SignIn(app, $"bearer-{i}", $"bearer-token-{i}");
+                    app.SignOut(deleteFile: false);
+                }
+            }
+            finally
+            {
+                writerDone.Cancel();
+            }
+        });
+
+        await writer.WaitAsync(TestLimits.Hang);
+        await Task.WhenAll(readers).WaitAsync(TestLimits.Hang);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(errors, Is.Empty);
+            Assert.That(app.HttpClient.DefaultRequestHeaders.Authorization, Is.Null);
+            Assert.That(tokenRefreshCount, Is.EqualTo(writerCycles));
+            Assert.That(foreignOriginCount, Is.GreaterThanOrEqualTo(readerCount * 10));
+            Assert.That(sameOriginBearerCount + sameOriginDpopCount + sameOriginAnonymousCount, Is.GreaterThanOrEqualTo(readerCount * 10));
         }
     }
 
@@ -523,15 +869,35 @@ public sealed class BeutlApiApplicationTests
         _ = app.GetResource<T>();
     }
 
+    private static byte[] DecodeBase64Url(string value)
+        => Convert.FromBase64String(value.Replace('-', '+').Replace('_', '/')
+            .PadRight((value.Length + 3) / 4 * 4, '='));
+
+    private sealed class DelegateHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> callback) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+            => callback(request);
+    }
+
     private sealed class CapturingHandler : HttpMessageHandler
     {
         public Uri? LastRequestUri { get; private set; }
+
+        public AuthenticationHeaderValue? LastAuthorization { get; private set; }
+
+        public string? LastDpopProof { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             LastRequestUri = request.RequestUri;
+            LastAuthorization = request.Headers.Authorization;
+            LastDpopProof = request.Headers.TryGetValues("DPoP", out IEnumerable<string>? values)
+                ? values.SingleOrDefault()
+                : null;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
