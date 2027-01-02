@@ -643,8 +643,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             (MediaTime start, int layer) = _clickedFrame is { } frame
                 ? (frame, CalculateClickedLayer())
                 : PlayheadPlacement.Find(EditorContext, Scene);
-            ElementPasteOutcome outcome = await EditorContext.GetRequiredService<IElementClipboardService>()
-                .PasteAsync(Scene, start, layer);
+            IElementClipboardService clipboard = EditorContext.GetRequiredService<IElementClipboardService>();
+            ElementPasteOutcome outcome = _clickedFrame is null
+                ? await clipboard.PasteSkippingLocksAsync(Scene, start, layer)
+                : await clipboard.PasteAsync(Scene, start, layer);
 
             if (outcome.Pasted && outcome.ScrollTo.Duration > MediaTime.Zero)
             {

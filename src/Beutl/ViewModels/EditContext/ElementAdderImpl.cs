@@ -418,6 +418,19 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                         else
                             ElementPlacementHelper.PlaceTogether(scene, elements);
                     }
+                    else if (description.SkipsLockedLayers && !description.StacksAboveScene)
+                    {
+                        (TimeRange range, int first, int last) = DuplicateHelper.ComputePlacementRange(elements);
+                        int layer = first;
+                        while (Enumerable.Range(layer, last - first + 1)
+                                   .Select(row => ElementPlacementHelper.SkipLockedLayers(scene, row, range) - row)
+                                   .FirstOrDefault(delta => delta > 0) is > 0 and var shift)
+                        {
+                            layer += shift;
+                        }
+
+                        if (layer != first) ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, layer - first);
+                    }
 
                     foreach (Element element in elements)
                     {
@@ -506,10 +519,26 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         // Check the full sequence at the chosen start so later sound clips stay on the same track.
         var range = new TimeRange(start, duration);
         int layer = Math.Max(requestedLayer, checked(lastClipLayer + 1 - offsets.Min()));
-        while (offsets.Any(offset => scene.IsLayerLocked(checked(layer + offset))
-                                     || scene.ElementIndex.Overlaps(checked(layer + offset), range)))
+        bool skipsLocks = items[firstAudio].Description.SkipsLockedLayers;
+        while (true)
         {
-            layer = checked(layer + 1);
+            int shift = skipsLocks
+                ? offsets.Select(offset => ElementPlacementHelper.SkipLockedLayers(scene, checked(layer + offset), range) - (layer + offset))
+                    .FirstOrDefault(delta => delta > 0)
+                : 0;
+            if (shift > 0)
+            {
+                layer = checked(layer + shift);
+            }
+            else if (offsets.Any(offset => scene.IsLayerLocked(checked(layer + offset))
+                                           || scene.ElementIndex.Overlaps(checked(layer + offset), range)))
+            {
+                layer = checked(layer + 1);
+            }
+            else
+            {
+                break;
+            }
         }
 
         return layer - requestedLayer;

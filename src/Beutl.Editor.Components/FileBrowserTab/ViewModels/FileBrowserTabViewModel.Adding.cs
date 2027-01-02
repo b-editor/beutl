@@ -32,7 +32,8 @@ public sealed partial class FileBrowserTabViewModel
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(_editorContext, scene);
         SceneFileImportResult? result = await SceneFileDrop.AddAsync(
-            _editorContext, scene, files, start, layer, target, captionChooser, _editorContext.FindToolTab<TimelineTabViewModel>());
+            _editorContext, scene, files, start, layer, target, captionChooser, _editorContext.FindToolTab<TimelineTabViewModel>(),
+            place: PlayheadPlacement.SkipLockedLayers);
         // The properties then show the inputs of a scene, which are what is set next.
         Element[] placed = [.. result?.AddResult.Items.Select(item => item.PrimaryElement).Where(element => element.Objects.Any(content => content is SceneDrawable)) ?? []];
         if (placed.Length > 0)

@@ -183,6 +183,32 @@ internal static class ElementPlacementHelper
         MoveTogether(elements, MediaTime.Zero, layer - first);
     }
 
+    // Nobody chose the layer, so a lock there is no reason to refuse.
+    internal static int SkipLockedLayers(Scene scene, int layer, TimeRange range)
+    {
+        while (true)
+        {
+            if (scene.IsLayerLocked(layer))
+            {
+                layer++;
+            }
+            else if (scene.IsInLockedGroup(layer, range))
+            {
+                // A locked group can have any number of rows. Groups without a lock leave their rows usable.
+                long last = scene.GroupElements
+                    .Where(group => layer > group.Layer && layer <= group.LastLayer && group.Element.Range.Intersects(range)
+                                    && (group.Element.IsLocked.Value || scene.IsInLockedGroup(group.Element)))
+                    .Max(group => group.LastLayer);
+                if (last >= int.MaxValue) return layer;
+                layer = (int)last + 1;
+            }
+            else
+            {
+                return layer;
+            }
+        }
+    }
+
     internal static HashSet<int> GetLockedRows(Scene scene)
         => scene.Layers.Where(layer => layer.IsLocked.Value).Select(layer => layer.ZIndex.Value).ToHashSet();
 

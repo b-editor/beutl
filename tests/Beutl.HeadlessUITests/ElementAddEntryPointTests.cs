@@ -562,6 +562,67 @@ public class ElementAddEntryPointTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task AddingWithoutAChosenLayer_SkipsALockedGroupLaterInTheNewElement()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-skips-later-group");
+        Scene scene = editor.Scene;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsLocked = { Value = true } });
+            AddGroup(scene, layer: 0, rows: 2, start: 2, locked: true);
+        }
+
+        await ScenePanelHelper.Show(editor)!.AddTextAsync();
+        HeadlessTestHelpers.Settle();
+        Element text = scene.Children.Single(element => element.Objects.OfType<Beutl.Graphics.Shapes.TextBlock>().Any());
+        Assert.That(text.ZIndex.Value, Is.EqualTo(3));
+
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            scene.Children.Remove(text);
+        }
+
+        (MediaTime start, int layer) = PlayheadPlacement.Find(editor, scene);
+        SceneFileImportResult? import = await editor.GetRequiredService<SceneFileImporter>().AddAsync(
+            scene, [CreatePngFile(editor, "later.png")], start, layer, place: PlayheadPlacement.SkipLockedLayers);
+        Assert.That(import!.AddResult.Elements.Single().ZIndex.Value, Is.EqualTo(3));
+    }
+
+    [AvaloniaTest]
+    public async Task AddingWithoutAChosenLayer_DoesNotSkipTheRowsOfAnUnlockedGroup()
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, _) = await OpenEditorForNewScene("auto-add-keeps-unlocked-rows");
+        Scene scene = editor.Scene;
+        using (editor.HistoryManager.SuppressRecording())
+        {
+            AddGroup(scene, layer: 0, rows: 10, start: 0, locked: false);
+            AddGroup(scene, layer: 1, rows: 2, start: 0, locked: true);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PlayheadPlacement.Find(editor, scene).Layer, Is.EqualTo(4));
+            Assert.That(PlayheadPlacement.FindLayer(scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1))), Is.EqualTo(4));
+        });
+    }
+
+    private static void AddGroup(Scene scene, int layer, int rows, double start, bool locked)
+    {
+        var group = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = layer },
+        };
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = rows;
+        group.IsLocked.Value = locked;
+        scene.Children.Add(group);
+    }
+
     [Test]
     public void A_refused_paste_says_why()
     {

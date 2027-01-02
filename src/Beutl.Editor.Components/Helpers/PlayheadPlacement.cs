@@ -14,7 +14,7 @@ internal static class PlayheadPlacement
         MediaTime time = editorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
         MediaTime start = time.RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
         var frame = new TimeRange(start, SceneTimeRangeService.GetFrameDuration(scene));
-        return (start, SkipLockedLayers(scene, FindLayer(scene, start), frame));
+        return (start, ElementPlacementHelper.SkipLockedLayers(scene, FindLayer(scene, start), frame));
     }
 
     // For a drop on the player, which is refused on a locked layer as a drop on the timeline is.
@@ -23,33 +23,12 @@ internal static class PlayheadPlacement
 
     // The first unlocked layer above everything that shows at any time of range, where an element has room for all of it.
     public static int FindLayer(Scene scene, TimeRange range)
-        => SkipLockedLayers(scene, FindLayerAbove(scene.Children.Where(e => e.Range.Intersects(range))), range);
+        => ElementPlacementHelper.SkipLockedLayers(scene, FindLayerAbove(scene.Children.Where(e => e.Range.Intersects(range))), range);
 
     private static int FindLayerAbove(IEnumerable<Element> elements)
         => elements.Select(e => e.ZIndex.Value + 1).DefaultIfEmpty(0).Max();
 
-    // Nobody chose the layer, so a lock there is no reason to refuse.
-    private static int SkipLockedLayers(Scene scene, int layer, TimeRange range)
-    {
-        while (true)
-        {
-            if (scene.IsLayerLocked(layer))
-            {
-                layer++;
-            }
-            else if (scene.IsInLockedGroup(layer, range))
-            {
-                // A locked group can have any number of rows.
-                long last = scene.GroupElements
-                    .Where(group => layer > group.Layer && layer <= group.LastLayer && group.Element.Range.Intersects(range))
-                    .Max(group => group.LastLayer);
-                if (last >= int.MaxValue) return layer;
-                layer = (int)last + 1;
-            }
-            else
-            {
-                return layer;
-            }
-        }
-    }
+    // The length of what is added is often known only once it is made, so locks are checked again then.
+    public static ElementDescription SkipLockedLayers(ElementDescription description)
+        => description with { SkipsLockedLayers = true };
 }

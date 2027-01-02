@@ -139,7 +139,13 @@ internal sealed class ElementClipboardService : IElementClipboardService
         return true;
     }
 
-    public async Task<ElementPasteOutcome> PasteAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
+    public Task<ElementPasteOutcome> PasteAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
+        => PasteCoreAsync(scene, clickedFrame, clickedLayer, skipsLocks: false);
+
+    public Task<ElementPasteOutcome> PasteSkippingLocksAsync(Scene scene, MediaTime start, int layer)
+        => PasteCoreAsync(scene, start, layer, skipsLocks: true);
+
+    private async Task<ElementPasteOutcome> PasteCoreAsync(Scene scene, MediaTime clickedFrame, int clickedLayer, bool skipsLocks)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -157,7 +163,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
 
         if (formats.Contains(BeutlClipboardFormats.Files))
         {
-            return await PasteFilesAsync(scene, clickedFrame, clickedLayer);
+            return await PasteFilesAsync(scene, clickedFrame, clickedLayer, skipsLocks);
         }
 
         if (formats.Contains(BeutlClipboardFormats.Bitmap))
@@ -266,7 +272,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
         return AddPastedElement(scene, newElement);
     }
 
-    private async Task<ElementPasteOutcome> PasteFilesAsync(Scene scene, MediaTime clickedFrame, int clickedLayer)
+    private async Task<ElementPasteOutcome> PasteFilesAsync(Scene scene, MediaTime clickedFrame, int clickedLayer, bool skipsLocks)
     {
         if (_fileImporter is null) return ElementPasteOutcome.Empty;
 
@@ -274,7 +280,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
         if (files is null || files.Count == 0) return ElementPasteOutcome.Empty;
 
         SceneFileImportResult? imported = await _fileImporter.AddAsync(
-            scene, files, clickedFrame, clickedLayer, chooseCaptionTemplate: _chooseCaptionTemplate);
+            scene, files, clickedFrame, clickedLayer, chooseCaptionTemplate: _chooseCaptionTemplate,
+            place: skipsLocks ? static description => description with { SkipsLockedLayers = true } : null);
         if (imported is null) return ElementPasteOutcome.Empty;
         if (!imported.AddResult.IsSuccess)
         {
