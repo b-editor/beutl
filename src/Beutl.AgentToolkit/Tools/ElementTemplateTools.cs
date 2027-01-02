@@ -138,6 +138,10 @@ public sealed partial class ElementTemplateTools(
             throw ReconcileException.Rejected("No free placement was found for the element-set template.", "layer");
         }
 
+        // The transaction takes the added elements out again.
+        if (elements.FirstOrDefault(scene.IsInLockedGroup) is { } held)
+            throw ReconcileException.Rejected($"Timeline layer {held.ZIndex.Value} is in a locked group at that time.", "layer");
+
         scene.Groups.AddRange(groups);
         return elements;
     }

@@ -60,7 +60,7 @@ public partial class Scene
     internal bool IsInLockedGroup(Element element) => IsInLockedGroup(element, element.ZIndex.Value, element.Range);
 
     // Whether a locked group holds the element at that place. It locks everything in it, down through the groups in it.
-    private bool IsInLockedGroup(Element element, int layer, TimeRange range)
+    internal bool IsInLockedGroup(Element element, int layer, TimeRange range)
     {
         if (!_hasLockedGroup) return false;
 
