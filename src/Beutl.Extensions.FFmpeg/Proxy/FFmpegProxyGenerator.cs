@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using Beutl.Extensions.FFmpeg.Decoding;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
 using Beutl.Logging;
@@ -15,7 +16,9 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
 {
     private static readonly ILogger s_logger = Log.CreateLogger<FFmpegProxyGenerator>();
 
-    private const int DenseTailProbes = 32;
+    // How far past the end FFmpeg finds another decoder's frames are probed, for timelines that start apart.
+    private const int MinTailProbes = 32;
+    private const int TailProbeSeconds = 2;
 
     private const string StillImageSkipReason = "Still images are not eligible for proxy generation.";
 
@@ -66,7 +69,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
 
         long frameCount = ResolveFrameCount(reader.VideoInfo);
         if (frameCount > 0)
-            frameCount = CountReadableFrames(reader, frameCount, job.CancellationToken);
+            frameCount = CountReadableFrames(reader, sourcePath, frameCount, job.CancellationToken);
         if (frameCount <= 0)
             throw new ProxyGenerationSkippedException("Source has no decodable video frames.");
 
@@ -279,7 +282,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
     // Some containers declare only a duration that also covers their audio, so the frame count derived from it can run
     // past the last video frame. Only a tail in which no readable frame turns up is cut off; an unreadable frame
     // before that tail still fails the encode.
-    private static long CountReadableFrames(MediaReader reader, long frameCount, CancellationToken cancellationToken)
+    private long CountReadableFrames(MediaReader reader, string sourcePath, long frameCount, CancellationToken cancellationToken)
     {
         if (CanRead(frameCount - 1)) return frameCount;
 
@@ -292,15 +295,27 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
             else unreadable = middle;
         }
 
-        // A reader reports a decode error and the end of the stream alike, so look for video after the gap. Reads
-        // past the end can be costly: test every frame near the gap and ever fewer farther from it.
-        long step = 1;
-        for (long frame = readable + 1; frame < frameCount - 1; frame += step)
+        // The search above takes any unreadable frame for the end. A reader that knows where its stream ends
+        // settles it: the encode then covers every frame up to there and fails on one it cannot read.
+        int last = (int)Math.Max(0, readable - 1);
+        if (reader.FindVideoEnd(last, frameCount, cancellationToken) is > 0 and var end)
+            return Math.Min(end, frameCount);
+
+        // Other readers report a decode error and the end of the stream alike, so try every frame that may hold
+        // video. Where FFmpeg can read the same file, that is up to a margin past the end FFmpeg finds.
+        long probeEnd = frameCount - 1;
+        double rate = reader.VideoInfo.FrameRate.ToDouble();
+        long margin = Math.Max(MinTailProbes, (long)Math.Ceiling(rate * TailProbeSeconds));
+        if (reader is not FFmpegReaderProxy && readable + margin < probeEnd
+            && FindVideoEndWithFFmpeg(sourcePath, rate, last, frameCount, cancellationToken) is { } known)
+        {
+            probeEnd = Math.Min(probeEnd, Math.Max(readable, known) + margin);
+        }
+
+        for (long frame = readable + 1; frame < probeEnd; frame++)
         {
             if (CanRead(frame))
                 return frameCount;
-            if (frame - readable >= DenseTailProbes)
-                step += Math.Max(1, step / 2);
         }
 
         return readable;
@@ -311,6 +326,36 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegis
             if (!reader.ReadVideo((int)frame, out Ref<Bitmap>? bitmap)) return false;
             bitmap.Dispose();
             return true;
+        }
+    }
+
+    // Where FFmpeg finds the end of the file's video, counted in frames of `rate`.
+    private long? FindVideoEndWithFFmpeg(string sourcePath, double rate, int frame, long limit, CancellationToken cancellationToken)
+    {
+        if (!double.IsFinite(rate) || rate <= 0
+            || decoders.GuessDecoder(sourcePath).OfType<FFmpegDecoderInfo>().FirstOrDefault() is not { } decoder)
+        {
+            return null;
+        }
+
+        try
+        {
+            using MediaReader? reader = decoder.Open(sourcePath, new MediaOptions(MediaMode.Video) { IsBackground = true });
+            if (reader is not { HasVideo: true })
+                return null;
+
+            double scale = reader.VideoInfo.FrameRate.ToDouble() / rate;
+            if (!double.IsFinite(scale) || scale <= 0)
+                return null;
+
+            int start = (int)Math.Min(int.MaxValue, frame * scale);
+            long end = reader.FindVideoEnd(start, Math.Max(1, (long)Math.Ceiling(limit * scale)), cancellationToken) ?? 0;
+            return end > 0 ? (long)Math.Ceiling(end / scale) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            s_logger.LogDebug(ex, "FFmpeg could not find the end of the video in {Path}", sourcePath);
+            return null;
         }
     }
 
