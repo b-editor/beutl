@@ -1,4 +1,6 @@
 ﻿using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Beutl.Api;
 using Beutl.Api.Clients;
@@ -664,11 +666,7 @@ public class UpdateDialogViewModel
             HttpClient client = _httpClient ?? ownedClient!;
             using var response =
                 await client.GetAsync(Update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            // A redirect may leave HTTPS, so check where the response actually came from.
-            if (response.RequestMessage?.RequestUri is { } finalUri
-                && !string.Equals(finalUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException(MessageStrings.DownloadFailed);
+            EnsureDownloaded(response);
 
             long? contentLength = response.Content.Headers.ContentLength;
             if (contentLength > limit) throw new InvalidDataException(MessageStrings.DownloadFailed);
@@ -692,31 +690,123 @@ public class UpdateDialogViewModel
                              temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                              bufferSize, FileOptions.Asynchronous))
             {
-                await using Stream download = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-
-                IsIndeterminate.Value = !contentLength.HasValue;
                 byte[] buffer = new byte[bufferSize];
                 long totalBytesRead = 0;
                 long shownPercent = -1;
-                int bytesRead;
-                while ((bytesRead = await download.ReadAsync(buffer, ct).ConfigureAwait(false)) != 0)
+                long furthest = 0;
+                int failures = 0;
+                int reconnects = 0;
+                EntityTagHeaderValue? tag = StrongTag(response);
+                HttpResponseMessage? current = response;
+                try
                 {
-                    totalBytesRead += bytesRead;
-                    if (totalBytesRead > limit || (contentLength.HasValue && totalBytesRead > contentLength.Value))
-                        throw new InvalidDataException(MessageStrings.DownloadFailed);
-                    hash?.AppendData(buffer, 0, bytesRead);
-                    await destination.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(false);
-                    if (contentLength > 0)
+                    while (true)
                     {
-                        ProgressValue.Value = totalBytesRead / (double)contentLength.Value;
-                        long percent = totalBytesRead * 100 / contentLength.Value;
-                        if (percent != shownPercent)
+                        Exception? interruption = null;
+                        if (current == null)
                         {
-                            shownPercent = percent;
-                            DownloadProgress.Value = percent / 100.0;
-                            ProgressText.Value = FormatDownloadProgress(totalBytesRead, contentLength.Value);
+                            try
+                            {
+                                // Without a digest or a strong tag, the rest could belong to another file.
+                                bool resume = totalBytesRead > 0 && totalBytesRead < contentLength
+                                    && (hash != null || tag != null);
+                                current = await ReconnectAsync(client, resume ? totalBytesRead : 0, tag, ct)
+                                    .ConfigureAwait(false);
+                                if (resume && current.StatusCode is HttpStatusCode.PartialContent
+                                        or HttpStatusCode.RequestedRangeNotSatisfiable)
+                                {
+                                    if (!IsRest(current, totalBytesRead, contentLength!.Value, hash == null ? tag : null))
+                                    {
+                                        current.Dispose();
+                                        current = null;
+                                        current = await ReconnectAsync(client, 0, null, ct).ConfigureAwait(false);
+                                        resume = false;
+                                    }
+                                }
+                                else
+                                {
+                                    resume = false;
+                                }
+
+                                if (!resume)
+                                {
+                                    EnsureDownloaded(current);
+                                    contentLength = current.Content.Headers.ContentLength;
+                                    if (contentLength > limit) throw new InvalidDataException(MessageStrings.DownloadFailed);
+                                    tag = StrongTag(current);
+                                    destination.SetLength(0);
+                                    destination.Position = 0;
+                                    hash?.GetHashAndReset();
+                                    totalBytesRead = 0;
+                                    shownPercent = -1;
+                                    DownloadProgress.Value = null;
+                                }
+                            }
+                            catch (Exception ex) when (current == null && !ct.IsCancellationRequested
+                                && ex is HttpRequestException or OperationCanceledException)
+                            {
+                                interruption = ex;
+                            }
                         }
+
+                        if (current != null)
+                        {
+                            await using Stream download = await current.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                            IsIndeterminate.Value = !contentLength.HasValue;
+                            while (true)
+                            {
+                                int bytesRead;
+                                try
+                                {
+                                    bytesRead = await download.ReadAsync(buffer, ct).ConfigureAwait(false);
+                                }
+                                // Only reads from the network are retried; a failing disk throws IOException too.
+                                catch (IOException ex) when (!ct.IsCancellationRequested)
+                                {
+                                    interruption = ex;
+                                    break;
+                                }
+
+                                if (bytesRead == 0) break;
+                                totalBytesRead += bytesRead;
+                                if (totalBytesRead > limit || (contentLength.HasValue && totalBytesRead > contentLength.Value))
+                                    throw new InvalidDataException(MessageStrings.DownloadFailed);
+                                hash?.AppendData(buffer, 0, bytesRead);
+                                await destination.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(false);
+                                if (contentLength > 0)
+                                {
+                                    ProgressValue.Value = totalBytesRead / (double)contentLength.Value;
+                                    long percent = totalBytesRead * 100 / contentLength.Value;
+                                    if (percent != shownPercent)
+                                    {
+                                        shownPercent = percent;
+                                        DownloadProgress.Value = percent / 100.0;
+                                        ProgressText.Value = FormatDownloadProgress(totalBytesRead, contentLength.Value);
+                                    }
+                                }
+                            }
+
+                            if (interruption == null) break;
+                        }
+
+                        // A connection that got further than any before starts the count again, within a bound.
+                        failures = totalBytesRead > furthest || reconnects == 0 ? 0 : failures + 1;
+                        furthest = Math.Max(furthest, totalBytesRead);
+                        if (failures >= s_reconnectDelays.Length || reconnects++ >= MaximumReconnects)
+                        {
+                            throw new DownloadInterruptedException(interruption!);
+                        }
+
+                        _logger.LogWarning(interruption,
+                            "The update download broke off after {Bytes} bytes; asking for it again", totalBytesRead);
+                        if (current != response) current?.Dispose();
+                        current = null;
+                        await Task.Delay(s_reconnectDelays[failures], _timeProvider, ct).ConfigureAwait(false);
                     }
+                }
+                finally
+                {
+                    if (current != response) current?.Dispose();
                 }
 
                 if (totalBytesRead == 0 || (contentLength.HasValue && totalBytesRead != contentLength.Value))
@@ -748,6 +838,12 @@ public class UpdateDialogViewModel
             ProgressText.Value = MessageStrings.Canceled;
             return null;
         }
+        catch (DownloadInterruptedException e)
+        {
+            _logger.LogError(e.InnerException, "Failed to download update");
+            ProgressText.Value = $"{MessageStrings.DownloadFailed}\n{SettingsStrings.SettingsSync_Action_Offline}";
+            return null;
+        }
         catch (Exception e)
         {
             // Includes the HTTP client's own timeout, which is a failure the user did not ask for.
@@ -766,6 +862,67 @@ public class UpdateDialogViewModel
             }
         }
     }
+
+    // How long to wait before asking again for a download that broke off.
+    private static readonly TimeSpan[] s_reconnectDelays =
+        [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
+
+    private const int MaximumReconnects = 10;
+
+    private sealed class DownloadInterruptedException(Exception inner) : Exception(inner.Message, inner);
+
+    private static void EnsureDownloaded(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        EnsureHttps(response);
+    }
+
+    // A redirect may leave HTTPS, so check where the response actually came from.
+    private static void EnsureHttps(HttpResponseMessage response)
+    {
+        if (response.RequestMessage?.RequestUri is { } finalUri
+            && !string.Equals(finalUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(MessageStrings.DownloadFailed);
+    }
+
+    private static EntityTagHeaderValue? StrongTag(HttpResponseMessage response)
+        => response.Headers.ETag is { IsWeak: false } tag ? tag : null;
+
+    // Asks the original URL again, since the address it redirected to may have expired.
+    private async Task<HttpResponseMessage> ReconnectAsync(
+        HttpClient client, long offset, EntityTagHeaderValue? tag, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Update.DownloadUrl);
+        if (offset > 0)
+        {
+            request.Headers.Range = new RangeHeaderValue(offset, null);
+            if (tag != null) request.Headers.IfRange = new RangeConditionHeaderValue(tag);
+        }
+
+        HttpResponseMessage response = await client
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        try
+        {
+            EnsureHttps(response);
+            // The server answered before, so these are likely to pass.
+            if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+                || (int)response.StatusCode >= 500)
+                response.EnsureSuccessStatusCode();
+            return response;
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    private static bool IsRest(HttpResponseMessage response, long offset, long length, EntityTagHeaderValue? tag)
+        => response.StatusCode == HttpStatusCode.PartialContent
+           && response.Content.Headers.ContentRange is { } range
+           && range.Unit == "bytes" && range.From == offset && range.To == length - 1 && range.Length == length
+           && (response.Content.Headers.ContentLength ?? length - offset) == length - offset
+           && (tag == null || tag.Equals(response.Headers.ETag));
 
     private string CompleteDownload(string file, UpdateDownloadCache cache)
     {
