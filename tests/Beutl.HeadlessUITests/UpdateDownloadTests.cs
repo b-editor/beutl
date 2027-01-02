@@ -52,7 +52,10 @@ public sealed class UpdateDownloadTests
             Version = "2.0.0",
             Standalone = "false",
             Type = type,
-        }), claimUpdateFolders: () => true);
+        }), claimUpdateFolders: () => true)
+    {
+        ReconnectDelays = [TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero],
+    };
 
     private static HttpResponseMessage Response(params byte[] content) => new(HttpStatusCode.OK)
     {
@@ -450,6 +453,155 @@ public sealed class UpdateDownloadTests
         using var client = new HttpClient(new AssetHandler("release.zip", bytes));
         var vm = ViewModel(url, Convert.ToHexString(SHA256.HashData(bytes)), client);
         Assert.That(await vm.DownloadFile(cache, limit), Is.Null);
+    }
+
+    private static readonly byte[] s_payload = [1, 2, 3, 4, 5, 6];
+
+    private static HttpResponseMessage Tagged(HttpResponseMessage response, string? tag)
+    {
+        if (tag != null) response.Headers.ETag = new EntityTagHeaderValue(tag);
+        return response;
+    }
+
+    private static HttpResponseMessage Broken(int delivered, string? tag = null)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new BreakingStream(s_payload[..delivered])),
+        };
+        response.Content.Headers.ContentLength = s_payload.Length;
+        return Tagged(response, tag);
+    }
+
+    private static HttpResponseMessage Rest(int from, string? tag = null)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+        {
+            Content = new ByteArrayContent(s_payload[from..]),
+        };
+        response.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, s_payload.Length - 1, s_payload.Length);
+        return Tagged(response, tag);
+    }
+
+    [TestCase(true, null)]
+    [TestCase(false, "\"a\"")]
+    public async Task InterruptedDownloadResumesWhereItBrokeOff(bool hashed, string? tag)
+    {
+        using var handler = new ScriptedHandler(Broken(2, tag), Rest(2, tag));
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+        string? hash = hashed ? Convert.ToHexString(SHA256.HashData(s_payload)) : null;
+
+        string? result = await ViewModel(Url, hash, client).DownloadFile(cache);
+
+        Assert.That(await File.ReadAllBytesAsync(result!), Is.EqualTo(s_payload));
+        Assert.That(handler.Offsets, Is.EqualTo(new long?[] { null, 2 }));
+        Assert.That(handler.IfRanges[1], Is.EqualTo(tag));
+    }
+
+    [TestCase("no validator", new long[] { -1, -1 })]
+    [TestCase("ignored range", new long[] { -1, 2 })]
+    [TestCase("other tag", new long[] { -1, 2, -1 })]
+    [TestCase("other range", new long[] { -1, 2, -1 })]
+    [TestCase("unsatisfiable", new long[] { -1, 2, -1 })]
+    public async Task InterruptedDownloadStartsOverWhenItCannotResume(string state, long[] offsets)
+    {
+        string? tag = state == "no validator" ? null : "\"a\"";
+        HttpResponseMessage[] script = state switch
+        {
+            "no validator" or "ignored range" => [Broken(2, tag), Tagged(Response(s_payload), tag)],
+            "other tag" => [Broken(2, tag), Rest(2, "\"b\""), Response(s_payload)],
+            "other range" => [Broken(2, tag), Rest(3, tag), Response(s_payload)],
+            _ => [Broken(2, tag), new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable), Response(s_payload)],
+        };
+        using var handler = new ScriptedHandler(script);
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+
+        string? result = await ViewModel(Url, client: client).DownloadFile(cache);
+
+        Assert.That(await File.ReadAllBytesAsync(result!), Is.EqualTo(s_payload));
+        Assert.That(handler.Offsets.Select(offset => offset ?? -1), Is.EqualTo(offsets));
+    }
+
+    [Test]
+    public async Task RestartedDownloadIsHashedFromItsStart()
+    {
+        using var handler = new ScriptedHandler(Broken(2), Response(s_payload));
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+
+        string? result = await ViewModel(Url, Convert.ToHexString(SHA256.HashData(s_payload)), client).DownloadFile(cache);
+
+        Assert.That(await File.ReadAllBytesAsync(result!), Is.EqualTo(s_payload));
+    }
+
+    [Test]
+    public async Task FailedReconnectionIsTriedAgain()
+    {
+        using var handler = new ScriptedHandler(Broken(2, "\"a\""), null,
+            new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), Rest(2, "\"a\""));
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+
+        string? result = await ViewModel(Url, client: client).DownloadFile(cache);
+
+        Assert.That(await File.ReadAllBytesAsync(result!), Is.EqualTo(s_payload));
+        Assert.That(handler.Offsets, Is.EqualTo(new long?[] { null, 2, 2, 2 }));
+    }
+
+    [Test]
+    public async Task DownloadThatKeepsBreakingOffGivesUp()
+    {
+        using var handler = new ScriptedHandler(Broken(2), null, null, null, Response(s_payload));
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+        var viewModel = ViewModel(Url, client: client);
+
+        Assert.That(await viewModel.DownloadFile(cache), Is.Null);
+        Assert.That(handler.Offsets, Has.Count.EqualTo(4));
+        Assert.That(viewModel.ProgressText.Value,
+            Is.EqualTo($"{MessageStrings.DownloadFailed}\n{SettingsStrings.SettingsSync_Action_Offline}"));
+        Assert.That(Directory.GetFiles(_root).Select(Path.GetFileName), Is.EqualTo(new[] { ".lock" }));
+    }
+
+    [Test]
+    public async Task ReconnectionRedirectedToHttpIsRejected()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://downloads.example.test/update.zip");
+        HttpResponseMessage redirected = Rest(2, "\"a\"");
+        redirected.RequestMessage = request;
+        using var handler = new ScriptedHandler(Broken(2, "\"a\""), redirected);
+        using var client = new HttpClient(handler);
+        using var cache = UpdateDownloadCache.Open(_root);
+
+        Assert.That(await ViewModel(Url, client: client).DownloadFile(cache), Is.Null);
+        Assert.That(handler.Offsets, Has.Count.EqualTo(2));
+    }
+
+    // Answers in order; a null answer fails to connect.
+    private sealed class ScriptedHandler(params HttpResponseMessage?[] script) : HttpMessageHandler
+    {
+        public List<long?> Offsets { get; } = [];
+        public List<string?> IfRanges { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            HttpResponseMessage? response = script[Offsets.Count];
+            Offsets.Add(request.Headers.Range?.Ranges.Single().From);
+            IfRanges.Add(request.Headers.IfRange?.EntityTag?.Tag);
+            return response == null
+                ? Task.FromException<HttpResponseMessage>(new HttpRequestException("offline"))
+                : Task.FromResult(response);
+        }
+    }
+
+    private sealed class BreakingStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+            => Position < Length
+                ? base.ReadAsync(buffer, token)
+                : ValueTask.FromException<int>(new HttpIOException(HttpRequestError.ResponseEnded));
     }
 
     private sealed class AssetHandler(string name, byte[] bytes) : HttpMessageHandler
