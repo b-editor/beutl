@@ -217,6 +217,8 @@ internal sealed partial class AgentTabViewModel
         var ct = _lifetime.Token;
         try
         {
+            if (link.LocalPath is { } localPath)
+                link = link with { LocalPath = _sessions.MovedFiles.Find(localPath) };
             if (!await _host.TryOpenMarkdownLinkAsync(_editor, _projectPath, link, ct) && !ct.IsCancellationRequested)
                 _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
         }

@@ -75,7 +75,8 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         UpdateProjectActivities();
     }
 
-    // Files of the project's scenes have moved, and the messages that wait for those scenes follow them. Called before the project opens again.
+    // Files of the project or of its scenes have moved, and the messages that wait for those scenes or name those files follow them.
+    // Called before the project opens again.
     public void MoveScenes(string projectPath, Func<string, string?> map)
     {
         if (_projects.TryGetValue(Normalize(projectPath), out var project))
@@ -213,6 +214,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private readonly Dictionary<Guid, string> _sessionPaths = [];
 
     public string ProjectPath => path;
+    public AgentMovedFiles MovedFiles { get; } = new();
     public CancellationToken Lifetime => lifetime;
     public int RunningCount => _controllers.Values.Count(controller => controller.IsRunning);
     public bool HasWork => _controllers.Values.Any(controller =>
@@ -288,15 +290,24 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         path = renamed;
         // The editors of the old name have closed. A message waits for the one of its scene under the new name.
         foreach (AgentThreadController controller in _controllers.Values)
+        {
             controller.ForgetEditors();
+            controller.FollowProject();
+        }
     }
 
     public void MoveScenes(Func<string, string?> map)
     {
+        MovedFiles.Add(map);
         foreach (AgentThreadController controller in _controllers.Values)
         {
             controller.KeepScenes();
             controller.MoveScenes(map);
+        }
+        foreach ((string key, AgentDraft? draft) in _liveDrafts.ToArray())
+        {
+            if (MovedFiles.Move(draft) is { } moved && !ReferenceEquals(moved, draft))
+                _ = SaveDraftByKeyAsync(key, moved);
         }
     }
 
@@ -692,7 +703,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         await _draftWrites.WaitAsync(cancellationToken);
         var entry = await drafts.LoadByKeyAsync(path, draftKey, cancellationToken);
-        return _liveDrafts.TryGetValue(draftKey, out var live) ? entry with { Draft = live } : entry;
+        if (_liveDrafts.TryGetValue(draftKey, out var live))
+            return entry with { Draft = live };
+        return MovedFiles.Move(entry.Draft) is { } moved && !ReferenceEquals(moved, entry.Draft) ? entry with { Draft = moved } : entry;
     }
 
     public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null)

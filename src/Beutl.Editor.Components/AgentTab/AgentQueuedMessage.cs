@@ -23,10 +23,11 @@ internal sealed class AgentQueuedMessage(
     public string Text { get; } = text;
     public string Preview { get; } = text.Split(['\r', '\n'], 2)[0];
     public bool IncludeSceneContext { get; } = includeSceneContext;
-    public IReadOnlyList<AgentAttachedFile> Attachments { get; } =
+    private IReadOnlyList<AgentUserAttachment> _attachments = attachments;
+    public IReadOnlyList<AgentAttachedFile> Attachments { get; private set; } =
         attachments.Select(attachment => attachment.ToFile()).ToArray();
-    public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
-    public IReadOnlyList<AgentReviewNote>? Notes { get; } = notes;
+    public IReadOnlyList<AgentContextMention>? Mentions { get; private set; } = mentions;
+    public IReadOnlyList<AgentReviewNote>? Notes { get; private set; } = notes;
     // When the message is sent by itself: once a usage limit has reset. Until then the queue passes it over.
     public DateTimeOffset? SendAt
     {
@@ -69,7 +70,7 @@ internal sealed class AgentQueuedMessage(
     public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)
     {
         ProviderSkills = _providerSkills.Length > 0 ? _providerSkills : null,
-        Attachments = attachments.Count > 0 ? attachments : null,
+        Attachments = _attachments.Count > 0 ? _attachments : null,
         IncludeSceneContext = IncludeSceneContext,
         Mentions = Mentions,
         Notes = Notes,
@@ -102,7 +103,17 @@ internal sealed class AgentQueuedMessage(
     internal static object? MovedScene(object? scene, Func<string, string?> map)
         => scene is Uri { IsAbsoluteUri: true, IsFile: true } file && map(file.LocalPath) is { } moved ? UriHelper.CreateFromPath(moved) : scene;
 
-    internal void MoveScene(Func<string, string?> map) => Scene = MovedScene(Scene, map);
+    // Follows its scene and the files that it names.
+    internal void MoveScene(Func<string, string?> map)
+    {
+        Scene = MovedScene(Scene, map);
+        var moved = new AgentMovedFiles();
+        moved.Add(map);
+        _attachments = moved.Move(_attachments)!;
+        Attachments = [.. _attachments.Select(attachment => attachment.ToFile())];
+        Mentions = moved.Move(Mentions);
+        Notes = moved.Move(Notes);
+    }
 
     // Its editor has closed with the project, which opens again.
     internal void KeepScene()

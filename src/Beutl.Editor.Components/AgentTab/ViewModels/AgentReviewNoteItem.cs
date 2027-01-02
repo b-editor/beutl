@@ -36,6 +36,16 @@ internal sealed class AgentReviewNoteItem(AgentReviewNote note, int number = 0) 
 
     public void EndEdit() => IsEditing = false;
 
+    internal void Follow(AgentReviewNote moved)
+    {
+        if (moved.ImagePath == Note.ImagePath || moved.ImagePath is not { } path)
+            return;
+        Note = moved;
+        var picture = Picture;
+        Picture = AgentImagePreview.FromFile(path, AgentStrings.CurrentFrame);
+        picture?.Dispose();
+    }
+
     public void Dispose()
     {
         var picture = Picture;

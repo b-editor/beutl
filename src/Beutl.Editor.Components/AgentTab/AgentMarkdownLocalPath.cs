@@ -31,7 +31,7 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
 
     // An empty projectDirectory stands for that of a project on another computer. What has the same path here can be another file, so
     // there is none.
-    internal static AgentMarkdownLocalPath? Resolve(string path, string? projectDirectory)
+    internal static AgentMarkdownLocalPath? Resolve(string path, string? projectDirectory, AgentMovedFiles? movedFiles = null)
     {
         if (projectDirectory is "")
             return null;
@@ -39,7 +39,7 @@ internal sealed record AgentMarkdownLocalPath(string FullPath, bool IsDirectory)
         try
         {
             if (Path.IsPathFullyQualified(path))
-                return ResolveLocalPath(Path.GetFullPath(path));
+                return ResolveLocalPath(Path.GetFullPath(movedFiles?.Find(path) ?? path));
             if (projectDirectory is null)
                 return null;
 

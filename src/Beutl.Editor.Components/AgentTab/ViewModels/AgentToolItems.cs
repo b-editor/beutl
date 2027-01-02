@@ -32,7 +32,9 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     public string ToolCallId { get; }
     internal AgentToolItem? Parent { get; set; }
     // Where relative image paths in this tool's inline card resolve, like a promoted card's.
-    internal string? ProjectDirectory { get; init; }
+    internal string? ProjectDirectory { get; set; }
+    internal AgentMovedFiles? MovedFiles { get; init; }
+    private AgentToolOutput[] _imageOutputs = [];
     // Choices belong to this tool call, not to a view that may be reused for another tool.
     internal AgentUiSurfaceChoices SurfaceChoices { get; } = new();
     internal AgentToolGroupItem? Group { get; set; }
@@ -238,12 +240,13 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 
         var images = new List<AgentImagePreview>();
         var text = new List<string>();
+        _imageOutputs = [.. outputs.Where(output => output.Type == "image")];
         foreach (var output in outputs)
         {
             if (output.Type == "image")
             {
                 _hasImageOutput = true;
-                if (AgentImagePreview.FromToolOutput(output, Title) is { } image)
+                if (AgentImagePreview.FromToolOutput(output, Title, MovedFiles) is { } image)
                     images.Add(image);
                 else
                     text.Add(AgentStrings.ToolImageUnavailable);
@@ -271,6 +274,16 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             && completed.ParentToolCallId is null && Parent is null ? match.Surface : null;
         RichSurface = promoted is null ? match?.Surface : null;
         return promoted;
+    }
+
+    internal void FollowMovedFiles()
+    {
+        if (MovedFiles is null || !_imageOutputs.Any(output => AgentImagePreview.PathOf(output) is { } path && MovedFiles.Find(path) != path))
+            return;
+        _imageOutputs = [.. _imageOutputs.Select(output => AgentImagePreview.PathOf(output) is { } path && MovedFiles.Find(path) is var moved && moved != path
+            ? output with { Uri = new Uri(moved).AbsoluteUri } : output)];
+        Dispose();
+        Images = [.. _imageOutputs.Select(output => AgentImagePreview.FromToolOutput(output, Title, MovedFiles)).OfType<AgentImagePreview>()];
     }
 
     private void NotifyActivity()

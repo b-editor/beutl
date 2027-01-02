@@ -1,6 +1,9 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Text.Json;
+using Avalonia.Headless.NUnit;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -11,6 +14,120 @@ namespace Beutl.HeadlessUITests;
 
 public sealed class AgentThreadRenameTests
 {
+    private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task New_cards_resolve_images_from_the_current_directory(bool project)
+    {
+        await using var setup = await Renaming.StartAsync();
+        setup.Rename(project);
+        setup.Sessions.AttachEditor(setup.Editor("A"));
+        setup.EndReopening();
+        var controller = setup.Controller;
+        var file = Path.Combine(Path.GetDirectoryName(setup.File)!, "frame.png");
+        File.WriteAllBytes(file, Convert.FromBase64String(Png));
+        controller.Transcript.ApplyEntry(new AgentToolCallStarted(controller.ThreadId, controller.ActiveTurnId, DateTimeOffset.UtcNow, "render", "render_still"));
+        var card = controller.Timeline.OfType<AgentToolItem>().Last();
+        var resolved = AgentUiImageSource.Resolve("frame.png", card.ProjectDirectory);
+        var expected = AgentUiImageSource.Resolve(file, card.ProjectDirectory);
+        Assert.That(expected, Is.Not.Null);
+        Assert.That(resolved, Is.EqualTo(expected));
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Images_shown_before_the_rename_follow_their_files(bool absolute)
+    {
+        await using var setup = await Renaming.StartAsync();
+        AgentThreadController controller = setup.Controller;
+        Guid thread = controller.ThreadId;
+        Guid? turn = controller.ActiveTurnId;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        string before = Path.Combine(Path.GetDirectoryName(setup.File)!, "frame.png");
+        File.WriteAllBytes(before, Convert.FromBase64String(Png));
+        string image = absolute ? before : "frame.png";
+        string envelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { uiVersion = 1, surface = AgentUiSurfaceCodec.ToJsonElement(new AgentUiSurface("card", "Card", new AgentUiTextNode("Text"))) }
+        });
+        AgentTimelineEvent[] entries =
+        [
+            new AgentUserMessage(thread, turn, now, "Look", [new(before, "frame.png", "image/png", null, true)],
+                Notes: [new AgentReviewNote(Guid.NewGuid(), 0, ImagePath: before)]),
+            new AgentAssistantMessageCompleted(thread, turn, now, $"![frame]({image})", "reply"),
+            new AgentToolCallStarted(thread, turn, now, "render", "render_still"),
+            new AgentToolCallCompleted(thread, turn, now, "render", AgentToolStatus.Completed, [new AgentToolOutput("image", Uri: new Uri(before).AbsoluteUri)]),
+            new AgentToolCallStarted(thread, turn, now, "card", "mcp__beutl__present_ui", "beutl"),
+            new AgentToolCallCompleted(thread, turn, now, "card", AgentToolStatus.Completed, [new AgentToolOutput("text", envelope)])
+        ];
+        foreach (AgentTimelineEvent entry in entries)
+            controller.Transcript.ApplyEntry(entry);
+
+        string after = Path.Combine(setup.Workspace.Root, "After", "frame.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(after)!);
+        File.Move(before, after);
+        setup.Rename(project: true);
+        setup.EndReopening();
+
+        string? expected = AgentUiImageSource.Resolve(after, null);
+        Assert.That(expected, Is.Not.Null);
+        void Check(IEnumerable<AgentTimelineItemViewModel> items)
+        {
+            AgentUserItem user = items.OfType<AgentUserItem>().Last();
+            AgentToolItem tool = items.OfType<AgentToolItem>().Single(item => item.ToolCallId == "render");
+            AgentSurfaceItem card = items.OfType<AgentSurfaceItem>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(user.Entry.Attachments![0].Path, Is.EqualTo(after));
+                Assert.That(user.Attachments[0].Preview?.Path, Is.EqualTo(after));
+                Assert.That(user.Notes[0].Picture?.Path, Is.EqualTo(after));
+                Assert.That(items.OfType<AgentAssistantItem>().Single().Images.SingleOrDefault()?.Path, Is.EqualTo(expected));
+                Assert.That(tool.Images.SingleOrDefault()?.Path, Is.EqualTo(after));
+                Assert.That(AgentUiImageSource.Resolve(image, tool.ProjectDirectory, tool.MovedFiles), Is.EqualTo(expected));
+                Assert.That(AgentUiImageSource.Resolve(image, card.ProjectDirectory, card.MovedFiles), Is.EqualTo(expected));
+            });
+        }
+
+        Check(controller.Timeline);
+        // As when the thread is read again.
+        controller.Transcript.Restore(entries);
+        Check(controller.Timeline);
+    }
+
+    [AvaloniaTest]
+    public async Task Files_of_queued_messages_and_drafts_follow_the_rename()
+    {
+        await using var setup = await Renaming.StartAsync();
+        string before = Path.Combine(Path.GetDirectoryName(setup.File)!, "notes.txt");
+        File.WriteAllText(before, "notes");
+        AgentContextMention mention = new(AgentContextMentionKind.File, "notes.txt", Path: before);
+        var message = new AgentQueuedMessage(setup.Editor("A"), setup.Queued.Provider, "Third", includeSceneContext: true,
+            [new(before, "notes.txt", "text/plain", null, false)], [], [mention]);
+        await setup.Controller.SubmitAsync(message);
+        await setup.Sessions.SaveDraftByKeyAsync(AgentDraftStore.DefaultDraftKey, new AgentDraft("Draft", [new(before)], Mentions: [mention]));
+
+        string after = Path.Combine(setup.Workspace.Root, "After", "notes.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(after)!);
+        File.Move(before, after);
+        setup.Rename(project: true);
+        setup.Sessions.AttachEditor(setup.Editor("A"));
+        setup.EndReopening();
+        await setup.FinishAsync();
+
+        AgentDraft? draft = (await setup.Sessions.LoadDraftByKeyAsync(AgentDraftStore.DefaultDraftKey, CancellationToken.None)).Draft;
+        Assert.Multiple(() =>
+        {
+            Assert.That(message.Mentions![0].Path, Is.EqualTo(after));
+            Assert.That(setup.Workspace.Submissions[^1].Attachments.Single().Path, Is.EqualTo(after));
+            Assert.That(draft!.Attachments.Single().Path, Is.EqualTo(after));
+            Assert.That(draft.Mentions![0].Path, Is.EqualTo(after));
+        });
+    }
+
     // The runtime refuses a turn under the new name while the session of the old one closes.
     [AvaloniaTest]
     public async Task A_queued_message_waits_for_the_session_before_the_rename_to_close()
@@ -211,7 +328,7 @@ public sealed class AgentThreadRenameTests
                 System.IO.File.Move(before, File);
                 Workspace.ThreadSessions.FollowRename(before, File);
                 Workspace.ThreadSessions.SetReopening(File, true);
-                Workspace.ThreadSessions.MoveScenes(File, path => Path.Combine(Folder, Path.GetRelativePath(folder, path)));
+                Workspace.ThreadSessions.MoveScenes(File, path => path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? Path.Combine(Folder, Path.GetRelativePath(folder, path)) : null);
             }
             else
             {

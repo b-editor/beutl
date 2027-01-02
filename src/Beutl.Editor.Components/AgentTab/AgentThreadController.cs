@@ -48,7 +48,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         _host = host;
         _project = project;
-        _transcript = new AgentThreadTimeline(StopBackgroundTaskAsync, host.GetWorkingDirectory(project.ProjectPath));
+        _transcript = new AgentThreadTimeline(StopBackgroundTaskAsync, host.GetWorkingDirectory(project.ProjectPath), project.MovedFiles);
         ThreadId = threadId;
         QueuedMessages = new(_queue);
         PendingPermissions = new(_permissions);
@@ -418,6 +418,9 @@ internal sealed partial class AgentThreadController : AgentBindable
             turn.Message.Editor = null;
     }
 
+    // The project has another path now.
+    internal void FollowProject() => _transcript.MoveTo(_host.GetWorkingDirectory(_project.ProjectPath));
+
     internal void KeepScenes()
     {
         foreach (var message in _queue)
@@ -433,6 +436,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         _active?.Message.MoveScene(map);
         if (_lastRun is { } last)
             _lastRun = (last.Provider, AgentQueuedMessage.MovedScene(last.Scene, map));
+        _transcript.FollowMovedFiles();
     }
 
     internal void ResolveQueuedEditors()
@@ -601,7 +605,6 @@ internal sealed partial class AgentThreadController : AgentBindable
                 return true;
             }, TimeSpan.FromSeconds(1));
             var turn = new ActiveTurn(cancellation, message);
-            AgentTurnRequest request = message.CreateRequest(ThreadId, turn.Id);
             _active = turn;
             _project.TrackSession(_host.Runtime, ThreadId);
             Diagnostic = null;
@@ -613,7 +616,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                 _queue.Remove(message);
                 ReleaseHeldMessages();
                 UpdateQueue();
-                _transcript.ShowSending(request);
+                _transcript.ShowSending(message.CreateRequest(ThreadId, turn.Id));
             }
             PublishState();
 
@@ -631,6 +634,8 @@ internal sealed partial class AgentThreadController : AgentBindable
                     cancellation.Token.ThrowIfCancellationRequested();
                 }
                 message.Editor = _project.EditorToSend(message);
+                // Its files can have moved while it waited.
+                var request = message.CreateRequest(ThreadId, turn.Id);
                 outcome = await _host.RunTurnAsync(message.Editor, _project.ProjectPath, message.Provider,
                     request, callbacks, cancellation.Token);
             }
