@@ -93,6 +93,9 @@ class CheckPackageTests(unittest.TestCase):
             "HostPackages.targets lists YamlDotNet, which is not shipped in Beutl's host runtime closure",
         ])
 
+    def test_main_fails_when_sdk_package_is_missing(self):
+        self.assertEqual(check.main([str(self.directory), "--version", VERSION]), 1)
+
 
 class CommittedSdkHostPackagesTests(unittest.TestCase):
     def test_non_host_packages_are_excluded_and_aspnetcore_packages_remain(self):

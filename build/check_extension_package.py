@@ -139,7 +139,10 @@ def main(argv=None):
     artifacts = args.artifacts.resolve()
 
     sdk_nupkg = artifacts / f"Beutl.Extensibility.Sdk.{args.version}.nupkg"
-    sdk_problems = check_sdk_host_packages(sdk_nupkg) if sdk_nupkg.is_file() else []
+    if not sdk_nupkg.is_file():
+        print(f"error: missing SDK package: {sdk_nupkg}", file=sys.stderr)
+        return 1
+    sdk_problems = check_sdk_host_packages(sdk_nupkg)
 
     with tempfile.TemporaryDirectory() as work:
         project = Path(work) / NAME
