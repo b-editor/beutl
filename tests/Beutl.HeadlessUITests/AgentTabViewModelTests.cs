@@ -1819,11 +1819,13 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public List<Guid> ClosedSessions { get; } = [];
+    // What a session waits for to be closed.
+    public Task SessionClosing { get; set; } = Task.CompletedTask;
     public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
     {
         lock (ClosedSessions)
             ClosedSessions.Add(threadId);
-        return Task.CompletedTask;
+        return SessionClosing;
     }
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

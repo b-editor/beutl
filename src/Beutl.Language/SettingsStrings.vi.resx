@@ -1196,7 +1196,7 @@
     <value>Thời điểm cập nhật</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Cập nhật tự động có hiệu lực trước khi mở dự án ở lần khởi chạy tiếp theo.</value>
+    <value>Cập nhật tự động có hiệu lực khi Beutl khởi động, trước khi mở dự án.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Chỉ thông báo</value>

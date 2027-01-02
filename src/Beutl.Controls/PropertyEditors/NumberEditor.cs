@@ -115,6 +115,6 @@ public class NumberEditor<TValue> : ValueStringEditor<TValue>
 
     private protected override TValue Scrub(TValue value, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
     {
-        return NumberEditorHelper.AddPreservingScale(value, scrub.NextDelta<TValue>(header, e) * SmallChange);
+        return scrub.NextValue(value, SmallChange, header, e);
     }
 }

@@ -175,6 +175,7 @@ public sealed class TimelineLayerHeightTests
             property.SetKeyFrameAnimation(animation);
         }
 
+        PropertyPair.Find(shape.Width)!.SetKeepsSeparated(false);
         host.Model.AttachInline(PropertyPair.Find(shape.Width)!, animated);
         host.Model.AttachInline(
             new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Opacity, shape), animated);

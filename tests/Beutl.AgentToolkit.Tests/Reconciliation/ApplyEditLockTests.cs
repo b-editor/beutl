@@ -107,6 +107,69 @@ public sealed class ApplyEditLockTests
         });
     }
 
+    [TestCase("move")]
+    [TestCase("insert")]
+    [TestCase("nested")]
+    public void Apply_edit_rejects_placing_an_element_in_a_locked_group(string edit)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element group = AddGroup(0);
+        if (edit == "nested") AddGroup(1);
+        group.IsLocked.Value = true;
+        Element other = AddElement(scene, "Other", zIndex: 5);
+        other.Start.Value = MediaTime.Zero;
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        int count = scene.Children.Count;
+
+        ToolResult<ApplyEditResponse> result = tools.ApplyEdit(
+            patch: edit == "move"
+                ? ElementPatch(other, new JsonObject { [nameof(Element.ZIndex)] = 2 })
+                : InsertPatch("New title", zIndex: 2),
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error?.Message, Does.Contain("locked group"));
+            Assert.That(scene.Children, Has.Count.EqualTo(count));
+            Assert.That(other.ZIndex.Value, Is.EqualTo(5));
+        });
+
+        ToolResult<ApplyEditResponse> beside = tools.ApplyEdit(
+            patch: InsertPatch("Beside", zIndex: 8), schemaVersion: SchemaVersion.Current);
+        Assert.That(beside.IsSuccess, Is.True, beside.Error?.Message);
+
+        Element AddGroup(int zIndex)
+        {
+            Element added = AddElement(scene, "Group", zIndex);
+            added.Start.Value = MediaTime.Zero;
+            added.AddObject(new DrawableGroup());
+            added.Objects.OfType<PortalObject>().Single().Count.Value = 2;
+            return added;
+        }
+    }
+
+    [Test]
+    public void Apply_edit_lets_an_agent_lock_a_group_with_its_contents()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element group = AddElement(scene, "Group", zIndex: 0);
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 1;
+        Element member = AddElement(scene, "Member", zIndex: 1);
+        member.Start.Value = MediaTime.Zero;
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(
+            patch: ElementPatch(group, new JsonObject { [nameof(Element.IsLocked)] = true }),
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(scene.IsInLockedGroup(member), Is.True);
+    }
+
     [Test]
     public void Apply_edit_lets_an_agent_lock_elements_and_layers()
     {

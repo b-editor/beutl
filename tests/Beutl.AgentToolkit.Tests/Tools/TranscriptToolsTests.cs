@@ -230,6 +230,31 @@ public sealed class TranscriptToolsTests
         Assert.That((work.Subtitles, work.Session.History.CanUndo), Is.EqualTo((Array.Empty<string>(), false)));
     }
 
+    // Cleaning up unused assets needs to know all that the history keeps.
+    [Test]
+    public async Task Edits_of_the_transcript_leave_the_references_of_the_history_known()
+    {
+        await using Workspace work = await Workspace.OpenAsync();
+        string name = (await work.Read()).Recordings.Single().Id;
+        Success(await work.Call<AddTranscriptSubtitlesResponse>("add_transcript_subtitles"));
+        Success(await work.Call<EditTranscriptResponse>("cut_transcript_words", ("words", new[] { $"{name}:2" })));
+        Success(await work.Call<CorrectTranscriptResponse>("correct_transcript_words", ("corrections", new[]
+        {
+            new { words = $"{name}:4", text = "sunny." },
+        })));
+        Success(await work.Call<TranscribeSceneResponse>(
+            "transcribe_scene", ("language", "ja"), ("again", true), ("downloadModels", true), ("waitSeconds", 0)));
+        work.Hear([new SpeechWord("rain.", 1, 1.5)]);
+        TranscriptionJobs jobs = work.Server.Services.GetRequiredService<TranscriptionJobs>();
+        await jobs.StopAsync(work.Place, jobs.Find(work.Place)!);
+        Assert.That(work.Subtitles, Is.EqualTo(new[] { "rain." }));
+
+        var operations = work.Session.History.GetRetainedOperations().ToArray();
+        Assert.That(operations.OfType<Beutl.Editor.Operations.CustomOperation>().Count(), Is.GreaterThanOrEqualTo(5));
+        Assert.That(operations.Where(operation => Beutl.Editor.Operations.ChangeOperationTargets.RetainedValues(operation) is null), Is.Empty);
+        Assert.That(Beutl.Editor.ProjectAssetReferences.Capture(work.Session.Project, [], operations, CancellationToken.None).Incomplete, Is.False);
+    }
+
     private static T Success<T>(ToolResult<T> result)
     {
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);

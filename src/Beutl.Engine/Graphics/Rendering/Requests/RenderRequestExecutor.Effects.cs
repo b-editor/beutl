@@ -325,6 +325,14 @@ internal sealed partial class RenderRequestExecutor
                     requestedScale);
             }
 
+            // An input nothing is needed of would be drawn whole, as particles are that all fell out of the frame.
+            if (payload.OnlyProducesOutput && (requiredRegion.Width == 0 || requiredRegion.Height == 0))
+            {
+                foreach (RenderFragmentReference input in fragment.Inputs)
+                    CompleteFragmentUse(input);
+                return [];
+            }
+
             var inputs = new EffectRenderValues();
             EffectiveScale inputRequestScale = requestedScale
                 ?? (!fragment.EffectiveScale.IsUnbounded
@@ -393,6 +401,7 @@ internal sealed partial class RenderRequestExecutor
                             if (selectedBounds != value.Bounds)
                             {
                                 if (value.PreserveImperativeRasterPlacement
+                                    || target.HasOwnCompleteBounds
                                     || value.RasterBounds.Contains(value.CompleteBounds))
                                 {
                                     // Preserve a complete backing so later effect-item effects can sample

@@ -6,6 +6,9 @@ namespace Beutl.Editor.Components.Helpers;
 // The editor's dock, for tool tabs that save, apply or reset its layout.
 internal interface IToolDockHost
 {
+    // Whether the editor of the dock is open. Its tabs close with it, and nothing is to be edited in it after that.
+    bool IsEditorOpen { get; }
+
     // The dock's layout, and whether the project list is open with it.
     JsonObject CaptureLayout();
 

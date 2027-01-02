@@ -152,6 +152,45 @@ public class PlayerViewModelQuiescenceTests
     }
 
     [AvaloniaTest]
+    [TestCase(true, false, 2.0f)]
+    [TestCase(true, true, 0.5f)]
+    [TestCase(false, false, 1.0f)]
+    public async Task Shuttle_during_normal_playback_goes_on_from_its_speed(bool forward, bool fineGrain, float speed)
+    {
+        EditViewModel editor = await OpenEditor();
+        var clock = (IEditorClock)editor.GetService(typeof(IEditorClock))!;
+        editor.Scene.Duration.Value = MediaTime.FromSeconds(600);
+        clock.Seek(MediaTime.FromSeconds(300));
+        PlayerViewModel player = editor.Player;
+        // As normal playback is, which needs an audio device.
+        var playback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        SetPlaybackTask(player, playback.Task);
+        player.PlaybackDirection.Value = PlaybackDirection.Forward;
+        player.IsPlaying.Value = true;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subscription = player.IsPlaying.Skip(1).Subscribe(playing =>
+        {
+            if (playing) started.TrySetResult();
+        });
+
+        try
+        {
+            if (forward) player.ShuttleForward(fineGrain);
+            else player.ShuttleBackward(fineGrain);
+            playback.SetResult();
+            await started.Task.WaitAsync(TestLimits.Hang);
+
+            Assert.That(player.PlaybackDirection.Value, Is.EqualTo(forward ? PlaybackDirection.Forward : PlaybackDirection.Backward));
+            Assert.That(player.PlaybackSpeed.Value, Is.EqualTo(speed));
+        }
+        finally
+        {
+            playback.TrySetResult();
+            await player.Pause().WaitAsync(TestLimits.Hang);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Shuttle_pause_drains_clock_updates_before_restarting_in_the_other_direction()
     {
         EditViewModel editor = await OpenEditor();

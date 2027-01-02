@@ -3,6 +3,7 @@ using Beutl.Audio.Effects;
 using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.AudioVisualizers;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
@@ -42,6 +43,26 @@ public class AudioVisualizerDrawableTests
                 for (int x = 40; x < 360; x++)
                     hasOutset |= bitmap.SKBitmap.GetPixel(x, y).Alpha != 0;
             Assert.That(hasOutset, Is.True, "Caps/dots must survive above the nominal 80-pixel-high signal rectangle.");
+        });
+    }
+
+    [Test]
+    public void SpectrumStroke_KeepsPixelsOutsideTheSignalRectangle()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var drawable = CreateSpectrum();
+            drawable.Shape.Value = new LineSpectrumShape { Thickness = { Value = 40 } };
+            // An effect has the visualizer drawn into a target of its own, which ends at the bounds that it reports.
+            drawable.FilterEffect.Value = new OpacityEffect { Opacity = { Value = 90 } };
+            AttachSyntheticSource(drawable);
+            using Bitmap bitmap = RenderWithSamples(drawable, new PixelSize(400, 200), 1);
+            bool hasOutset = false;
+            for (int y = 150; y < 155; y++)
+                for (int x = 40; x < 360; x++)
+                    hasOutset |= bitmap.SKBitmap.GetPixel(x, y).Red > 128;
+            Assert.That(hasOutset, Is.True, "The stroke must survive below the nominal 80-pixel-high signal rectangle.");
         });
     }
 

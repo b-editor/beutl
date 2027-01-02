@@ -64,6 +64,7 @@ public class TimelineAnimationMarksTests
         translate.X.SetKeyFrameAnimation(Animation((1.0, 0f)));
         translate.Y.SetKeyFrameAnimation(Animation((1.0, 50f)));
         shape.Transform.Value = translate;
+        PropertyPair.Find(translate.X)!.SetKeepsSeparated(false);
         var fill = new SolidColorBrush(Colors.Orange);
         KeyFrameAnimation<float> opacity = Animation((2.75, 40f));
         opacity.UseGlobalClock.Value = true;

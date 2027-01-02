@@ -411,6 +411,12 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                         audioLayerDelta ??= FindFileImportAudioLayerDelta(scene, itemResults, index);
                         ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, audioLayerDelta.Value);
                     }
+                    else if (description.SkipsLockedLayers && !description.StacksAboveScene)
+                    {
+                        int delta = ElementPlacementHelper.FindUnlockedLayerDelta(scene, elements, materialization.KeepsArrangement)
+                                    ?? throw new NoUnlockedLayerException(description.Layer);
+                        if (delta != 0) ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, delta);
+                    }
                     else if (materialization.KeepsArrangement)
                     {
                         if (materialization.KeepsStart)
@@ -455,6 +461,13 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (NoUnlockedLayerException ex)
+        {
+            _logger.LogInformation(
+                "Refusing element batch because no unlocked layer is left from layer {Layer} on.",
+                ex.Layer);
+            return ElementAddResult.Failed(new LockedElementLayerFailure(ex.Layer));
         }
         catch (Exception ex)
         {
@@ -506,6 +519,13 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         // Check the full sequence at the chosen start so later sound clips stay on the same track.
         var range = new TimeRange(start, duration);
         int layer = Math.Max(requestedLayer, checked(lastClipLayer + 1 - offsets.Min()));
+        if (items[firstAudio].Description.SkipsLockedLayers)
+        {
+            int unlocked = ElementPlacementHelper.FindUnlockedLayer(scene, layer, offsets, range, needsRoom: true)
+                           ?? throw new NoUnlockedLayerException(requestedLayer);
+            return unlocked - requestedLayer;
+        }
+
         while (offsets.Any(offset => scene.IsLayerLocked(checked(layer + offset))
                                      || scene.ElementIndex.Overlaps(checked(layer + offset), range)))
         {
@@ -516,10 +536,11 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     }
 
     // The first locked layer among a request's layers, which refuses it. Requests placed on free layers at commit
-    // time already avoid any locked destination.
+    // time, or whose layer nobody chose, avoid any locked destination there.
     private static int? FindLockedTargetLayer(Scene scene, ElementDescription description, IEnumerable<int> layers)
     {
-        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.Group is not null) return null;
+        if (description.StacksAboveScene || description.PlaceOnSeparateAudioTrack || description.SkipsLockedLayers
+            || description.Group is not null) return null;
 
         foreach (int layer in layers)
         {
@@ -682,4 +703,10 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         IReadOnlySet<int> TargetLayers);
 
     private sealed record CommitValidationFailure(ElementAddFailure Failure);
+
+    // Rolls back what earlier items of the batch added.
+    private sealed class NoUnlockedLayerException(int layer) : Exception
+    {
+        public int Layer { get; } = layer;
+    }
 }

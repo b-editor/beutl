@@ -165,6 +165,7 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
                 // A connection a node makes to itself is listed by both of its ports.
                 .Distinct()];
 
+        graph.DisconnectOuterPorts(node);
         foreach (Connection connection in touching)
         {
             graph.Disconnect(connection);

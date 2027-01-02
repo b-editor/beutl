@@ -12,10 +12,12 @@ public sealed partial class Reconciler
 {
     // Applies the full desired document to a throwaway clone of the current root, so newly inserted subtrees exist and
     // are findable by Id here — unlike the live root the diff runs against. Internal so tests can read the clone.
+    // readsPortsWhole must match the live write, or the lock check misses what a reload clears from a port.
     internal CoreObject BuildValidationSandbox(
         IEditingSession session,
         JsonObject currentDocument,
-        JsonObject desiredDocument)
+        JsonObject desiredDocument,
+        bool readsPortsWhole = false)
     {
         // The clone may have no parent hierarchy, so its times are read on the live scene's frame grid, as Apply reads them there.
         using IDisposable? frameGrid = (session.Root as IHierarchical)?.FindHierarchicalParent<Scene>(includeSelf: true) is { } scene
@@ -35,7 +37,7 @@ public sealed partial class Reconciler
         using var appliedIncidents = DeserializationIncidents.BeginCapture();
         try
         {
-            new DeclarativeDocumentApplier(fonts).Apply(sandboxRoot, payload);
+            new DeclarativeDocumentApplier(fonts) { ReadsPortsWhole = readsPortsWhole }.Apply(sandboxRoot, payload);
         }
         catch (ReconcileException)
         {

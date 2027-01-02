@@ -803,6 +803,43 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    public async Task ClosingTheTabWhileListeningAgain_KeepsWhatWasHeard_AsOneStepToUndo()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        int steps = host.Editor.HistoryManager.UndoCount;
+        Task listening = host.ListenAgainUntilStopped();
+
+        host.Model.Dispose();
+        await listening;
+
+        Assert.That(host.Editor.HistoryManager.UndoCount, Is.EqualTo(steps + 1));
+        Assert.That(host.Subtitles[0].Text, Is.EqualTo("雨です"));
+        host.Editor.HistoryManager.Undo();
+        Assert.That(host.Known.Words, Is.EqualTo(s_words));
+        Assert.That(host.Subtitles[0].Text, Is.EqualTo("えーと、今日は晴れです"));
+    }
+
+    [AvaloniaTest]
+    public async Task ClosingTheEditorWhileListeningAgain_RecordsNothing()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        Element subtitle = host.SubtitleElements[0];
+        var history = host.Editor.HistoryManager;
+        Task listening = host.ListenAgainUntilStopped();
+
+        Assert.That(TestShell.Editor.TryGetTabItem(host.Editor.Scene, out var tab), Is.True);
+        await TestShell.Editor.CloseTabItem(tab!, saveChanges: false);
+        int steps = history.UndoCount;
+        host.Model.Dispose();
+        await listening;
+
+        Assert.That(history.UndoCount, Is.EqualTo(steps));
+        Assert.That(((TextBlock)subtitle.Objects[0]).Text.Value, Is.EqualTo("えーと、今日は晴れです"));
+    }
+
+    [AvaloniaTest]
     public async Task AnotherLanguage_KeepsTheText_UntilItsModelsAreThere()
     {
         await using Host host = await Host.OpenAsync();
@@ -1043,6 +1080,21 @@ public class TranscriptTabTests
         {
             Model.SetSubtitles(Model.GetTemplates()[0]);
             HeadlessTestHelpers.Render(3);
+        }
+
+        // Hears other words, and then goes on until it is stopped.
+        public Task ListenAgainUntilStopped()
+        {
+            Model.TranscribeForTesting = async token =>
+            {
+                Change(known => known.With(new SpeechRange(0, 10), [new SpeechWord("雨です。", 1, 3)]));
+                var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                using (token.Register(() => stopped.TrySetCanceled(token)))
+                    await stopped.Task;
+            };
+            Task listening = Model.ListenAsync(again: true);
+            Assert.That(Known.Words.Length, Is.EqualTo(1));
+            return listening;
         }
 
         public void AddSoundWithoutText()

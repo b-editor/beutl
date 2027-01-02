@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
 using Beutl.Language;
@@ -143,17 +144,34 @@ internal sealed class TranscriptEditor
             ImmutableArray<SpeechSubtitle> known = Find(project, media)?.Subtitles ?? [];
             _service.Update(project, media, transcript => transcript.WithOneSubtitle(new SpeechRange(corrected[0].Start, corrected[0].End)));
             ImmutableArray<SpeechSubtitle> after = Find(project, media)?.Subtitles ?? [];
-            _history.Record(
-                () => _service.Update(project, media, transcript => transcript.WithRanges(known, after)),
-                () => _service.Update(project, media, transcript => transcript.WithRanges(after, known)));
+            RecordRanges(project, media, known, after);
             List<SubtitleLine> lines = ReadSubtitles(project);
             _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
-            _history.Record(
-                () => _service.Update(project, media, transcript => transcript.Replace(heard, corrected)),
-                () => _service.Update(project, media, transcript => transcript.Replace(corrected, heard)));
+            RecordWords(project, media, heard, corrected);
             UpdateSubtitles(project, lines);
         }, CommandNames.CorrectWords);
     }
+
+    // These are methods of their own, so that the history keeps nothing but the service and the text.
+    private void RecordRanges(string project, string media, ImmutableArray<SpeechSubtitle> before, ImmutableArray<SpeechSubtitle> after)
+    {
+        TranscriptionService service = _service;
+        Record(
+            () => service.Update(project, media, transcript => transcript.WithRanges(before, after)),
+            () => service.Update(project, media, transcript => transcript.WithRanges(after, before)));
+    }
+
+    private void RecordWords(string project, string media, SpeechWord[] before, SpeechWord[] after)
+    {
+        TranscriptionService service = _service;
+        Record(
+            () => service.Update(project, media, transcript => transcript.Replace(before, after)),
+            () => service.Update(project, media, transcript => transcript.Replace(after, before)));
+    }
+
+    // Transcripts hold no media, so cleaning up unused assets need not look into these.
+    private void Record(Action apply, Action revert)
+        => _history.Record(new CustomOperation(apply, revert) { RetainsNoValues = true, SequenceNumber = _history.GetNextSequenceNumber() });
 
     // Subtitles for the words that have none yet, or another look for those that are there. Whether it was the first.
     public bool SetSubtitles(string project, CaptionTemplate template, IReadOnlySet<int>? layers)
@@ -191,14 +209,20 @@ internal sealed class TranscriptEditor
         List<SubtitleLine> lines = ReadSubtitles(project);
         _history.ExecuteInTransaction(() =>
         {
-            _history.Record(
-                () => Array.ForEach(changes, change => PutBack(change.Media, change.After)),
-                () => Array.ForEach(changes, change => PutBack(change.Media, change.Before)));
+            RecordHeard(project, changes);
             UpdateSubtitles(project, lines, all: true);
         }, CommandNames.TranscribeAgain);
+    }
+
+    private void RecordHeard(string project, (string Media, Transcript Before, Transcript After)[] changes)
+    {
+        TranscriptionService service = _service;
+        Record(
+            () => Array.ForEach(changes, change => PutBack(change.Media, change.After)),
+            () => Array.ForEach(changes, change => PutBack(change.Media, change.Before)));
 
         void PutBack(string media, Transcript transcript)
-            => _service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words, Language = transcript.Language });
+            => service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words, Language = transcript.Language });
     }
 
     // Goes back with the edit of the scene that it belongs to.
@@ -207,17 +231,19 @@ internal sealed class TranscriptEditor
         Transcript before = Find(project, media) ?? Transcript.Empty;
         _service.Update(project, media, change);
         Transcript after = Find(project, media) ?? Transcript.Empty;
-        _history.Record(() => PutBack(after), () => PutBack(before));
+        TranscriptionService service = _service;
+        Guid scene = _scene.Id.Value;
+        Record(() => PutBack(after), () => PutBack(before));
 
         // Another scene has a history of its own.
         void PutBack(Transcript known)
-            => _service.Update(project, media, transcript => transcript with
+            => service.Update(project, media, transcript => transcript with
             {
                 Cuts = known.Cuts,
                 Subtitles =
                 [
-                    .. transcript.Subtitles.Where(subtitle => subtitle.Scene != _scene.Id.Value),
-                    .. known.Subtitles.Where(subtitle => subtitle.Scene == _scene.Id.Value),
+                    .. transcript.Subtitles.Where(subtitle => subtitle.Scene != scene),
+                    .. known.Subtitles.Where(subtitle => subtitle.Scene == scene),
                 ],
             });
     }

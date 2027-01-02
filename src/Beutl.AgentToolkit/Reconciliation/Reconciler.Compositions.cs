@@ -102,6 +102,15 @@ public sealed partial class Reconciler
                         $"The clips of a composition go on the layers that its tracks ask for, counted from the layer of its page element. Give {DescribeElement(page)} a layer (ZIndex) from which none of them is locked, or ask the user to unlock layer {placement.Layer} in the timeline. {LockHint}"));
                 }
 
+                if (scene.IsInLockedGroup(placement.Output, placement.Layer, placement.Range))
+                {
+                    throw new ReconcileException(new ToolError(
+                        ErrorCode.ValidationRejected,
+                        $"The element for the clip '{placement.ClipId}' of the composition '{file}' would be placed in a locked group on layer {placement.Layer}.",
+                        ElementTarget(page),
+                        $"Give {DescribeElement(page)} another layer (ZIndex), so that the clips are placed outside the group, or ask the user to unlock the group in the timeline. {LockHint}"));
+                }
+
                 foreach (Element locked in lockedElements)
                 {
                     if (locked.ZIndex.Value == placement.Layer && locked.Range.Intersects(placement.Range))
