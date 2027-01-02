@@ -84,13 +84,13 @@ internal sealed class VideoFileMedia : IAsyncDisposable
     {
         using VideoSource.Resource video = VideoSource.Open(path)
             .ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders, DisableResourceShare = true });
-        if (video.IsOffline || video.MediaReader is not { } reader || video.FrameRate is not { Numerator: > 0, Denominator: > 0 } rate
+        if (video.IsOffline || video.MediaReader is null || video.FrameRate is not { Numerator: > 0, Denominator: > 0 } rate
             || video.LogicalFrameSize is not { Width: > 0, Height: > 0 } size)
         {
             return null;
         }
 
-        long frames = reader.VideoInfo.NumFrames > 0 ? reader.VideoInfo.NumFrames : video.Duration.ToFrame(rate, MidpointRounding.AwayFromZero);
+        long frames = Beutl.Editor.Services.VideoFileRange.CountFrames(video);
         if (frames <= 0) return null;
 
         bool hasSound;

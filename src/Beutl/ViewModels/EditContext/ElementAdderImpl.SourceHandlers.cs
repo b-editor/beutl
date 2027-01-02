@@ -485,24 +485,28 @@ internal sealed partial class ElementAdderImpl
                         VideoSource video = VideoSource.Open(fileName);
                         sourceVideo.Source.Value = video;
                         sourceVideo.FrameFit.Value = fit;
-                        TimeRange? chosen = context.Description.SourceRange;
-                        MediaTime? known = null;
+                        TimeRange? chosen = null;
                         TrackDurationResource(
                             videoElement,
                             () => video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
-                            resource => known = !resource.IsOffline && resource.Duration > MediaTime.Zero
-                                ? resource.Duration
-                                : null,
+                            resource =>
+                            {
+                                // The file may have been replaced since.
+                                if (context.Description.SourceRange is var (time, frames, rate) && !resource.IsOffline
+                                    && resource.FrameRate == rate && Beutl.Editor.Services.VideoFileRange.CountFrames(resource) == frames)
+                                {
+                                    chosen = time;
+                                }
+
+                                return !resource.IsOffline && resource.Duration > MediaTime.Zero
+                                    ? resource.Duration
+                                    : null;
+                            },
                             resources);
-                        // The file may have been replaced by a shorter one since.
-                        if (chosen is { } part && !(part.Start >= known))
+                        if (chosen is { } part)
                         {
                             sourceVideo.OffsetPosition.Value = part.Start;
                             videoElement.Length.Value = part.Duration;
-                        }
-                        else
-                        {
-                            chosen = null;
                         }
 
                         if (!filePreflight.HasAudio)

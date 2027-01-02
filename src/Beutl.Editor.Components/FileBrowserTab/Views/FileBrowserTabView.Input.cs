@@ -28,6 +28,7 @@ public partial class FileBrowserTabView
     // In the page of the places.
     private FileEntryControl? _selectedPlace;
     private bool _isSpaceDown;
+    private bool _isEnterDown;
 
     private static bool IsPlace(FileEntryControl entry) => entry.Classes.Contains("place");
 
@@ -143,10 +144,15 @@ public partial class FileBrowserTabView
         {
             case Key.Enter when plain && entry?.Item is { } item:
                 e.Handled = true;
+                bool isRepeat = _isEnterDown;
+                _isEnterDown = true;
                 if (isPlace && item.IsDirectory)
                     OpenPlace(item);
                 else if (viewModel.FindPreviewOf(item) is { } shown)
-                    await shown.AddAsync();
+                {
+                    // Once for a key that is held down, also when it has opened the preview.
+                    if (!isRepeat) await shown.AddAsync();
+                }
                 else if (viewModel.AddsOnDoubleClick && viewModel.SelectedItems.Count > 1 && viewModel.SelectedItems.Contains(item))
                     await AddAsync(GetTargets(item), entry);
                 else
@@ -215,12 +221,15 @@ public partial class FileBrowserTabView
         base.OnKeyUp(e);
         if (e.Key == Key.Space)
             _isSpaceDown = false;
+        else if (e.Key == Key.Enter)
+            _isEnterDown = false;
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
         _isSpaceDown = false;
+        _isEnterDown = false;
     }
 
     private static FileEntryControl? FindTreeEntry(object? source)

@@ -90,7 +90,7 @@ internal sealed class SceneFileImporter(
 
     private static ElementDescription WithChosenRange(ElementDescription description, VideoFileRanges ranges)
         => description.Source is ElementSource.File file && ranges.Find(file.FileName) is { } range
-            ? description with { SourceRange = range.Time }
+            ? description with { SourceRange = (range.Time, range.FrameCount, range.FrameRate) }
             : description;
 
     public void ReportSkippedCues(IReadOnlyList<string> files)

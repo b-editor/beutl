@@ -40,6 +40,7 @@ internal sealed class VideoFilePreviews(Func<PreviewSoundDevice?>? openSound = n
     {
         foreach (VideoFilePreviewTabViewModel preview in _open.Where(preview => isMeant(preview.FilePath)).ToArray())
             preview.Close();
-        return _closing;
+        // The others may have shown one of them before.
+        return Task.WhenAll([_closing, .. _open.Select(preview => preview.WhenReleasedAsync(isMeant))]);
     }
 }

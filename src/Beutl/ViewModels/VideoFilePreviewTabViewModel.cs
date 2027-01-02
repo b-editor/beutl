@@ -35,6 +35,8 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
     private VideoFileMedia? _media;
     private Task _loading = Task.CompletedTask;
     private Task _closing = Task.CompletedTask;
+    // Files that are still being opened or closed.
+    private readonly List<(string Path, Task Work)> _pending = [];
     private Task _adding = Task.CompletedTask;
     // The last frame that the window has not shown yet.
     private (VideoFileMedia Media, int Number, Ref<Bitmap> Picture)? _arrived;
@@ -46,6 +48,7 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
     private int _position;
     private Size _room;
     private bool _isShowing;
+    private bool _isOnScreen;
     private bool _isDisposed;
 
     public VideoFilePreviewTabViewModel(EditViewModel editor, VideoFilePreviewHost host, string path)
@@ -84,7 +87,11 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
         IsLoopEnabled.Skip(1).Subscribe(_ => Restart()).DisposeWith(_disposables);
         // Nobody sees it behind another tab or in another scene.
         IsSelected.Where(static isSelected => !isSelected).Subscribe(_ => Pause()).DisposeWith(_disposables);
-        editor.EditorService.IsSelectedEditor(editor).Where(static isShown => !isShown).Subscribe(_ => Pause()).DisposeWith(_disposables);
+        editor.EditorService.IsSelectedEditor(editor).Subscribe(isShown =>
+        {
+            _isOnScreen = isShown;
+            if (!isShown) Pause();
+        }).DisposeWith(_disposables);
         _ranges.Changed += OnRangesChanged;
         host.Previews.Add(this);
     }
@@ -165,7 +172,22 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
     // ---- the file
 
     // Shows a file in place of the one before, and plays it.
-    public Task Load(string path) => _loading = LoadAsync(path, _loading);
+    public Task Load(string path)
+    {
+        _loading = LoadAsync(path, _loading);
+        Track(path, _loading);
+        return _loading;
+    }
+
+    // What is still opening or closing the files that are meant.
+    public Task WhenReleasedAsync(Func<string, bool> isMeant)
+        => Task.WhenAll(_pending.Where(pending => isMeant(pending.Path)).Select(pending => pending.Work));
+
+    private void Track(string path, Task work)
+    {
+        _pending.RemoveAll(static pending => pending.Work.IsCompleted);
+        if (!work.IsCompleted) _pending.Add((path, work));
+    }
 
     private async Task LoadAsync(string path, Task before)
     {
@@ -213,7 +235,7 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
         TakeRange();
         Show(_range.Start);
         IsLoaded.Value = true;
-        if (IsSelected.Value) Play();
+        if (IsSelected.Value && _isOnScreen) Play();
         else media.Show(_position);
     }
 
@@ -223,7 +245,9 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
         if (_media is { } media)
         {
             _media = null;
-            _closing = Task.WhenAll(_closing, CloseAsync(media));
+            Task closing = CloseAsync(media);
+            Track(media.Path, closing);
+            _closing = Task.WhenAll(_closing, closing);
         }
 
         IsLoaded.Value = false;
@@ -452,10 +476,15 @@ internal sealed class VideoFilePreviewTabViewModel : IToolContext
     {
         if (_media is not { } media) return;
 
+        VideoFileRange whole = VideoFileRange.Whole(media.FrameCount, media.FrameRate);
+        _range = _ranges.Find(FilePath) ?? whole;
         // The file may have been replaced since.
-        _range = _ranges.Find(FilePath) is { } chosen && chosen.FrameCount == media.FrameCount && chosen.FrameRate == media.FrameRate
-            ? chosen
-            : VideoFileRange.Whole(media.FrameCount, media.FrameRate);
+        if (!_range.Fits(media.FrameCount, media.FrameRate))
+        {
+            _range = whole;
+            _ranges.Set(FilePath, whole);
+        }
+
         Range.Value = new PlayerSeekRange(ToTime(_range.Start).ToSeconds(), ToTime(_range.Last).ToSeconds(), !_range.IsWhole);
         PlanNext();
         ShowTexts();

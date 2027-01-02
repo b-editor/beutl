@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -156,17 +157,29 @@ public sealed partial class FileBrowserPreviewTests
     public async Task A_video_and_other_playback_stop_each_other()
     {
         using Tab tab = await OpenTabAsync("video-alone");
-        tab.Editor.Scene.Duration.Value = MediaTime.FromSeconds(600);
         tab.Browser.ToggleListening(tab.Item("s.wav"));
         tab.Browser.Preview(tab.Item(A));
         VideoFilePreviewTabViewModel preview = await ShownAsync(tab.Editor, A);
         Assert.That(_player.Playbacks[0].IsClosed, Is.True);
 
-        tab.Editor.Player.ShuttleForward();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !preview.IsPlaying.Value);
-        preview.Play();
-        await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Editor.Player.IsPlaybackActive);
-        Assert.That(preview.IsPlaying.Value, Is.True);
+        // Real playback of a scene needs a sound device, so this one only looks like it.
+        var playback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        PlaybackOf(tab.Editor.Player) = playback.Task;
+        tab.Editor.Player.IsPlaying.Value = true;
+        try
+        {
+            TestShell.Editor.PlaybackStarted!(tab.Editor);
+            Assert.That(preview.IsPlaying.Value, Is.False);
+
+            preview.Play();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !tab.Editor.Player.IsPlaying.Value);
+            Assert.That(preview.IsPlaying.Value, Is.True);
+        }
+        finally
+        {
+            playback.TrySetResult();
+            await tab.Editor.Player.Pause();
+        }
 
         // As a sound of the file tab does when it starts.
         Host(tab.Editor).Previews.PauseOthers!();
@@ -431,6 +444,92 @@ public sealed partial class FileBrowserPreviewTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task A_video_that_opens_after_its_scene_was_left_stays_paused()
+    {
+        using Tab tab = await OpenTabAsync("video-left");
+        tab.Browser.Preview(tab.Item(A));
+        VideoFilePreviewTabViewModel preview = await ShownAsync(tab.Editor, A);
+        Task loading = preview.Load(tab.Item(B).FullPath);
+        await TestShell.OpenNewSceneAsync("video-left-other", reset: false);
+        await loading;
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview.IsLoaded.Value, Is.True);
+            Assert.That(preview.IsPlaying.Value, Is.False);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_range_of_a_replaced_file_is_not_used()
+    {
+        using Tab tab = await OpenTabAsync("video-replaced");
+        VideoFileRanges ranges = tab.Editor.GetRequiredService<VideoFileRanges>();
+        string path = tab.Item(A).FullPath;
+        ranges.Set(path, new VideoFileRange(200, 400, 600, new Rational(30)));
+        await tab.Browser.AddAsync([tab.Item(A)], tab.View, null!);
+        Assert.That(tab.Editor.Scene.Children.Single().Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
+
+        tab.Browser.Preview(tab.Item(A));
+        VideoFilePreviewTabViewModel preview = await ShownAsync(tab.Editor, A);
+        Assert.Multiple(() =>
+        {
+            Assert.That(preview.Chosen.IsWhole, Is.True);
+            Assert.That(ranges.Find(path), Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_a_file_waits_for_it_after_another_was_shown()
+    {
+        var decoder = new SoundingDecoder();
+        TestShell.Decoders.Register(decoder);
+        try
+        {
+            const string name = "v" + SoundingDecoder.Extension;
+            using Tab tab = await Tab.OpenAsync("video-release", root =>
+            {
+                File.WriteAllBytes(Path.Combine(root, name), [0]);
+                File.WriteAllBytes(Path.Combine(root, A), [0]);
+            });
+            await HeadlessTestHelpers.WaitUntilAsync(() => tab.Item(name).Thumbnail.Value != null);
+            string path = tab.Item(name).FullPath;
+            tab.Browser.Preview(tab.Item(name));
+            VideoFilePreviewTabViewModel preview = await ShownAsync(tab.Editor, name);
+            decoder.Hold.Reset();
+            await HeadlessTestHelpers.WaitUntilAsync(() => decoder.IsHeld);
+
+            _ = preview.Load(tab.Item(A).FullPath);
+            Task closing = Host(tab.Editor).CloseAsync(file => file == path);
+            Assert.That(closing.IsCompleted, Is.False);
+            decoder.Hold.Set();
+            await closing;
+            Assert.That(decoder.OpenReaders, Is.Zero);
+        }
+        finally
+        {
+            decoder.Hold.Set();
+            TestShell.Decoders.Unregister(decoder);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_held_enter_key_adds_once()
+    {
+        using Tab tab = await OpenTabAsync("video-held");
+        tab.Click(tab.Entry(A));
+        tab.Press(Key.Space, tab.Entry(A));
+        VideoFilePreviewTabViewModel preview = await ShownAsync(tab.Editor, A);
+        for (int i = 0; i < 3; i++) tab.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+        tab.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+        // Comes after those.
+        await preview.AddAsync();
+        Assert.That(tab.Editor.Scene.Children, Has.Count.EqualTo(2));
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_playbackTask")]
+    private static extern ref Task PlaybackOf(PlayerViewModel player);
+
     private static Task<Tab> OpenTabAsync(string name) => Tab.OpenAsync(name, root =>
     {
         File.WriteAllBytes(Path.Combine(root, A), [0]);
@@ -520,19 +619,33 @@ public sealed partial class FileBrowserPreviewTests
         public const string Extension = ".sounding";
         public const int Frames = 300;
 
+        private int _open;
+
         public string Name => "Sounding";
 
+        // Pictures wait for this.
+        public ManualResetEventSlim Hold { get; } = new(true);
+
+        public volatile bool IsHeld;
+
+        public int OpenReaders => Volatile.Read(ref _open);
+
         public MediaReader? Open(string file, MediaOptions options)
-            => file.EndsWith(Extension, StringComparison.Ordinal)
-                ? new Reader(options.StreamsToLoad.HasFlag(MediaMode.Video), options.StreamsToLoad.HasFlag(MediaMode.Audio))
-                : null;
+        {
+            if (!file.EndsWith(Extension, StringComparison.Ordinal)) return null;
+
+            Interlocked.Increment(ref _open);
+            return new Reader(this, options.StreamsToLoad.HasFlag(MediaMode.Video), options.StreamsToLoad.HasFlag(MediaMode.Audio));
+        }
 
         public IEnumerable<string> VideoExtensions() => [Extension];
 
         public IEnumerable<string> AudioExtensions() => [];
 
-        private sealed class Reader(bool hasVideo, bool hasAudio) : MediaReader
+        private sealed class Reader(SoundingDecoder owner, bool hasVideo, bool hasAudio) : MediaReader
         {
+            private int _disposed;
+
             public override VideoStreamInfo VideoInfo { get; } = new("test", Frames, new PixelSize(160, 90), new Rational(30));
 
             public override AudioStreamInfo AudioInfo { get; } = new("test", new Rational(10, 1), 44100, 2);
@@ -543,6 +656,12 @@ public sealed partial class FileBrowserPreviewTests
 
             public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
             {
+                if (!owner.Hold.IsSet)
+                {
+                    owner.IsHeld = true;
+                    owner.Hold.Wait(TestLimits.Hang);
+                }
+
                 image = Ref<Bitmap>.Create(new Bitmap(160, 90));
                 return true;
             }
@@ -553,6 +672,12 @@ public sealed partial class FileBrowserPreviewTests
                 sound.GetChannelData(0).Fill(0.5f);
                 sound.GetChannelData(1).Fill(0.5f);
                 return true;
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) == 0) Interlocked.Decrement(ref owner._open);
+                base.Dispose(disposing);
             }
         }
     }

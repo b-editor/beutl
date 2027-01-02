@@ -1,4 +1,5 @@
 ﻿using Beutl.Media;
+using Beutl.Media.Source;
 
 namespace Beutl.Editor.Services;
 
@@ -14,6 +15,14 @@ internal readonly record struct VideoFileRange(int Start, int End, int FrameCoun
     public MediaTime Length => MediaTime.FromFrames(End - Start, FrameRate);
 
     public TimeRange Time => new(MediaTime.FromFrames(Start, FrameRate), Length);
+
+    public static long CountFrames(VideoSource.Resource video)
+        => video.MediaReader is { VideoInfo.NumFrames: > 0 } reader
+            ? reader.VideoInfo.NumFrames
+            : video.FrameRate is { Numerator: > 0, Denominator: > 0 } rate ? video.Duration.ToFrame(rate, MidpointRounding.AwayFromZero) : 0;
+
+    // Whether the file is still the one this was chosen in, as far as its frames tell.
+    public bool Fits(long frameCount, Rational frameRate) => frameCount == FrameCount && frameRate == FrameRate;
 
     public bool Contains(int frame) => Start <= frame && frame < End;
 
