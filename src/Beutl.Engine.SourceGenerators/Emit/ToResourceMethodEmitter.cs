@@ -12,7 +12,7 @@ public static class ToResourceMethodEmitter
 
         string renderContextType = "global::Beutl.Composition.CompositionContext";
 
-        if (info.Symbol.IsAbstract)
+        if (info.IsAbstract)
         {
             sb.Append(indent).AppendLine($"public abstract override {currentTypeDisplay}.Resource ToResource({renderContextType} context);");
         }

@@ -130,4 +130,225 @@ public class EngineObjectResourceGeneratorTests
                 Is.EqualTo(new[] { "Type 'SourceGeneratorTest.Unmarked' must be declared partial to generate its property scan" }));
         });
     }
+
+    [Test]
+    public void NestedEngineObject_InPartialOuter_GeneratesCompilableNestedPartial()
+    {
+        const string source = """
+            namespace SourceGeneratorTest;
+
+            public partial class PartialOuter<TOuter>
+            {
+                public partial class NestedEngine : Beutl.Engine.EngineObject
+                {
+                    public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+                }
+            }
+            """;
+
+        GeneratorHarnessResult result = GeneratorDriverHarness.Run(source);
+        string generated = result.GetSource("NestedEngine_Resource.g.cs");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.GeneratorDiagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error),
+                Is.Empty);
+            Assert.That(result.CompilationErrors, Is.Empty,
+                string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+            Assert.That(generated, Does.Contain("partial class PartialOuter<TOuter>"));
+            Assert.That(generated, Does.Contain("    public partial class NestedEngine"));
+            Assert.That(generated, Does.Contain("public new partial class Resource"));
+        });
+    }
+
+    [Test]
+    public void NestedEngineObject_InNonPartialOuter_ReportsDiagnosticWithoutInvalidTopLevelCode()
+    {
+        const string source = """
+            namespace SourceGeneratorTest;
+
+            public class NonPartialOuter
+            {
+                public partial class NestedEngine : Beutl.Engine.EngineObject
+                {
+                    public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+                }
+            }
+            """;
+
+        GeneratorHarnessResult result = GeneratorDriverHarness.Run(source);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.HasSource("NestedEngine_Resource.g.cs"), Is.False);
+            Assert.That(
+                result.GeneratorDiagnostics.Where(d => d.Id == "BESG001").Select(d => d.GetMessage()),
+                Is.EqualTo(new[] { "Type 'SourceGeneratorTest.NonPartialOuter' must be declared partial to generate Resource nested classes" }));
+            Assert.That(result.CompilationErrors, Is.Empty,
+                string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+        });
+    }
+
+    [Test]
+    public void SplitPartialEngineObject_WithMultipleBaseLists_EmitsSingleCompilableSource()
+    {
+        const string partA = """
+            namespace SourceGeneratorTest;
+
+            public partial class SplitEngine : Beutl.Engine.EngineObject
+            {
+                public IProperty<int> First { get; } = Beutl.Engine.Property.Create(0);
+            }
+            """;
+        const string partB = """
+            namespace SourceGeneratorTest;
+
+            public interface IMarker { }
+
+            public partial class SplitEngine : IMarker
+            {
+                public IProperty<float> Second { get; } = Beutl.Engine.Property.Create(0f);
+            }
+            """;
+
+        GeneratorHarnessResult result = GeneratorDriverHarness.Run(partA, partB);
+        string generated = result.GetSource("SplitEngine_Resource.g.cs");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.CompilationErrors, Is.Empty,
+                string.Join(Environment.NewLine, result.CompilationErrors.Select(d => d.ToString())));
+            Assert.That(generated, Does.Contain("public int First"));
+            Assert.That(generated, Does.Contain("public float Second"));
+        });
+    }
+
+    [Test]
+    public void IncrementalPipeline_CachesUnchangedTypesAcrossEdits()
+    {
+        const string typeA = """
+            namespace SourceGeneratorTest;
+
+            public partial class IncrementalA : Beutl.Engine.EngineObject
+            {
+                public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+            }
+            """;
+        const string typeB = """
+            namespace SourceGeneratorTest;
+
+            public partial class IncrementalB : Beutl.Engine.EngineObject
+            {
+                public IProperty<int> Other { get; } = Beutl.Engine.Property.Create(0);
+            }
+            """;
+
+        var parseOptions = new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview);
+        Microsoft.CodeAnalysis.CSharp.CSharpCompilation compilation1 = CreateCompilation(parseOptions, typeA, typeB);
+
+        var driver = Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver.Create(
+            generators: [Microsoft.CodeAnalysis.GeneratorExtensions.AsSourceGenerator(new Beutl.Engine.SourceGenerators.EngineObjectResourceGenerator())],
+            parseOptions: parseOptions,
+            driverOptions: new Microsoft.CodeAnalysis.GeneratorDriverOptions(
+                disabledOutputs: Microsoft.CodeAnalysis.IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+
+        Microsoft.CodeAnalysis.GeneratorDriver run1 = driver.RunGenerators(compilation1);
+
+        // Edit only an unrelated tree (and shift lines in IncrementalA with a comment): all outputs stay cached.
+        Microsoft.CodeAnalysis.SyntaxTree editedA = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            "// leading comment\n" + typeA,
+            parseOptions);
+        Microsoft.CodeAnalysis.CSharp.CSharpCompilation compilation2 = compilation1.ReplaceSyntaxTree(
+            compilation1.SyntaxTrees[^2],
+            editedA);
+
+        Microsoft.CodeAnalysis.GeneratorDriver run2 = run1.RunGenerators(compilation2);
+        Microsoft.CodeAnalysis.GeneratorRunResult stepResult2 = run2.GetRunResult().Results.Single();
+        var outputReasons2 = stepResult2.TrackedOutputSteps
+            .SelectMany(static kvp => kvp.Value)
+            .SelectMany(static step => step.Outputs)
+            .Select(static output => output.Reason)
+            .ToArray();
+
+        Assert.That(outputReasons2, Is.Not.Empty);
+        Assert.That(outputReasons2, Has.All.EqualTo(Microsoft.CodeAnalysis.IncrementalStepRunReason.Cached));
+
+        // Now modify IncrementalA's property list: IncrementalB and the kept types must still stay cached (no .Collect()).
+        Microsoft.CodeAnalysis.SyntaxTree changedA = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            """
+            namespace SourceGeneratorTest;
+
+            public partial class IncrementalA : Beutl.Engine.EngineObject
+            {
+                public IProperty<int> Value { get; } = Beutl.Engine.Property.Create(0);
+                public IProperty<float> Added { get; } = Beutl.Engine.Property.Create(0f);
+            }
+            """,
+            parseOptions);
+        Microsoft.CodeAnalysis.CSharp.CSharpCompilation compilation3 = compilation2.ReplaceSyntaxTree(editedA, changedA);
+
+        Microsoft.CodeAnalysis.GeneratorDriver run3 = run2.RunGenerators(compilation3);
+        Microsoft.CodeAnalysis.GeneratorRunResult stepResult3 = run3.GetRunResult().Results.Single();
+        var outputReasons3 = stepResult3.TrackedOutputSteps
+            .SelectMany(static kvp => kvp.Value)
+            .SelectMany(static step => step.Outputs)
+            .Select(static output => output.Reason)
+            .ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(outputReasons3.Count(r => r == Microsoft.CodeAnalysis.IncrementalStepRunReason.Modified), Is.EqualTo(1));
+            Assert.That(outputReasons3.Count(r => r == Microsoft.CodeAnalysis.IncrementalStepRunReason.Cached), Is.GreaterThanOrEqualTo(4));
+        });
+    }
+
+    private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateCompilation(
+        Microsoft.CodeAnalysis.CSharp.CSharpParseOptions parseOptions,
+        params string[] extraSources)
+    {
+        var assembly = typeof(GeneratorDriverHarness).Assembly;
+        string Read(string name)
+        {
+            using Stream stream = assembly.GetManifestResourceStream(name)!;
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+
+        const string supplementaryStubs = """
+            global using Beutl;
+            namespace Beutl
+            {
+                public interface IListProperty<T> : IProperty, System.Collections.Generic.IList<T> { }
+            }
+            namespace Beutl.Engine
+            {
+                [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Property)]
+                public sealed class SuppressResourceClassGenerationAttribute : System.Attribute { }
+            }
+            namespace Beutl.Validation
+            {
+                public interface IValidator { }
+                public interface IValidator<T> : IValidator { }
+            }
+            """;
+
+        var sources = new List<string>
+        {
+            Read("GeneratorInputs/Class1.cs"),
+            Read("GeneratorInputs/EngineObject.cs"),
+            Read("GeneratorInputs/IProperty.cs"),
+            Read("GeneratorInputs/Property.cs"),
+            Read("GeneratorInputs/CompositionContext.cs"),
+            supplementaryStubs,
+        };
+        sources.AddRange(extraSources);
+
+        return Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "SourceGeneratorTest.IncrementalAssembly",
+            sources.Select(s => Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(s, parseOptions)),
+            CompilationReferences.Framework,
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+    }
 }

@@ -1,4 +1,8 @@
 ﻿using System.Collections.Immutable;
+using System.Text;
+
+using Beutl.Engine.SourceGenerators.Emit;
+using Beutl.Engine.SourceGenerators.Models;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -7,14 +11,22 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Beutl.Engine.SourceGenerators.Analysis;
 
 public readonly record struct FallbackClassInfo(
-    INamedTypeSymbol Symbol,
+    string HintName,
+    string? NamespaceName,
+    string TypeName,
+    string DisplayName,
+    string TypeParameterList,
+    EquatableArray<ContainingTypeInfo> ContainingTypes,
     bool IsPartial,
-    ImmutableArray<AbstractMethodInfo> AbstractMethods,
-    ImmutableArray<AbstractMethodInfo> ResourceAbstractMethods);
+    DiagnosticLocationInfo? NonPartialLocation,
+    EquatableArray<AbstractMethodInfo> AbstractMethods,
+    EquatableArray<AbstractMethodInfo> ResourceAbstractMethods);
 
 public readonly record struct AbstractMethodInfo(
-    IMethodSymbol Method,
-    Accessibility DeclaredAccessibility);
+    string Accessibility,
+    string ReturnTypeDisplay,
+    string Name,
+    string ParameterList);
 
 public static class FallbackClassAnalyzer
 {
@@ -26,6 +38,11 @@ public static class FallbackClassAnalyzer
         }
 
         if (context.SemanticModel.GetDeclaredSymbol(classDeclaration, cancellationToken) is not INamedTypeSymbol symbol)
+        {
+            return null;
+        }
+
+        if (!EmitHelpers.IsCanonicalBaseListDeclaration(symbol, classDeclaration, cancellationToken))
         {
             return null;
         }
@@ -48,14 +65,27 @@ public static class FallbackClassAnalyzer
 
         bool isPartial = classDeclaration.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword));
 
-        var abstractMethods = CollectUnimplementedAbstractMethods(symbol);
+        EquatableArray<AbstractMethodInfo> abstractMethods = CollectUnimplementedAbstractMethods(symbol);
+        EquatableArray<AbstractMethodInfo> resourceAbstractMethods = CollectResourceAbstractMethods(symbol);
+        EquatableArray<ContainingTypeInfo> containingTypes = EmitHelpers.CollectContainingTypes(classDeclaration, symbol);
+        DiagnosticLocationInfo? nonPartialLocation = !isPartial
+            ? DiagnosticLocationInfo.From(classDeclaration.Identifier.GetLocation())
+            : null;
 
-        var resourceAbstractMethods = CollectResourceAbstractMethods(symbol);
-
-        return new FallbackClassInfo(symbol, isPartial, abstractMethods, resourceAbstractMethods);
+        return new FallbackClassInfo(
+            HintName: EmitHelpers.BuildHintName(symbol, "_Fallback.g.cs"),
+            NamespaceName: EmitHelpers.GetNamespaceName(symbol),
+            TypeName: symbol.Name,
+            DisplayName: symbol.ToDisplayString(),
+            TypeParameterList: EmitHelpers.GetTypeParameterList(symbol),
+            ContainingTypes: containingTypes,
+            IsPartial: isPartial,
+            NonPartialLocation: nonPartialLocation,
+            AbstractMethods: abstractMethods,
+            ResourceAbstractMethods: resourceAbstractMethods);
     }
 
-    private static ImmutableArray<AbstractMethodInfo> CollectUnimplementedAbstractMethods(INamedTypeSymbol symbol)
+    private static EquatableArray<AbstractMethodInfo> CollectUnimplementedAbstractMethods(INamedTypeSymbol symbol)
     {
         var result = ImmutableArray.CreateBuilder<AbstractMethodInfo>();
 
@@ -82,17 +112,17 @@ public static class FallbackClassAnalyzer
             abstractMethods.Remove(key);
         }
 
-        foreach (var kvp in abstractMethods)
+        foreach (KeyValuePair<string, IMethodSymbol> kvp in abstractMethods)
         {
-            result.Add(new AbstractMethodInfo(kvp.Value, kvp.Value.DeclaredAccessibility));
+            result.Add(CreateMethodInfo(kvp.Value));
         }
 
-        return result.ToImmutable();
+        return new EquatableArray<AbstractMethodInfo>(result.ToImmutable());
     }
 
-    private static ImmutableArray<AbstractMethodInfo> CollectResourceAbstractMethods(INamedTypeSymbol symbol)
+    private static EquatableArray<AbstractMethodInfo> CollectResourceAbstractMethods(INamedTypeSymbol symbol)
     {
-        var result = ImmutableArray.CreateBuilder<AbstractMethodInfo>();
+        var methods = new List<(string Key, IMethodSymbol Method)>();
 
         for (INamedTypeSymbol? current = symbol.BaseType; current is not null; current = current.BaseType)
         {
@@ -102,7 +132,7 @@ public static class FallbackClassAnalyzer
                     .OfType<IMethodSymbol>()
                     .Where(IsAbstractOrdinaryInstance))
                 {
-                    result.Add(new AbstractMethodInfo(method, method.DeclaredAccessibility));
+                    methods.Add((GetMethodSignatureKey(method), method));
                 }
             }
         }
@@ -114,11 +144,73 @@ public static class FallbackClassAnalyzer
                 .Where(IsOrdinaryOverride)
                 .Select(GetMethodSignatureKey))
             {
-                result.RemoveAll(info => GetMethodSignatureKey(info.Method) == key);
+                methods.RemoveAll(item => item.Key == key);
             }
         }
 
-        return result.ToImmutable();
+        var result = ImmutableArray.CreateBuilder<AbstractMethodInfo>(methods.Count);
+        foreach ((_, IMethodSymbol method) in methods)
+        {
+            result.Add(CreateMethodInfo(method));
+        }
+
+        return new EquatableArray<AbstractMethodInfo>(result.MoveToImmutable());
+    }
+
+    private static AbstractMethodInfo CreateMethodInfo(IMethodSymbol method)
+    {
+        string accessibility = EmitHelpers.GetAccessibility(method.DeclaredAccessibility);
+        string returnType = method.ReturnsVoid
+            ? "void"
+            : method.ReturnType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
+
+        var paramList = new StringBuilder();
+        for (int i = 0; i < method.Parameters.Length; i++)
+        {
+            if (i > 0)
+            {
+                paramList.Append(", ");
+            }
+
+            IParameterSymbol param = method.Parameters[i];
+            string paramType = ResolveParameterType(param.Type, method.ContainingType);
+
+            if (param.RefKind == RefKind.Ref)
+                paramList.Append("ref ");
+            else if (param.RefKind == RefKind.Out)
+                paramList.Append("out ");
+            else if (param.RefKind == RefKind.In)
+                paramList.Append("in ");
+
+            paramList.Append(paramType);
+            paramList.Append(' ');
+            paramList.Append(param.Name);
+        }
+
+        return new AbstractMethodInfo(accessibility, returnType, method.Name, paramList.ToString());
+    }
+
+    /// <summary>
+    /// Resolves the display string for a parameter type, handling the case where
+    /// a nested "Resource" type resolves to an ancestor's Resource (e.g., EngineObject.Resource)
+    /// because the actual Resource type for the method's containing type is generated by another
+    /// source generator and not yet visible in the semantic model.
+    /// </summary>
+    private static string ResolveParameterType(ITypeSymbol paramType, INamedTypeSymbol methodContainingType)
+    {
+        if (paramType is INamedTypeSymbol namedType
+            && namedType.Name == "Resource"
+            && namedType.ContainingType is INamedTypeSymbol resourceOwner
+            && !SymbolEqualityComparer.Default.Equals(resourceOwner, methodContainingType))
+        {
+            if (TypeAnalysisHelpers.InheritsFrom(methodContainingType, resourceOwner))
+            {
+                string containingTypeDisplay = methodContainingType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
+                return $"{containingTypeDisplay}.Resource";
+            }
+        }
+
+        return paramType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
     }
 
     private static bool IsAbstractOrdinaryInstance(IMethodSymbol method)

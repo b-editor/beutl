@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 
+using Beutl.Engine.SourceGenerators.Emit;
 using Beutl.Engine.SourceGenerators.Models;
 
 using Microsoft.CodeAnalysis;
@@ -22,6 +23,11 @@ public static class ClassInfoExtractor
             return null;
         }
 
+        if (!EmitHelpers.IsCanonicalBaseListDeclaration(symbol, classDeclaration, cancellationToken))
+        {
+            return null;
+        }
+
         if (KnownTypes.Resolve(context.SemanticModel.Compilation) is not { } types)
         {
             return null;
@@ -34,7 +40,7 @@ public static class ClassInfoExtractor
 
         bool isEngineObject = types.EngineObject is { } engineObject && TypeAnalysisHelpers.InheritsFrom(symbol, engineObject);
 
-        // The generated declaration is top-level, so a nested CoreObject keeps the reflection scan.
+        // Nested non-EngineObject CoreObjects keep the reflection scan.
         if (!isEngineObject && symbol.ContainingType is not null)
         {
             return null;
@@ -47,7 +53,7 @@ public static class ClassInfoExtractor
         var valueProperties = ImmutableArray.CreateBuilder<ValuePropertyInfo>();
         var objectProperties = ImmutableArray.CreateBuilder<ObjectPropertyInfo>();
         var listProperties = ImmutableArray.CreateBuilder<ListPropertyInfo>();
-        var orderedProperties = ImmutableArray.CreateBuilder<object>();
+        var orderedProperties = ImmutableArray.CreateBuilder<ScannedPropertyInfo>();
         CollectResourceProperties(symbol, types, isEngineObject, valueProperties, objectProperties, listProperties, orderedProperties);
 
         var portProperties = ImmutableArray.CreateBuilder<NodePortPropertyInfo>();
@@ -58,25 +64,59 @@ public static class ClassInfoExtractor
             CollectNodePortProperties(symbol, types, portProperties);
         }
 
-        INamedTypeSymbol? baseResourceOwner = null;
+        string? baseResourceOwnerDisplay = null;
         if (isEngineObject
             && symbol.BaseType is INamedTypeSymbol baseType
             && TypeAnalysisHelpers.InheritsFrom(baseType, types.EngineObject!))
         {
-            baseResourceOwner = baseType;
+            baseResourceOwnerDisplay = baseType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
         }
 
+        string hintName = isEngineObject
+            ? EmitHelpers.GetHintName(symbol)
+            : EmitHelpers.BuildHintName(symbol, "_Properties.g.cs");
+
+        EquatableArray<ContainingTypeInfo> containingTypes = EmitHelpers.CollectContainingTypes(classDeclaration, symbol);
+        DiagnosticLocationInfo? nonPartialLocation = !isPartial && !suppressedResourceClassGeneration
+            ? DiagnosticLocationInfo.From(classDeclaration.Identifier.GetLocation())
+            : null;
+
         return new ClassInfo(
-            symbol,
-            isPartial,
-            isEngineObject,
-            baseResourceOwner,
-            valueProperties.ToImmutable(),
-            objectProperties.ToImmutable(),
-            listProperties.ToImmutable(),
-            portProperties.ToImmutable(),
-            orderedProperties.ToImmutable(),
-            suppressedResourceClassGeneration);
+            HintName: hintName,
+            NamespaceName: EmitHelpers.GetNamespaceName(symbol),
+            TypeName: symbol.Name,
+            DisplayName: symbol.ToDisplayString(),
+            CurrentTypeDisplay: symbol.ToDisplayString(EmitHelpers.TypeDisplayFormat),
+            Accessibility: EmitHelpers.GetAccessibility(symbol.DeclaredAccessibility),
+            TypeParameterList: EmitHelpers.GetTypeParameterList(symbol),
+            TypeParameterNames: EmitHelpers.GetTypeParameterNames(symbol),
+            TypeConstraintClauses: EmitHelpers.GetTypeConstraintClauses(symbol),
+            ContainingTypes: containingTypes,
+            IsPartial: isPartial,
+            NonPartialLocation: nonPartialLocation,
+            IsEngineObject: isEngineObject,
+            IsAbstract: symbol.IsAbstract,
+            IsDrawable: isEngineObject && IsDrawableType(symbol),
+            BaseResourceOwnerDisplay: baseResourceOwnerDisplay,
+            ValueProperties: new EquatableArray<ValuePropertyInfo>(valueProperties.ToImmutable()),
+            ObjectProperties: new EquatableArray<ObjectPropertyInfo>(objectProperties.ToImmutable()),
+            ListProperties: new EquatableArray<ListPropertyInfo>(listProperties.ToImmutable()),
+            NodePortProperties: new EquatableArray<NodePortPropertyInfo>(portProperties.ToImmutable()),
+            OrderedProperties: new EquatableArray<ScannedPropertyInfo>(orderedProperties.ToImmutable()),
+            SuppressedResourceGeneration: suppressedResourceClassGeneration);
+    }
+
+    private static bool IsDrawableType(INamedTypeSymbol type)
+    {
+        for (INamedTypeSymbol? current = type; current != null; current = current.BaseType)
+        {
+            if (current.ToDisplayString() == "Beutl.Graphics.Drawable")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void CollectResourceProperties(
@@ -86,7 +126,7 @@ public static class ClassInfoExtractor
         ImmutableArray<ValuePropertyInfo>.Builder valueProperties,
         ImmutableArray<ObjectPropertyInfo>.Builder objectProperties,
         ImmutableArray<ListPropertyInfo>.Builder listProperties,
-        ImmutableArray<object>.Builder orderedProperties)
+        ImmutableArray<ScannedPropertyInfo>.Builder orderedProperties)
     {
         foreach (ISymbol member in symbol.GetMembers())
         {
@@ -100,33 +140,47 @@ public static class ClassInfoExtractor
                 continue;
             }
 
+            EquatableArray<string> emittedAttributes = EmitHelpers.ExtractEmittedAttributes(propertySymbol.GetAttributes());
+
             if (!isEngineObject)
             {
-                var scannedOnly = new ValuePropertyInfo(propertySymbol.Name, namedType, propertySymbol.GetAttributes(), true);
+                var scannedOnly = new ValuePropertyInfo(
+                    propertySymbol.Name,
+                    namedType.ToDisplayString(EmitHelpers.TypeDisplayFormat),
+                    emittedAttributes,
+                    ExcludeFromResource: true);
                 valueProperties.Add(scannedOnly);
-                orderedProperties.Add(scannedOnly);
+                orderedProperties.Add(new ScannedPropertyInfo(propertySymbol.Name, emittedAttributes));
                 continue;
             }
 
-            var excludeResource = TypeAnalysisHelpers.HasAttribute(propertySymbol, types.SuppressAttribute!);
+            bool excludeResource = TypeAnalysisHelpers.HasAttribute(propertySymbol, types.SuppressAttribute!);
 
             if (namedType.IsGenericType
                 && (SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IProperty)
                     || SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IExpressionProperty)))
             {
                 ITypeSymbol valueType = namedType.TypeArguments[0];
-                ImmutableArray<AttributeData> propAttrs = propertySymbol.GetAttributes();
                 if (TypeAnalysisHelpers.IsEngineObjectType(valueType, types.EngineObject!) && valueType is INamedTypeSymbol engineObjectType)
                 {
-                    var propInfo = new ObjectPropertyInfo(propertySymbol.Name, engineObjectType, propAttrs, excludeResource);
+                    var propInfo = new ObjectPropertyInfo(
+                        propertySymbol.Name,
+                        EmitHelpers.GetResourceTypeName(engineObjectType),
+                        engineObjectType.NullableAnnotation == NullableAnnotation.Annotated,
+                        emittedAttributes,
+                        excludeResource);
                     objectProperties.Add(propInfo);
-                    orderedProperties.Add(propInfo);
+                    orderedProperties.Add(new ScannedPropertyInfo(propertySymbol.Name, emittedAttributes));
                 }
                 else
                 {
-                    var propInfo = new ValuePropertyInfo(propertySymbol.Name, valueType, propAttrs, excludeResource);
+                    var propInfo = new ValuePropertyInfo(
+                        propertySymbol.Name,
+                        valueType.ToDisplayString(EmitHelpers.TypeDisplayFormat),
+                        emittedAttributes,
+                        excludeResource);
                     valueProperties.Add(propInfo);
-                    orderedProperties.Add(propInfo);
+                    orderedProperties.Add(new ScannedPropertyInfo(propertySymbol.Name, emittedAttributes));
                 }
 
                 continue;
@@ -135,26 +189,37 @@ public static class ClassInfoExtractor
             if (namedType.IsGenericType && SymbolEqualityComparer.Default.Equals(namedType.ConstructedFrom, types.IListProperty))
             {
                 ITypeSymbol elementType = namedType.TypeArguments[0];
-                ImmutableArray<AttributeData> listAttrs = propertySymbol.GetAttributes();
                 if (!TypeAnalysisHelpers.IsEngineObjectType(elementType, types.EngineObject!))
                 {
                     // A list of other items, like GraphModel.AllConnections, is registered without a resource.
-                    var scanned = new ValuePropertyInfo(propertySymbol.Name, namedType, listAttrs, true);
+                    var scanned = new ValuePropertyInfo(
+                        propertySymbol.Name,
+                        namedType.ToDisplayString(EmitHelpers.TypeDisplayFormat),
+                        emittedAttributes,
+                        ExcludeFromResource: true);
                     valueProperties.Add(scanned);
-                    orderedProperties.Add(scanned);
+                    orderedProperties.Add(new ScannedPropertyInfo(propertySymbol.Name, emittedAttributes));
                     continue;
                 }
 
-                var propInfo = new ListPropertyInfo(propertySymbol.Name, elementType, listAttrs, excludeResource);
+                var propInfo = new ListPropertyInfo(
+                    propertySymbol.Name,
+                    EmitHelpers.GetResourceTypeName(elementType),
+                    emittedAttributes,
+                    excludeResource);
                 listProperties.Add(propInfo);
-                orderedProperties.Add(propInfo);
+                orderedProperties.Add(new ScannedPropertyInfo(propertySymbol.Name, emittedAttributes));
                 continue;
             }
 
             // Another IProperty, like a ValueOnlyProperty<T> member, is registered without a resource.
-            var other = new ValuePropertyInfo(propertySymbol.Name, namedType, propertySymbol.GetAttributes(), true);
+            var other = new ValuePropertyInfo(
+                propertySymbol.Name,
+                namedType.ToDisplayString(EmitHelpers.TypeDisplayFormat),
+                emittedAttributes,
+                ExcludeFromResource: true);
             valueProperties.Add(other);
-            orderedProperties.Add(other);
+            orderedProperties.Add(new ScannedPropertyInfo(propertySymbol.Name, emittedAttributes));
         }
     }
 
@@ -176,7 +241,10 @@ public static class ClassInfoExtractor
             if (kind.HasValue)
             {
                 ITypeSymbol valueType = namedType.TypeArguments[0];
-                portProperties.Add(new NodePortPropertyInfo(propertySymbol.Name, valueType, kind.Value));
+                portProperties.Add(new NodePortPropertyInfo(
+                    propertySymbol.Name,
+                    valueType.ToDisplayString(EmitHelpers.TypeDisplayFormat),
+                    kind.Value));
             }
         }
     }
