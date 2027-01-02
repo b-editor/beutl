@@ -4,15 +4,22 @@ using Beutl.Graphics;
 using Beutl.Media.Decoding.APNG;
 using Beutl.Media.Decoding.APNG.Chunks;
 using Beutl.Media.Source;
+using Beutl.Utilities;
 using SkiaSharp;
 
 namespace Beutl.Media.Decoding;
 
 public class AnimatedPngReader : MediaReader
 {
+    // Delays given as unrelated fractions can share only a grid far finer than any display.
+    private const long FinestFrameRate = 1000;
+
     private APNG.APNG _apng;
     private readonly int _frameCount;
-    private readonly Rational _cycleDuration;
+    // Where each frame ends within one cycle, and how long one sampled frame lasts, in the same ticks.
+    private readonly long[] _frameEnds;
+    private readonly long _interval;
+    private readonly long _cycleDuration;
     private FrameCache? _lastFrame;
 
     public AnimatedPngReader(string file)
@@ -22,23 +29,45 @@ public class AnimatedPngReader : MediaReader
         if (_apng.IsSimplePNG)
             throw new NotSupportedException("The file is not an animated PNG.");
 
-        var duration = new Rational(0, 1);
-        foreach (var frame in _apng.Frames)
+        _frameCount = _apng.Frames.Length;
+        _frameEnds = new long[_frameCount];
+        var size = new PixelSize(_apng.IHDRChunk.Width, _apng.IHDRChunk.Height);
+        if (_frameCount == 0)
         {
-            if (frame.fcTLChunk == null)
-                continue;
-
-            duration += FrameDelay(frame.fcTLChunk);
+            VideoInfo = new VideoStreamInfo("APNG", Rational.Zero, size, Rational.Zero);
+            return;
         }
 
-        VideoInfo = new VideoStreamInfo(
-            "APNG",
-            duration,
-            new PixelSize(_apng.IHDRChunk.Width, _apng.IHDRChunk.Height),
-            new Rational(_apng.Frames.Length * duration.Denominator, duration.Numerator)
-        );
-        _frameCount = _apng.Frames.Length;
-        _cycleDuration = duration;
+        Rational[] delays = [.. _apng.Frames.Select(frame => FrameDelay(frame.fcTLChunk!).Simplify())];
+        if (TryFindGrid(delays, out long ticksPerSecond, out _interval))
+        {
+            for (int i = 0; i < _frameCount; i++)
+            {
+                _cycleDuration += delays[i].Numerator * (ticksPerSecond / delays[i].Denominator);
+                _frameEnds[i] = _cycleDuration;
+            }
+
+            VideoInfo = new VideoStreamInfo("APNG", _cycleDuration / _interval, size,
+                new Rational(ticksPerSecond, _interval).Simplify());
+        }
+        else
+        {
+            // Boundaries are kept to the microsecond and sampled every millisecond.
+            const long TicksPerMillisecond = 1000;
+            ticksPerSecond = FinestFrameRate * TicksPerMillisecond;
+            _interval = TicksPerMillisecond;
+            double end = 0;
+            for (int i = 0; i < _frameCount; i++)
+            {
+                end += delays[i].ToDouble();
+                _frameEnds[i] = (long)Math.Round(end * ticksPerSecond);
+            }
+
+            _cycleDuration = Math.Max(_frameEnds[^1], 1);
+            _frameEnds[^1] = _cycleDuration;
+            VideoInfo = new VideoStreamInfo("APNG", (_cycleDuration + _interval - 1) / _interval, size,
+                new Rational(FinestFrameRate));
+        }
     }
 
     public override VideoStreamInfo VideoInfo { get; }
@@ -59,54 +88,47 @@ public class AnimatedPngReader : MediaReader
             : new Rational(chunk.DelayNum, delayDen);
     }
 
-    // Returns the frame shown at the given time, or -1 when there is none.
-    private int FindFrameIndex(Rational seconds)
+    // Finds the coarsest grid that includes every frame boundary, even after a long hold. False when unrelated
+    // delays make that grid finer than FinestFrameRate.
+    private static bool TryFindGrid(Rational[] delays, out long ticksPerSecond, out long interval)
     {
-        if (_cycleDuration <= new Rational(0, 1))
+        ticksPerSecond = 1;
+        interval = 0;
+        bool uniform = true;
+        foreach (Rational delay in delays)
         {
+            uniform &= delay == delays[0];
+            ticksPerSecond = MathUtilities.LeastCommonDenominator(ticksPerSecond, delay.Denominator);
+            if (ticksPerSecond > 1_000_000_000)
+                return false;
+        }
+
+        foreach (Rational delay in delays)
+        {
+            interval = MathUtilities.GreatestCommonDivisor(
+                interval, delay.Numerator * (ticksPerSecond / delay.Denominator));
+        }
+
+        return uniform || interval * FinestFrameRate >= ticksPerSecond;
+    }
+
+    // Returns the frame shown at the given sample, or -1 when there is none.
+    private int FindFrameIndex(int frame)
+    {
+        if (frame < 0 || _cycleDuration <= 0)
             return -1;
-        }
 
+        long time = frame * _interval;
+        // NumPlays == 0 loops forever.
         uint numPlays = _apng.acTLChunk!.NumPlays;
-        Rational effective = seconds;
+        if (numPlays != 0 && time / _cycleDuration >= numPlays)
+            return -1;
 
-        if (numPlays != 0)
-        {
-            Rational fullDuration = _cycleDuration * (long)numPlays;
-            if (effective >= fullDuration)
-            {
-                return -1;
-            }
-        }
-
-        // Wrap into one cycle so that NumPlays == 0, which loops forever, still finds a frame.
-        while (effective >= _cycleDuration)
-        {
-            effective -= _cycleDuration;
-        }
-
-        Rational accumulated = new Rational(0, 1);
+        long effective = time % _cycleDuration;
         for (int i = 0; i < _frameCount; i++)
         {
-            var f = _apng.Frames[i];
-            if (f.fcTLChunk == null) continue;
-
-            if (effective <= accumulated)
-            {
+            if (effective < _frameEnds[i])
                 return i;
-            }
-
-            accumulated += FrameDelay(f.fcTLChunk);
-        }
-
-        // wrap 後でもヒットしない（端数などで最終フレーム超えと判定された）場合は
-        // 1 巡の最終 fcTL フレームを返す。
-        for (int i = _frameCount - 1; i >= 0; i--)
-        {
-            if (_apng.Frames[i].fcTLChunk != null)
-            {
-                return i;
-            }
         }
 
         return -1;
@@ -116,9 +138,7 @@ public class AnimatedPngReader : MediaReader
     {
         image = null;
 
-        var seconds = new Rational(frame * VideoInfo.FrameRate.Denominator, VideoInfo.FrameRate.Numerator);
-
-        int detectedFrame = FindFrameIndex(seconds);
+        int detectedFrame = FindFrameIndex(frame);
         if (detectedFrame == -1)
             return false;
 
