@@ -1325,7 +1325,7 @@
     <value>更新时机</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>自动更新将在下次启动时、打开项目之前应用。</value>
+    <value>自动更新将在 Beutl 启动时、打开项目之前应用。</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>仅通知</value>

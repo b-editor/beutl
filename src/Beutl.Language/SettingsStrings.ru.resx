@@ -1196,7 +1196,7 @@
     <value>Время обновления</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Автоматические обновления вступают в силу перед открытием проекта при следующем запуске.</value>
+    <value>Автоматические обновления применяются при запуске Beutl, до открытия проекта.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Только уведомлять</value>

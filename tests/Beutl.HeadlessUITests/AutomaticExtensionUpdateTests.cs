@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Api;
 using Beutl.Api.Services;
@@ -11,6 +12,8 @@ using Beutl.Services;
 using Beutl.Services.StartupTasks;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.ExtensionsPages;
+using Beutl.Views;
+using FluentAvalonia.UI.Controls;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
@@ -454,7 +457,8 @@ public sealed class AutomaticExtensionUpdateTests
                 await before.GetResource<PackageInstaller>().StageExtensionUpdateAsync(other, release, host, true, default);
             }
             await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false), services: TestShell.MainViewModel.AppServices);
-            var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions), "0.0.1");
+            var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions), "0.0.1",
+                extensionUpdateWait: slow ? TimeSpan.FromMilliseconds(200) : TestLimits.Hang);
             var manager = app.GetResource<PackageManager>();
             try
             {
@@ -469,7 +473,171 @@ public sealed class AutomaticExtensionUpdateTests
             }
             if (slow)
                 Assert.That(PackageInstaller.FindStagedExtensionUpdate(installed, host, false), Is.Not.Null);
+            Assert.That(store.Downloads, Is.EqualTo(1), "The download that startup stopped waiting for goes on.");
+            Assert.That(notifications.All.Count(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateReady), Is.EqualTo(slow ? 1 : 0));
             Assert.That(notifications.All.Count(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateCompleted), Is.EqualTo(1));
+        }
+        finally
+        {
+            setting.Value = previous;
+            TestPackages.Delete(cleanup);
+        }
+    }
+
+    [AvaloniaTest]
+    public Task A_quick_update_applies_on_the_launch_that_finds_it()
+        => RunLaunchAsync(broken: false, slow: false, (manager, installed, notifications) =>
+        {
+            Assert.That(manager.FindLoadedPackage(installed.Id).Single().Version, Is.EqualTo("2.0.0"));
+            Assert.That(notifications.All.Count(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateCompleted), Is.EqualTo(1));
+            Assert.That(notifications.All.Where(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateReady), Is.Empty);
+        });
+
+    [AvaloniaTest]
+    public Task A_slow_update_of_a_loaded_extension_offers_a_restart()
+        => RunLaunchAsync(broken: false, slow: true, (manager, installed, notifications) =>
+        {
+            Assert.That(manager.FindLoadedPackage(installed.Id).Single().Version, Is.EqualTo("1.0.0"));
+            Notification ready = notifications.All.Single(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateReady);
+            Assert.That(ready.Message, Is.EqualTo(string.Format(ExtensionsStrings.AutomaticExtensionUpdateReadyMessage, 1)));
+            Assert.That(ready.Actions!.Single().Text, Is.EqualTo(MessageStrings.UpdateAction_RestartAndUpdate));
+        });
+
+    [AvaloniaTest]
+    public Task A_slow_update_replaces_an_extension_that_did_not_load_at_once()
+        => RunLaunchAsync(broken: true, slow: true, (manager, installed, notifications) =>
+        {
+            Assert.That(manager.FindLoadedPackage(installed.Id).Single().Version, Is.EqualTo("2.0.0"));
+            Assert.That(notifications.All.Count(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateCompleted), Is.EqualTo(1));
+            Assert.That(notifications.All.Where(n => n.Title == ExtensionsStrings.AutomaticExtensionUpdateReady
+                || n.Title == MessageStrings.PackageUpdatesRequired
+                || n.Title == string.Format(ExtensionsStrings.PackageNotLoaded, TestStore.PackageDisplayName)), Is.Empty);
+        });
+
+    [AvaloniaTest]
+    public async Task The_notice_of_ready_updates_restarts_Beutl()
+    {
+        using var notifications = new NotificationCapture();
+        int restarts = 0;
+        CheckForPackageUpdatesTask.ShowReady(notifications, 2, () => restarts++);
+
+        Notification shown = notifications.Single();
+        shown.Actions!.Single().Callback();
+        Assert.That(restarts, Is.EqualTo(1));
+        await CaptureAsync(shown, "ready");
+    }
+
+    // The notification as the main window shows it, saved when a capture is asked for.
+    private static async Task CaptureAsync(Notification notification, string name)
+    {
+        if (!HeadlessCapture.IsRequested)
+            return;
+
+        var mainView = new MainView();
+        var window = new Window { Content = mainView, Width = 900, Height = 320 };
+        using var cancellation = new CancellationTokenSource();
+        var handler = new NotificationServiceHandler(() => mainView);
+        Task showing = Task.CompletedTask;
+        try
+        {
+            window.Show();
+            showing = handler.ShowCoreAsync(notification with
+            {
+                Expiration = Timeout.InfiniteTimeSpan,
+                CancellationToken = cancellation.Token,
+            });
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return mainView.NotificationPanel.Children.OfType<FAInfoBar>().FirstOrDefault() is { Opacity: > 0.99 };
+            }, message: "The notification did not appear.");
+            HeadlessCapture.SaveIfRequested(window, nameof(AutomaticExtensionUpdateTests), name);
+        }
+        finally
+        {
+            cancellation.Cancel();
+            window.Close();
+            await showing.WaitAsync(TestLimits.Hang);
+        }
+    }
+
+    [TestCase(HttpStatusCode.ServiceUnavailable, true)]
+    [TestCase(HttpStatusCode.TooManyRequests, true)]
+    [TestCase(HttpStatusCode.NotFound, false)]
+    public async Task Only_failures_that_may_pass_ask_for_an_early_retry(HttpStatusCode status, bool retry)
+    {
+        var installed = new PackageIdentity($"Retry.{Guid.NewGuid():N}", NuGetVersion.Parse("1.0.0"));
+        using var store = new UpdateStore(new PackageIdentity(installed.Id, NuGetVersion.Parse("2.0.0")), []) { Failure = status };
+        using var http = new HttpClient(store, false);
+        var config = new UpdateConfig();
+        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, config);
+        var round = new ExtensionUpdateRound();
+
+        await app.GetResource<PackageManager>().StageExtensionUpdatesAsync(
+            NuGetVersion.Parse(BeutlApplication.Version), false, default, [installed], round);
+
+        Assert.That(round.FailedTransiently, Is.EqualTo(retry));
+    }
+
+    [TestCase(0, 60)]
+    [TestCase(1, 5)]
+    [TestCase(2, 10)]
+    [TestCase(4, 40)]
+    [TestCase(5, 60)]
+    [TestCase(100, 60)]
+    public void Failed_checks_are_retried_sooner_with_growing_waits(int failures, int minutes)
+        => Assert.That(CheckForPackageUpdatesTask.GetNextCheckDelay(failures), Is.EqualTo(TimeSpan.FromMinutes(minutes)));
+
+    private static async Task RunLaunchAsync(bool broken, bool slow, Action<PackageManager, PackageIdentity, NotificationCapture> verify)
+    {
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        using var registration = new AppRootFileBackup("installedPackages.json");
+        var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
+        var previous = setting.Value;
+        var installed = new PackageIdentity($"Launch.{Guid.NewGuid():N}", NuGetVersion.Parse("1.0.0"));
+        var candidate = new PackageIdentity(installed.Id, NuGetVersion.Parse("2.0.0"));
+        var cleanup = new List<string>
+        {
+            Helper.PackagePathResolver.GetInstallPath(candidate),
+            Path.Combine(HomeLayout.GetPath(Helper.AppRoot, HomeLayout.ExtensionUpdates), installed.Id.ToLowerInvariant())
+        };
+        var releaseDownload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var store = new UpdateStore(candidate, TestPackages.CreateExtensionNupkg(candidate))
+        {
+            BeforeDownload = slow ? token => releaseDownload.Task.WaitAsync(token) : null,
+        };
+        using var http = new HttpClient(store, false);
+        try
+        {
+            setting.Value = ExtensionUpdateMode.Always;
+            if (broken)
+            {
+                string directory = Helper.PackagePathResolver.GetInstallPath(installed);
+                cleanup.Add(directory);
+                byte[] archive = TestPackages.CreateIncompatibleNupkg(installed, cleanup);
+                System.IO.Compression.ZipFile.ExtractToDirectory(new MemoryStream(archive), directory);
+                File.WriteAllBytes(Path.Combine(directory, Helper.PackagePathResolver.GetPackageFileName(installed)), archive);
+            }
+            else
+            {
+                TestPackages.CreateExtracted(installed, false, true, cleanup);
+            }
+            await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false), services: TestShell.MainViewModel.AppServices);
+            app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(installed)();
+            var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions), BeutlApplication.Version,
+                extensionUpdateWait: slow ? TimeSpan.FromMilliseconds(200) : TestLimits.Hang);
+            try
+            {
+                await startup.WaitLoadingExtensions().WaitAsync(TestLimits.Hang);
+                Assert.That(startup.GetTask<LoadInstalledExtensionTask>().Failures, Has.Count.EqualTo(broken ? 1 : 0));
+            }
+            finally
+            {
+                releaseDownload.TrySetResult();
+                await startup.WaitAll().WaitAsync(TestLimits.Hang);
+            }
+            Assert.That(store.Downloads, Is.EqualTo(1));
+            verify(app.GetResource<PackageManager>(), installed, notifications);
         }
         finally
         {
@@ -505,11 +673,13 @@ public sealed class AutomaticExtensionUpdateTests
         public int Downloads { get; private set; }
         public Func<CancellationToken, Task>? BeforeReleases { get; init; }
         public Func<CancellationToken, Task>? BeforeDownload { get; init; }
+        public HttpStatusCode? Failure { get; init; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
             HttpContent content;
+            if (Failure is { } failure) return new HttpResponseMessage(failure) { RequestMessage = request };
             if (path.EndsWith(".nupkg", StringComparison.Ordinal))
             {
                 Downloads++;

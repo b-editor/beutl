@@ -32,7 +32,7 @@ public partial class PackageInstaller
     private static string StagedName(string id, NuGetVersion version) => $"{id}.{version.ToNormalizedString()}";
 
     internal Task<ExtensionUpdateStageResult> StageExtensionUpdateAsync(PackageIdentity installed, Release release,
-        NuGetVersion host, bool appUpdate, CancellationToken token, Func<bool>? isCurrent = null)
+        NuGetVersion host, bool appUpdate, CancellationToken token, Func<bool>? isCurrent = null, Action? downloading = null)
         => TrackAsync(async () =>
         {
             var candidate = new PackageIdentity(installed.Id, NuGetVersion.Parse(release.Version.Value));
@@ -51,6 +51,7 @@ public partial class PackageInstaller
             // A download waiting for a license is discarded, so it is not fetched again until the license is accepted.
             if (IsAwaitingLicense(unaccepted)) return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
 
+            downloading?.Invoke();
             RemoveAbandonedDrafts(installed);
             // Publish the whole local feed together. Startup never selects a partially downloaded graph.
             string draft = Directory.CreateDirectory(Path.Combine(directory, $".preparing-{Guid.NewGuid():N}")).FullName;
