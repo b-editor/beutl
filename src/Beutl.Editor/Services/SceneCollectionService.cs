@@ -289,7 +289,11 @@ internal sealed class SceneCollectionService(
     private Element[] Trim(Scene scene, Element[] elements, TimeRange range)
     {
         MediaTime frame = SceneTimeRangeService.GetFrameDuration(scene);
-        // What could not be cut for another reason, such as the lock of the group that it is in, stays whole.
+        // These are copies. Their locks, also those of groups that are not cut themselves, are lifted until all are cut.
+        HashSet<Element> locked = [.. elements.Where(static element => element.IsLocked.Value)];
+        foreach (Element element in locked)
+            element.IsLocked.Value = false;
+        // What could not be cut for another reason stays whole.
         IReadOnlyList<Element> backs = Split(range.Start, IsShownAfterStart);
         Element[] early = [.. elements.Where(element => element.Start.Value < range.Start && !IsShownAfterStart(element))];
         Remove(early);
@@ -297,7 +301,10 @@ internal sealed class SceneCollectionService(
         Remove(Split(range.End, IsShownBeforeEnd));
         Element[] late = [.. elements.Where(element => element.Range.End > range.End && !IsShownBeforeEnd(element))];
         Remove(late);
-        return [.. elements.Except(late)];
+        Element[] kept = [.. elements.Except(late)];
+        foreach (Element element in kept.Where(locked.Contains))
+            element.IsLocked.Value = true;
+        return kept;
 
         bool IsShownAfterStart(Element element) => SceneTimeRangeService.SnapToFrame(scene, element.Range.End) - range.Start >= frame;
 
@@ -306,16 +313,12 @@ internal sealed class SceneCollectionService(
         IReadOnlyList<Element> Split(MediaTime at, Func<Element, bool> leavesAFrame)
         {
             Element[] crossing = [.. elements.Where(element => element.Range.Contains(at) && element.Start.Value != at && leavesAFrame(element))];
-            // One that is locked ends there too, and both parts stay locked.
-            Element[] locked = [.. crossing.Where(static element => element.IsLocked.Value)];
-            foreach (Element element in locked)
-                element.IsLocked.Value = false;
             // Only those that can be cut get a part, in this order.
             Element[] cut = [.. crossing.Where(element => !scene.IsElementLocked(element))];
             IReadOnlyList<Element> parts = ElementStructureService.SplitCore(
                 scene, cut, at, decoders, autoAdjustDuration: false, allowsShortParts: true);
-            foreach (Element element in locked.Concat(cut.Zip(parts).Where(pair => locked.Contains(pair.First)).Select(static pair => pair.Second)))
-                element.IsLocked.Value = true;
+            // One that is locked ends there too, and both parts stay locked.
+            locked.UnionWith([.. cut.Zip(parts).Where(pair => locked.Contains(pair.First)).Select(static pair => pair.Second)]);
             return parts;
         }
 

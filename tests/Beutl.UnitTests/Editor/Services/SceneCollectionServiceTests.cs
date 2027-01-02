@@ -274,9 +274,9 @@ public sealed class SceneCollectionServiceTests
         Assert.That(Scene.Children, Is.EquivalentTo(new[] { _video, placed }));
     }
 
-    // The group ends where the placement does, and what is in it goes on. It cannot be cut there, and is not to be lost.
+    // The group ends where the placement does, and what is in it goes on. Its lock does not keep that from being cut.
     [Test]
-    public void What_is_in_a_locked_group_that_ends_with_the_placement_stays()
+    public void What_is_in_a_locked_group_that_ends_with_the_placement_is_cut_there()
     {
         Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 2, 3, 4);
         group.Objects.Add(new DrawableGroup());
@@ -286,12 +286,13 @@ public sealed class SceneCollectionServiceTests
         placed.Length.Value = Seconds(3);
         _harness.History.Commit("Setup");
 
-        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => element.Name.Value), Is.EquivalentTo(new[] { "グループ", "中" }));
+        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => (Describe(element), Scene.IsElementLocked(element))),
+            Is.EquivalentTo(new[] { (("グループ", 2.0, 3.0, 4), true), (("中", 2.0, 3.0, 5), true) }));
     }
 
-    // The group begins where the placement does, and what is in it began before. It cannot be cut there, and is not to be lost.
+    // The group begins where the placement does, and what is in it began before. Its lock does not keep that from being cut.
     [Test]
-    public void What_is_in_a_locked_group_that_begins_with_the_placement_stays()
+    public void What_is_in_a_locked_group_that_begins_with_the_placement_is_cut_there()
     {
         Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 3, 4, 4);
         group.Objects.Add(new DrawableGroup());
@@ -304,13 +305,14 @@ public sealed class SceneCollectionServiceTests
 
         IReadOnlyList<Element> expanded = _service.Expand(Scene, placed).Elements;
 
-        Assert.That(expanded.Select(element => element.Name.Value), Is.EquivalentTo(new[] { "グループ", "中" }));
+        Assert.That(expanded.Select(element => (Describe(element), Scene.IsElementLocked(element))),
+            Is.EquivalentTo(new[] { (("グループ", 2.0, 4.0, 4), true), (("中", 2.0, 4.0, 5), true) }));
         Assert.That(Scene.Children, Is.EquivalentTo(expanded.Append(_video).Concat([_line, _name, _job])));
     }
 
-    // What is in the locked group is locked itself and cannot be cut, so there are fewer parts than elements to cut.
+    // What is in the locked group is locked itself.
     [Test]
-    public void A_locked_element_that_cannot_be_cut_stays_locked()
+    public void A_locked_element_in_a_locked_group_is_cut_and_stays_locked()
     {
         Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 2, 3, 4);
         group.Objects.Add(new DrawableGroup());
@@ -321,8 +323,8 @@ public sealed class SceneCollectionServiceTests
         placed.Length.Value = Seconds(3);
         _harness.History.Commit("Setup");
 
-        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => (element.Name.Value, element.IsLocked.Value)),
-            Is.EquivalentTo(new[] { ("グループ", true), ("中", true), ("線", false) }));
+        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => (Describe(element), element.IsLocked.Value)),
+            Is.EquivalentTo(new[] { (("グループ", 2.0, 3.0, 7), true), (("中", 2.0, 3.0, 8), true), (("線", 2.0, 3.0, 4), false) }));
     }
 
     // #6758: as when it only serves as a matte. The sound is played on.
