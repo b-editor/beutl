@@ -1,8 +1,7 @@
-﻿using System.Collections.Immutable;
-
-using Beutl.Engine.SourceGenerators.Analysis;
+﻿using Beutl.Engine.SourceGenerators.Analysis;
 using Beutl.Engine.SourceGenerators.Diagnostics;
 using Beutl.Engine.SourceGenerators.Emit;
+using Beutl.Engine.SourceGenerators.Models;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -14,44 +13,40 @@ public sealed class FallbackTypeGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var classDeclarations = context.SyntaxProvider.CreateSyntaxProvider(
+        IncrementalValuesProvider<FallbackClassInfo> classDeclarations = context.SyntaxProvider.CreateSyntaxProvider(
                 static (node, _) => node is ClassDeclarationSyntax { BaseList: not null },
                 static (syntaxContext, cancellationToken) => FallbackClassAnalyzer.TryExtract(syntaxContext, cancellationToken))
             .Where(static info => info is not null)
             .Select(static (info, _) => info!.Value);
 
-        context.RegisterSourceOutput(classDeclarations.Collect(), static (productionContext, classes) =>
-            Execute(productionContext, classes));
+        context.RegisterSourceOutput(classDeclarations, static (productionContext, info) =>
+            Execute(productionContext, info));
     }
 
-    private static void Execute(SourceProductionContext context, ImmutableArray<FallbackClassInfo> classes)
+    private static void Execute(SourceProductionContext context, FallbackClassInfo info)
     {
-        if (classes.IsDefaultOrEmpty)
+        if (!info.IsPartial)
         {
+            context.ReportDiagnostic(Diagnostic.Create(
+                DiagnosticDescriptors.FallbackMissingPartial,
+                info.NonPartialLocation?.ToLocation(),
+                info.DisplayName));
             return;
         }
 
-        var processed = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-
-        foreach (FallbackClassInfo info in classes)
+        foreach (ContainingTypeInfo outer in info.ContainingTypes)
         {
-            if (!processed.Add(info.Symbol))
-            {
-                continue;
-            }
-
-            if (!info.IsPartial)
+            if (!outer.IsPartial)
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     DiagnosticDescriptors.FallbackMissingPartial,
-                    info.Symbol.Locations.FirstOrDefault(),
-                    info.Symbol.ToDisplayString()));
-                continue;
+                    outer.NonPartialLocation?.ToLocation(),
+                    outer.DisplayName));
+                return;
             }
-
-            string source = FallbackClassEmitter.Emit(info);
-            string hintName = EmitHelpers.BuildHintName(info.Symbol, "_Fallback.g.cs");
-            context.AddSource(hintName, source);
         }
+
+        string source = FallbackClassEmitter.Emit(info);
+        context.AddSource(info.HintName, source);
     }
 }

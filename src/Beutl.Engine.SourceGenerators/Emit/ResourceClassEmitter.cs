@@ -2,8 +2,6 @@
 
 using Beutl.Engine.SourceGenerators.Models;
 
-using Microsoft.CodeAnalysis;
-
 namespace Beutl.Engine.SourceGenerators.Emit;
 
 public static class ResourceClassEmitter
@@ -15,7 +13,7 @@ public static class ResourceClassEmitter
         string renderContextType = "global::Beutl.Composition.CompositionContext";
         string engineObjectType = "global::Beutl.Engine.EngineObject";
 
-        if (info.Symbol.IsAbstract)
+        if (info.IsAbstract)
         {
             sb.Append(indent).Append("public new abstract partial class Resource");
         }
@@ -24,9 +22,9 @@ public static class ResourceClassEmitter
             sb.Append(indent).Append("public new partial class Resource");
         }
 
-        if (info.BaseResourceOwner is INamedTypeSymbol baseOwner)
+        if (info.BaseResourceOwnerDisplay is string baseOwner)
         {
-            sb.Append($" : {baseOwner.ToDisplayString(EmitHelpers.TypeDisplayFormat)}.Resource");
+            sb.Append($" : {baseOwner}.Resource");
         }
         else
         {
@@ -55,8 +53,7 @@ public static class ResourceClassEmitter
             if (property.ExcludeFromResource) continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
-            string valueTypeDisplay = property.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
-            sb.Append(innerIndent).AppendLine($"private {valueTypeDisplay} {fieldName} = default!;");
+            sb.Append(innerIndent).AppendLine($"private {property.ValueTypeDisplay} {fieldName} = default!;");
             sb.AppendLine();
         }
 
@@ -65,7 +62,7 @@ public static class ResourceClassEmitter
             if (property.ExcludeFromResource) continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
-            string resourceType = EmitHelpers.GetResourceTypeName(property.ValueType);
+            string resourceType = property.ResourceTypeName;
             string fieldType = resourceType.EndsWith("?", StringComparison.Ordinal)
                 ? resourceType
                 : resourceType + "?";
@@ -78,17 +75,15 @@ public static class ResourceClassEmitter
             if (property.ExcludeFromResource) continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
-            string resourceType = EmitHelpers.GetResourceTypeName(property.ElementType);
             sb.Append(innerIndent)
-                .AppendLine($"private global::System.Collections.Generic.List<{resourceType}> {fieldName} = [];");
+                .AppendLine($"private global::System.Collections.Generic.List<{property.ElementResourceTypeName}> {fieldName} = [];");
             sb.AppendLine();
         }
 
         foreach (NodePortPropertyInfo port in info.NodePortProperties)
         {
             string fieldName = EmitHelpers.ToFieldName(port.Name) + "_ItemValue";
-            string valueTypeDisplay = port.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
-            sb.Append(innerIndent).AppendLine($"private global::Beutl.NodeGraph.Composition.ItemValue<{valueTypeDisplay}>? {fieldName};");
+            sb.Append(innerIndent).AppendLine($"private global::Beutl.NodeGraph.Composition.ItemValue<{port.ValueTypeDisplay}>? {fieldName};");
             sb.AppendLine();
         }
     }
@@ -100,8 +95,7 @@ public static class ResourceClassEmitter
             if (property.ExcludeFromResource) continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
-            string valueTypeDisplay = property.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
-            AppendFieldBackedProperty(sb, innerIndent, valueTypeDisplay, property.Name, fieldName);
+            AppendFieldBackedProperty(sb, innerIndent, property.ValueTypeDisplay, property.Name, fieldName);
         }
 
         foreach (ObjectPropertyInfo property in info.ObjectProperties)
@@ -109,11 +103,9 @@ public static class ResourceClassEmitter
             if (property.ExcludeFromResource) continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
-            string resourceType = EmitHelpers.GetResourceTypeName(property.ValueType);
-            bool isNullable = property.ValueType.NullableAnnotation == NullableAnnotation.Annotated;
-            sb.Append(innerIndent).AppendLine($"public {resourceType} {property.Name}");
+            sb.Append(innerIndent).AppendLine($"public {property.ResourceTypeName} {property.Name}");
             sb.Append(innerIndent).AppendLine("{");
-            if (isNullable)
+            if (property.IsNullable)
             {
                 sb.Append(innerIndent).AppendLine($"    get => {fieldName};");
             }
@@ -136,16 +128,14 @@ public static class ResourceClassEmitter
             if (property.ExcludeFromResource) continue;
 
             string fieldName = EmitHelpers.ToFieldName(property.Name);
-            string resourceType = EmitHelpers.GetResourceTypeName(property.ElementType);
             AppendFieldBackedProperty(
-                sb, innerIndent, $"global::System.Collections.Generic.List<{resourceType}>", property.Name, fieldName);
+                sb, innerIndent, $"global::System.Collections.Generic.List<{property.ElementResourceTypeName}>", property.Name, fieldName);
         }
 
         foreach (NodePortPropertyInfo port in info.NodePortProperties)
         {
             string fieldName = EmitHelpers.ToFieldName(port.Name) + "_ItemValue";
-            string valueTypeDisplay = port.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
-            sb.Append(innerIndent).AppendLine($"public {valueTypeDisplay} {port.Name}");
+            sb.Append(innerIndent).AppendLine($"public {port.ValueTypeDisplay} {port.Name}");
             sb.Append(innerIndent).AppendLine("{");
             sb.Append(innerIndent).AppendLine($"    get => {fieldName}?.Value ?? default!;");
             sb.Append(innerIndent).AppendLine($"    set {{ if ({fieldName} != null) {fieldName}.Value = value; }}");
@@ -192,10 +182,9 @@ public static class ResourceClassEmitter
             {
                 NodePortPropertyInfo port = info.NodePortProperties[i];
                 string fieldName = EmitHelpers.ToFieldName(port.Name) + "_ItemValue";
-                string valueTypeDisplay = port.ValueType.ToDisplayString(EmitHelpers.TypeDisplayFormat);
                 string idxVar = $"__idx{i}";
                 sb.Append(innerIndent).AppendLine($"    if (ItemIndexMap.TryGetValue(node.{port.Name}, out int {idxVar}))");
-                sb.Append(innerIndent).AppendLine($"        {fieldName} = (global::Beutl.NodeGraph.Composition.ItemValue<{valueTypeDisplay}>)ItemValues[{idxVar}];");
+                sb.Append(innerIndent).AppendLine($"        {fieldName} = (global::Beutl.NodeGraph.Composition.ItemValue<{port.ValueTypeDisplay}>)ItemValues[{idxVar}];");
             }
 
             sb.Append(innerIndent).AppendLine("}");
@@ -268,7 +257,7 @@ public static class ResourceClassEmitter
         }
 
         sb.Append(innerIndent).AppendLine($"    this.PostReconcile(({currentTypeDisplay})obj, context);");
-        if (!info.Symbol.IsAbstract && IsDrawable(info.Symbol))
+        if (!info.IsAbstract && info.IsDrawable)
         {
             // A concrete base's generated method also runs for derived resources. Only the final
             // resource may sample its source, after derived PostReconcile has captured flow inputs.
@@ -277,13 +266,6 @@ public static class ResourceClassEmitter
         }
         sb.Append(innerIndent).AppendLine("}");
         sb.AppendLine();
-    }
-
-    private static bool IsDrawable(INamedTypeSymbol type)
-    {
-        for (INamedTypeSymbol? current = type; current != null; current = current.BaseType)
-            if (current.ToDisplayString() == "Beutl.Graphics.Drawable") return true;
-        return false;
     }
 
     private static void AppendSeparatedReconciles(

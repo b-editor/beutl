@@ -87,4 +87,39 @@ public class FallbackTypeGeneratorTests
             Assert.That(source, Does.Contain("public bool TryGetTypeName("));
         });
     }
+
+    [Test]
+    public void IncrementalPipeline_CachesUnchangedFallbackOutputAcrossEdits()
+    {
+        var parseOptions = new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview);
+        Microsoft.CodeAnalysis.SyntaxTree tree1 = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(FallbackScenario, parseOptions);
+        var compilation1 = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "FallbackIncrementalTest",
+            [tree1],
+            CompilationReferences.Framework,
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+
+        var driver = Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver.Create(
+            generators: [Microsoft.CodeAnalysis.GeneratorExtensions.AsSourceGenerator(new Beutl.Engine.SourceGenerators.FallbackTypeGenerator())],
+            parseOptions: parseOptions,
+            driverOptions: new Microsoft.CodeAnalysis.GeneratorDriverOptions(
+                disabledOutputs: Microsoft.CodeAnalysis.IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+
+        Microsoft.CodeAnalysis.GeneratorDriver run1 = driver.RunGenerators(compilation1);
+
+        Microsoft.CodeAnalysis.SyntaxTree tree2 = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            "// unrelated comment\n" + FallbackScenario,
+            parseOptions);
+        Microsoft.CodeAnalysis.GeneratorDriver run2 = run1.RunGenerators(compilation1.ReplaceSyntaxTree(tree1, tree2));
+        Microsoft.CodeAnalysis.GeneratorRunResult stepResult = run2.GetRunResult().Results.Single();
+        var reasons = stepResult.TrackedOutputSteps
+            .SelectMany(static kvp => kvp.Value)
+            .SelectMany(static step => step.Outputs)
+            .Select(static output => output.Reason)
+            .ToArray();
+
+        Assert.That(reasons, Is.Not.Empty);
+        Assert.That(reasons, Has.All.EqualTo(Microsoft.CodeAnalysis.IncrementalStepRunReason.Cached));
+    }
 }
