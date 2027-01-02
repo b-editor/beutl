@@ -103,7 +103,7 @@ internal static class FilterEffectStageFallbackExecutor
                 description.ExecutionObserver?.Invoke(null);
                 EffectTarget result = output;
                 output = null;
-                if (source.CompleteBounds is not null)
+                if (source.CompleteBounds is not null || outputBounds != bounds)
                     result.CompleteBounds = bounds;
                 return result;
             }

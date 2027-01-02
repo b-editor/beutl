@@ -11,6 +11,8 @@ namespace Beutl.Graphics.Rendering.Requests;
 /// <summary>One render request's allocation policy, context binding, leases, and cleanup record.</summary>
 internal sealed class RenderTargetLeaseSession : IDisposable
 {
+    internal const int BytesPerPixel = 8; // RGBA16F
+
     private static readonly ILogger s_logger = Log.CreateLogger<RenderTargetLeaseSession>();
 
     private readonly RenderTargetPool _pool;
@@ -157,7 +159,6 @@ internal sealed class RenderTargetLeaseSession : IDisposable
         out long byteSize,
         [NotNullWhen(false)] out RenderTargetAllocationException? failure)
     {
-        const int BytesPerPixel = 8; // RGBA16F
         long pixelCount = (long)deviceSize.Width * deviceSize.Height;
         long liveBytes = LiveBytes;
         // Compare before multiplying to also handle sizes whose byte count would overflow.

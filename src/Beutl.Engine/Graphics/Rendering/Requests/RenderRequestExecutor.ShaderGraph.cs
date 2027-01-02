@@ -43,7 +43,13 @@ internal sealed partial class RenderRequestExecutor
                 (requestedScale ?? fragment.EffectiveScale).Value, ResolveFragmentRequirement(fragment, fragment.Bounds)));
             IReadOnlyList<MaterializedRenderValue> inputs = Materialize(fragment.Inputs[0], currentTarget,
                 fragment.Inputs[0].EffectiveScale.IsUnbounded ? scale : null);
-            Rect referenceBounds = inputs.Aggregate(Rect.Empty, (bounds, input) => bounds.Union(input.CompleteBounds));
+            // The region analysis may have asked for less than every value, which the values that came do not tell.
+            if (!graph.ReadsAroundGroupOrigin
+                || !ShaderGraphGroup.TryResolveBounds(fragment.Inputs[0], out Rect referenceBounds))
+            {
+                referenceBounds = inputs.Aggregate(Rect.Empty, (bounds, input) => bounds.Union(input.CompleteBounds));
+            }
+
             var results = EffectRenderValues.MapFrom(inputs);
             var externals = new IReadOnlyList<MaterializedRenderValue>[fragment.Inputs.Length - 1];
             var externalValues = new List<MaterializedRenderValue>();

@@ -29,6 +29,8 @@ public class Renderer : IRenderer
     private readonly ClearRenderNode _frameClear;
     private readonly CompleteTargetRenderNode _completeTarget;
     private RenderNodeRenderer _frameRenderer;
+    private readonly float[] _workingScales;
+    private readonly WorkingScaleFallback _workingScaleFallback;
     private RenderCacheOptions _cacheOptions;
     private SKSurface? _exportOutputSurface;
     private BitmapColorSpace? _exportOutputColorSpace;
@@ -153,6 +155,8 @@ public class Renderer : IRenderer
             _completeTarget,
             RenderRequestPurpose.Frame,
             targetPoolOptions: frameTargetPoolOptions);
+        _workingScales = ResolveWorkingScales(outputScale, maxScale);
+        _workingScaleFallback = new WorkingScaleFallback(_workingScales.Length, _frameRenderer.MaximumLiveBytes);
         try
         {
             (_immediateCanvas, _surface) = _dispatcher.Invoke(() =>
@@ -399,30 +403,49 @@ public class Renderer : IRenderer
     /// An effect that needs all of its input, such as an outline, gets it whole however far it reaches past the frame, and
     /// several such inputs can be too much together. A preview leaves that work out; a delivery would fail the export over a
     /// few frames, so they are drawn softer instead. A frame that does not fit at the lowest density still fails.
+    /// The next frame starts at the density it can be expected to fit at, instead of failing at the higher ones first.
     /// </remarks>
     private PreviewRenderDiagnostics RenderRoots(CancellationToken cancellationToken)
     {
-        RenderNodeRenderRequest? request = null;
-        // Under a ceiling no higher than the output's density, the first attempt is already the first of these.
-        float highest = MathF.Min(MaxWorkingScale, OutputScale);
-        for (int next = MaxWorkingScale > OutputScale ? 0 : 1; ; next++)
+        if (Intent != RenderIntent.Delivery)
+            return _frameRenderer.RenderWithDiagnostics(_immediateCanvas, null, cancellationToken);
+
+        int first = _workingScaleFallback.First;
+        for (int step = first; ; step++)
         {
+            FrameAttempts++;
             try
             {
-                return _frameRenderer.RenderWithDiagnostics(_immediateCanvas, request, cancellationToken);
+                PreviewRenderDiagnostics diagnostics = _frameRenderer.RenderWithDiagnostics(
+                    _immediateCanvas,
+                    step == 0 ? null : _frameRenderer.DefaultRequest with { MaxWorkingScale = _workingScales[step] },
+                    cancellationToken);
+                _workingScaleFallback.Succeeded(first, step, _frameRenderer.LastRequestPeakLiveBytes);
+                return diagnostics;
             }
-            catch (Exception ex) when (Intent == RenderIntent.Delivery
-                                       && next < s_reducedDensities.Length
+            catch (Exception ex) when (step < _workingScales.Length - 1
                                        && ExceptionHelpers.Find<RenderTargetAllocationException>(ex)
                                            is { IsBudgetRefusal: true, MaxDimension: null })
             {
-                float density = highest * s_reducedDensities[next];
+                _workingScaleFallback.Failed(step, ExceptionHelpers.Find<RenderTargetAllocationException>(ex)!.NeededBytes);
                 s_logger.LogWarning(ex,
                     "The frame at {Time} exceeds the memory limit of its render targets. Drawing it again with a working scale of at most {Density}.",
-                    Time, density);
-                request = _frameRenderer.DefaultRequest with { MaxWorkingScale = density };
+                    Time, _workingScales[step + 1]);
             }
         }
+    }
+
+    /// <summary>How often a delivery frame was tried, failures included.</summary>
+    internal int FrameAttempts { get; private set; }
+
+    private static float[] ResolveWorkingScales(float outputScale, float maxWorkingScale)
+    {
+        float highest = MathF.Min(maxWorkingScale, outputScale);
+        // Under a ceiling no higher than the output's density, the first attempt is already the first of these.
+        IEnumerable<float> reduced = s_reducedDensities
+            .Skip(maxWorkingScale > outputScale ? 0 : 1)
+            .Select(density => highest * density);
+        return [maxWorkingScale, .. reduced];
     }
 
     private void PrepareEntries(CompositionFrame frame, List<Entry> destination)

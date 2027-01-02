@@ -543,8 +543,17 @@ public sealed partial class FilterEffectExecutor
         // A CustomEffect already consumed the policy through its forced pre-callback Flush.
         // Re-forcing after the callback would discard backing that effect-item code intentionally
         // retained while moving or shrinking only Bounds. Pending Skia work still flushes.
-        Flush(materializationRequired && !_customEffectBoundaryMaterialized);
+        Flush(materializationRequired && !_customEffectBoundaryMaterialized && !HoldsFinishedGraphOutput());
     }
+
+    // A shader graph lays its output on the device grid. Drawing that into another buffer takes more memory, and softens it
+    // where its bounds start between two pixels.
+    private bool HoldsFinishedGraphOutput()
+        => _endsWithShaderGraph
+           && CurrentTargets.All(target =>
+               target.IsMaterialized
+               && target.Placement.Scale.Value == WorkingScale
+               && target.Placement.RasterBounds == target.Allocation.RasterBounds);
 
     private FlushTarget ResolveFlushTarget(EffectTarget target, bool hasFilter, bool keepDeviceFootprint)
     {

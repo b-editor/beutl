@@ -113,6 +113,7 @@ public sealed class ShaderGraphDescription
         UsesGroupOrigin = passes.Any(pass => pass.RuntimeConstants.Any(c => c.Kind == ShaderRuntimeConstantKind.BoundsOrigin));
         ReadsAroundEachPoint = !UsesGroupOrigin && ResolveReadsAroundEachPoint(resources, passes);
         (PartialImageSets, AcceptsPartialSource) = ResolvePartialImages();
+        ReadsAroundGroupOrigin = UsesGroupOrigin && AcceptsPartialSource && passes.Where(pass => pass.IsLocal).All(ReadsPicturesAlike);
         StructuralIdentity = CreateIdentity(includeValues: false);
         OutputIdentity = new ShaderGraphValueIdentity(CreateIdentity(includeValues: true),
             resources.OfType<ShaderBuffer>().Select(b => b.InitialData).ToImmutableArray());
@@ -191,6 +192,10 @@ public sealed class ShaderGraphDescription
     /// source lies. What a request reads of several pictures' union then covers what it reads of each of them.</summary>
     internal bool ReadsAroundEachPoint { get; }
 
+    /// <summary>Whether every pass reads around the points it draws or around the origin of the complete input group. Given
+    /// the bounds of that group, what a request reads of several pictures' union then covers what it reads of each of them.</summary>
+    internal bool ReadsAroundGroupOrigin { get; }
+
     /// <summary>The images that can hold only the part of their bounds a request needs, in sets that keep one frame.</summary>
     internal ImmutableArray<ImmutableArray<ShaderImage>> PartialImageSets { get; }
 
@@ -233,12 +238,17 @@ public sealed class ShaderGraphDescription
     private static bool ResolveReadsAroundEachPoint(ImmutableArray<ShaderResource> resources,
         ImmutableArray<ShaderPassDescription> passes)
         => resources.OfType<ShaderImage>().All(image => !image.BoundsFromGroup && image.BoundsTransforms.IsEmpty)
-           && passes.Where(pass => pass.IsLocal).All(pass => pass.Bindings.All(binding =>
-               !pass.OriginInputRegions.ContainsKey(binding.Binding)
-               && (!pass.InputRegions.TryGetValue(binding.Binding, out ShaderInputRegion region)
-                   || (region.Transform.IsIdentity
-                       && binding.Sampler.AddressU != SamplerAddressMode.ClampToEdge
-                       && binding.Sampler.AddressV != SamplerAddressMode.ClampToEdge))));
+           && passes.Where(pass => pass.IsLocal).All(pass => pass.OriginInputRegions.Count == 0 && ReadsPicturesAlike(pass));
+
+    private static bool ReadsPicturesAlike(ShaderPassDescription pass)
+        => pass.Bindings.All(binding =>
+            pass.InputRegions.TryGetValue(binding.Binding, out ShaderInputRegion region)
+                ? region.Transform.IsIdentity && !ClampsToEdge(binding)
+                : !pass.OriginInputRegions.ContainsKey(binding.Binding) || !ClampsToEdge(binding));
+
+    private static bool ClampsToEdge(ShaderPassBinding binding)
+        => binding.Sampler.AddressU == SamplerAddressMode.ClampToEdge
+           || binding.Sampler.AddressV == SamplerAddressMode.ClampToEdge;
 
     private (ImmutableArray<ImmutableArray<ShaderImage>> Sets, bool PartialSource) ResolvePartialImages()
     {

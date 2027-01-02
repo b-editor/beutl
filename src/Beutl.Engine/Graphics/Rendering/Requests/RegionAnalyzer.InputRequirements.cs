@@ -216,12 +216,17 @@ internal sealed partial class RegionAnalyzer
     private static ImmutableArray<RequiredRegion> MapShaderGraph(RenderFragmentReference reference,
         RequiredRegion outputRequirement, ShaderGraphRenderFragmentPayload graph)
     {
-        // A collection's union stands for each of its values only when the graph reads around the points it draws: what a
-        // value reads then lies within what the union reads.
-        if (outputRequirement.IsFull
-            || (reference.Inputs[0].ValueCardinality.Maximum != 1 && !graph.Description.ReadsAroundEachPoint))
-            return FullInputs(reference);
+        if (outputRequirement.IsFull) return FullInputs(reference);
         Rect bounds = reference.Inputs[0].Bounds;
+        // A collection's union stands for each of its values only when the graph reads around the points it draws, or around
+        // an origin in bounds known before it runs: what a value reads then lies within what the union reads.
+        if (reference.Inputs[0].ValueCardinality.Maximum != 1 && !graph.Description.ReadsAroundEachPoint)
+        {
+            if (!graph.Description.ReadsAroundGroupOrigin
+                || !ShaderGraphGroup.TryResolveBounds(reference.Inputs[0], out bounds))
+                return FullInputs(reference);
+        }
+
         if (bounds.Width == 0 || bounds.Height == 0) return FullInputs(reference);
         Rect required = outputRequirement.ResolveWithin(reference.Bounds);
         float scale = graph.ClampDensity(reference.Inputs[0], reference.EffectiveScale.Value, required);

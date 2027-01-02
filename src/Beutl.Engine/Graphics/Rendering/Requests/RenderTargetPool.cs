@@ -93,7 +93,16 @@ internal sealed partial class RenderTargetPool : IDisposable
 
     public bool HasTargetFactory => _factory is not null;
 
-    internal void ObserveLiveBytes(long liveBytes) => _peakLiveBytes = Math.Max(_peakLiveBytes, liveBytes);
+    /// <summary>The most bytes the last request held at once.</summary>
+    internal long LastRequestPeakLiveBytes { get; private set; }
+
+    internal long MaximumLiveBytes => _options.MaximumLiveBytes;
+
+    internal void ObserveLiveBytes(long liveBytes)
+    {
+        _peakLiveBytes = Math.Max(_peakLiveBytes, liveBytes);
+        LastRequestPeakLiveBytes = Math.Max(LastRequestPeakLiveBytes, liveBytes);
+    }
 
     internal GRRecordingContext? ResolveSessionGraphicsContext(RenderTargetLeaseSession request)
     {
@@ -570,6 +579,7 @@ internal sealed partial class RenderTargetPool : IDisposable
 
         ThrowCleanupFailures(failures);
         _requestEpoch++;
+        LastRequestPeakLiveBytes = 0;
         var session = new RenderTargetLeaseSession(
             this,
             intent,

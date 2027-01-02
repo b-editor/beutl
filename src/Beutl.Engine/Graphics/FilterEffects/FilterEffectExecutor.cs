@@ -38,6 +38,7 @@ public sealed partial class FilterEffectExecutor : IDisposable
     // Whether an item of the pending chain reads positions in the coordinates of the bounds (IFEItem_Skia.NeedsBoundsCoordinates).
     private bool _pendingChainNeedsBoundsCoordinates;
     private bool _customEffectBoundaryMaterialized;
+    private bool _endsWithShaderGraph;
 
     /// <param name="drawableBrushMaterializer">
     /// The hook that rasterizes a <see cref="DrawableBrush.Resource"/> an effect paints with, or
@@ -239,6 +240,7 @@ public sealed partial class FilterEffectExecutor : IDisposable
                 if (CurrentTargets.Count == 0) return;
             }
             IFEItem item = items[index];
+            _endsWithShaderGraph = item is FEItem_ShaderGraph;
             switch (item)
             {
                 case IFEItem_Skia skia:

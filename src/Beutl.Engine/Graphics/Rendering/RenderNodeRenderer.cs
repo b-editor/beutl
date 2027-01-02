@@ -85,6 +85,12 @@ public sealed class RenderNodeRenderer : IDisposable
 
     internal RenderTargetPoolStatistics TargetPoolStatistics => _targetPool.Statistics;
 
+    /// <summary>The most bytes of render targets the last request held at once.</summary>
+    internal long LastRequestPeakLiveBytes => _targetPool.LastRequestPeakLiveBytes;
+
+    /// <summary>The most bytes of render targets one request can hold at once.</summary>
+    internal long MaximumLiveBytes => _targetPool.MaximumLiveBytes;
+
     internal long RetainedShaderGraphImageBytes => _programCaches.ShaderGraphImages?.RetainedBytes ?? 0;
 
     /// <returns>The bytes held by idle pooled targets. This excludes the separate shader graph image cache.</returns>
