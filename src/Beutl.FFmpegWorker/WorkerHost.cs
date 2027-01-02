@@ -4,11 +4,13 @@ using Beutl.FFmpegWorker.Handlers;
 
 namespace Beutl.FFmpegWorker;
 
-internal sealed class WorkerHost(IpcConnection connection) : IDisposable
+internal sealed class WorkerHost(IpcConnection connection, TimeProvider? timeProvider = null) : IDisposable
 {
-    private static readonly TimeSpan s_defaultParallelDrainTimeout = TimeSpan.FromSeconds(2);
+    // Shorter than FFmpegWorkerProcess.s_gracefulExitTimeout (3 s) so handler disposal and process exit finish with headroom.
+    private static readonly TimeSpan s_defaultParallelDrainTimeout = TimeSpan.FromSeconds(1);
 
     private readonly IpcConnection _connection = connection;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly DecodingHandler _decodingHandler = new();
     private readonly EncodingHandler _encodingHandler = new();
     private readonly CodecQueryHandler _codecQueryHandler = new();
@@ -19,13 +21,17 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
     private int _inFlightParallel;
     private bool _stoppingParallel;
     private TaskCompletionSource? _parallelDrained;
+    private long? _parallelDrainStartTimestamp;
     private int _disposed;
+    private int _handlersDisposed;
 
     internal TimeSpan ParallelDrainTimeout { get; set; } = s_defaultParallelDrainTimeout;
 
     internal Func<IpcMessage, IpcMessage>? DispatchParallelOverride { get; set; }
 
     internal bool IsPreviewDecoderActiveForTest => _previewDecoder.IsActive;
+
+    internal bool HandlersDisposedForTest => Volatile.Read(ref _handlersDisposed) != 0;
 
     internal int InFlightParallelCountForTest
     {
@@ -146,12 +152,15 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
         }
     }
 
-    private Task? BeginStoppingParallel()
+    private (Task? WaitTask, long DrainStartTimestamp) BeginStoppingParallel()
     {
         Task? waitTask = null;
+        long drainStartTimestamp;
         lock (_parallelGate)
         {
             _stoppingParallel = true;
+            _parallelDrainStartTimestamp ??= _timeProvider.GetTimestamp();
+            drainStartTimestamp = _parallelDrainStartTimestamp.Value;
             if (_inFlightParallel > 0)
             {
                 _parallelDrained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -160,36 +169,68 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
         }
 
         CancelParallel();
-        return waitTask;
+        return (waitTask, drainStartTimestamp);
     }
 
-    private async Task StopAndDrainParallelAsync()
+    private TimeSpan GetRemainingDrainTime(long drainStartTimestamp)
     {
-        Task? waitTask = BeginStoppingParallel();
-        if (waitTask == null)
-            return;
+        TimeSpan timeout = ParallelDrainTimeout;
+        if (timeout == Timeout.InfiniteTimeSpan)
+            return Timeout.InfiniteTimeSpan;
+        if (timeout <= TimeSpan.Zero)
+            return TimeSpan.Zero;
+
+        TimeSpan elapsed = _timeProvider.GetElapsedTime(drainStartTimestamp);
+        TimeSpan remaining = timeout - elapsed;
+        return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+    }
+
+    private async Task<bool> StopAndDrainParallelAsync()
+    {
+        (Task? waitTask, long drainStartTimestamp) = BeginStoppingParallel();
+        if (waitTask == null || waitTask.IsCompleted)
+            return true;
+
+        TimeSpan remaining = GetRemainingDrainTime(drainStartTimestamp);
+        if (remaining <= TimeSpan.Zero && remaining != Timeout.InfiniteTimeSpan)
+            return waitTask.IsCompleted;
 
         try
         {
-            await waitTask.WaitAsync(ParallelDrainTimeout).ConfigureAwait(false);
+            await waitTask.WaitAsync(remaining, _timeProvider).ConfigureAwait(false);
+            return true;
         }
         catch (TimeoutException)
         {
+            return waitTask.IsCompleted;
         }
     }
 
-    private void StopAndDrainParallelSync()
+    private bool StopAndDrainParallelSync()
     {
-        Task? waitTask = BeginStoppingParallel();
-        if (waitTask == null)
-            return;
+        (Task? waitTask, long drainStartTimestamp) = BeginStoppingParallel();
+        if (waitTask == null || waitTask.IsCompleted)
+            return true;
+
+        TimeSpan remaining = GetRemainingDrainTime(drainStartTimestamp);
+        if (remaining <= TimeSpan.Zero && remaining != Timeout.InfiniteTimeSpan)
+            return waitTask.IsCompleted;
 
         try
         {
-            waitTask.Wait(ParallelDrainTimeout);
+            if (ReferenceEquals(_timeProvider, TimeProvider.System))
+                return waitTask.Wait(remaining) || waitTask.IsCompleted;
+
+            waitTask.WaitAsync(remaining, _timeProvider).GetAwaiter().GetResult();
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return waitTask.IsCompleted;
         }
         catch (AggregateException)
         {
+            return waitTask.IsCompleted;
         }
     }
 
@@ -345,7 +386,27 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
 
-        StopAndDrainParallelSync();
+        bool drained = StopAndDrainParallelSync();
+        if (!drained)
+        {
+            // Parallel work may still be touching native handler state; let process teardown reclaim it instead of racing with Dispose.
+            WorkerLog.Warning(
+                $"Skipping handler disposal on shutdown: parallel work did not drain within {ParallelDrainTimeout.TotalMilliseconds:0} ms (in-flight: {InFlightParallelCountForTest}).");
+            return;
+        }
+
+        DisposeHandlers();
+    }
+
+    internal void DisposeHandlersForTest()
+    {
+        DisposeHandlers();
+    }
+
+    private void DisposeHandlers()
+    {
+        if (Interlocked.Exchange(ref _handlersDisposed, 1) != 0)
+            return;
 
         _decodingHandler.Dispose();
         _previewEncoder.Dispose();

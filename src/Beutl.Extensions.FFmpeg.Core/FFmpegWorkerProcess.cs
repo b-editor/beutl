@@ -605,7 +605,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
         }
     }
 
-    private static readonly TimeSpan s_gracefulExitTimeout = TimeSpan.FromSeconds(2);
+    // Longer than WorkerHost's parallel drain budget (1 s) so the worker has headroom to dispose handlers and exit cleanly.
+    private static readonly TimeSpan s_gracefulExitTimeout = TimeSpan.FromSeconds(3);
 
     private void WaitForGracefulExit(Process process)
     {
