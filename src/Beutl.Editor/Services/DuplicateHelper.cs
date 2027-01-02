@@ -110,6 +110,7 @@ internal static class DuplicateHelper
         foreach ((Element matte, int nearest) in mattes) SetMatteRow(matte, nearest);
 
         if (scene.Uri is { } uri) copy.Uri = ElementFileNaming.GetUri(uri, copy.Id.Value);
+        copy.KeepStartOnJoining();
         scene.AddChild(copy, ElementOverlapHandling.Allow, autoAdjustDuration: false);
         return (copy, copy.Objects[^1]);
 
@@ -279,6 +280,7 @@ internal static class DuplicateHelper
         foreach (Element newElement in newElements)
         {
             newElement.Start.Value = newElement.Start.Value - minStart + anchorStart;
+            newElement.KeepStartOnJoining();
             newElement.ZIndex.Value = newElement.ZIndex.Value - minZIndex + anchorZIndex;
             newElement.Uri = ElementFileNaming.GetUri(scene.Uri, newElement.Id.Value);
         }
