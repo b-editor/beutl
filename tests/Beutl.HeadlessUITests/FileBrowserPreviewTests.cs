@@ -220,6 +220,23 @@ public sealed class FileBrowserPreviewTests
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.Browser.ListeningPath is null);
     }
 
+    [AvaloniaTest]
+    public async Task A_rename_can_change_only_the_case_of_a_name()
+    {
+        using Tab tab = await Tab.OpenAsync("preview-case", root =>
+        {
+            WriteWave(Path.Combine(root, "clip.wav"), 1);
+            Directory.CreateDirectory(Path.Combine(root, "sounds"));
+        });
+        using var other = new FileBrowserTabViewModel(tab.Editor);
+        other.RootPath.Value = tab.Root;
+
+        await tab.Browser.RenameItemAsync(tab.Item("clip.wav"), "Clip.wav").WaitAsync(TestLimits.Hang);
+        await other.RenameItemAsync(other.Items.Single(item => item.FileName == "sounds"), "Sounds").WaitAsync(TestLimits.Hang);
+
+        Assert.That(Directory.GetFileSystemEntries(tab.Root).Select(Path.GetFileName), Is.SupersetOf(new[] { "Clip.wav", "Sounds" }));
+    }
+
     // Its picture is still being read.
     [AvaloniaTest]
     [Platform("Win")]

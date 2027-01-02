@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
@@ -261,9 +262,10 @@ public sealed partial class FileBrowserTabViewModel
         if (newName == item.FileName)
             return;
 
-        string newPath = Path.Combine(Path.GetDirectoryName(item.FullPath)!, newName);
+        string folder = Path.GetDirectoryName(item.FullPath)!;
+        string newPath = Path.Combine(folder, newName);
 
-        if (File.Exists(newPath) || Directory.Exists(newPath))
+        if ((File.Exists(newPath) || Directory.Exists(newPath)) && !IsSameEntry(folder, item.FileName, newName))
         {
             var dialog = new FAContentDialog
             {
@@ -299,6 +301,27 @@ public sealed partial class FileBrowserTabViewModel
             }
 
         SearchFolderAgain();
+    }
+
+    // Whether an existing new name is only another spelling of the old one, as on a file system that ignores case.
+    // The listing decides, so that a link to the item still counts as another entry.
+    private static bool IsSameEntry(string folder, string oldName, string newName)
+    {
+        try
+        {
+            if (!string.Equals(oldName.Normalize(NormalizationForm.FormC), newName.Normalize(NormalizationForm.FormC),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string[] names = [.. Directory.EnumerateFileSystemEntries(folder).Select(path => Path.GetFileName(path))];
+            return names.Contains(oldName, StringComparer.Ordinal) && !names.Contains(newName, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
