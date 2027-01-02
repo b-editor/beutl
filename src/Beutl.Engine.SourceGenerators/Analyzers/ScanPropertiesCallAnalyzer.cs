@@ -9,6 +9,7 @@ namespace Beutl.Engine.SourceGenerators.Analyzers;
 
 // Reports CoreObject constructors that do not call ScanProperties<Self>(): the type still works,
 // but its properties are not saved, edited or recorded in history (36ff0d677).
+// Beutl.Analyzers compiles this file too, for the projects that do not take the generator.
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ScanPropertiesCallAnalyzer : DiagnosticAnalyzer
 {

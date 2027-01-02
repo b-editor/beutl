@@ -64,7 +64,11 @@
   <PropertyGroup>
     <_BeutlTakesAnalyzers Condition="'$(IsRoslynComponent)' != 'true' and '$(BeutlLibraryQuery)' != 'true' and ($(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src')) or $(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)tests')))">true</_BeutlTakesAnalyzers>
   </PropertyGroup>
-  <ItemGroup Condition="'$(_BeutlTakesAnalyzers)' == 'true' and '@(ProjectReference->WithMetadataValue('Filename', 'Beutl.Engine.SourceGenerators')->WithMetadataValue('OutputItemType', 'Analyzer'))' == ''">
+  <PropertyGroup Condition="'$(_BeutlTakesAnalyzers)' == 'true' and $(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))">
+    <!-- High-confidence correctness rules from Beutl.Engine.SourceGenerators / Beutl.Analyzers fail the build under src/. -->
+    <WarningsAsErrors>$(WarningsAsErrors);BESG001;BESG002;BESG005;BESG006;BESG007</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_BeutlTakesAnalyzers)' == 'true' and '@(ProjectReference->WithMetadataValue('Filename', 'Beutl.Engine.SourceGenerators')->WithMetadataValue('OutputItemType', 'Analyzer'))' == '' and '@(ProjectReference->WithMetadataValue('Filename', 'Beutl.Analyzers'))' == ''">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Beutl.Analyzers/Beutl.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 

@@ -35,9 +35,12 @@
 
   <!-- Referenced as a plain library (not OutputItemType=Analyzer): the harness instantiates the
        generators directly and runs them through a CSharpGeneratorDriver, so the generator must NOT
-       also be wired as an analyzer (that would double-run it against the test assembly). -->
+       also be wired as an analyzer (that would double-run it against the test assembly).
+       Beutl.Analyzers is referenced under an alias so tests can verify the standalone analyzer
+       assembly exports and runs the expected rules without conflicting with the generator types. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Beutl.Engine.SourceGenerators\Beutl.Engine.SourceGenerators.csproj" />
+    <ProjectReference Include="..\..\src\Beutl.Analyzers\Beutl.Analyzers.csproj" Aliases="BeutlAnalyzers" />
   </ItemGroup>
 
 </Project>

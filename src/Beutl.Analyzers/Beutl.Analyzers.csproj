@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="..\Beutl.Engine.SourceGenerators\Diagnostics\DiagnosticDescriptors.cs" Link="DiagnosticDescriptors.cs" />
     <Compile Include="..\Beutl.Engine.SourceGenerators\Analyzers\PropertyReferenceComparisonAnalyzer.cs" Link="PropertyReferenceComparisonAnalyzer.cs" />
+    <Compile Include="..\Beutl.Engine.SourceGenerators\Analyzers\ScanPropertiesCallAnalyzer.cs" Link="ScanPropertiesCallAnalyzer.cs" />
   </ItemGroup>
 
   <ItemGroup>
