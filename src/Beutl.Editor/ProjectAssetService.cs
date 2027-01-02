@@ -77,10 +77,11 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
             }
         }
 
+        HashSet<string> usedPageFolders = [], retainedPageFolders = [];
         try
         {
-            AddPageFiles(used, paths, canonical, token);
-            AddPageFiles(retained, paths, canonical, token);
+            usedPageFolders = AddPageFiles(used, paths, canonical, token);
+            retainedPageFolders = AddPageFiles(retained, paths, canonical, token);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -104,9 +105,11 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
             {
                 if (!extensions.Contains(Path.GetExtension(path)) || ProjectAssetPaths.IsBelow(fonts, path)) continue;
                 string identity = canonical.ResolveCanonicalPath(path);
-                if (used.Contains(identity)) continue;
+                string? pageFolder = GetBundleFolder(paths, path);
+                if (used.Contains(identity) || (pageFolder != null && usedPageFolders.Contains(pageFolder))) continue;
+                bool isRetained = retained.Contains(identity) || (pageFolder != null && retainedPageFolders.Contains(pageFolder));
                 string destination = Path.Combine(paths.Trash, batch.ToString("N"), Path.GetRelativePath(paths.Resources, path));
-                unused.Add(PlanMove(path, destination, cleanupIssue ?? (retained.Contains(identity) ? ProjectAssetIssue.EditHistory : null)));
+                unused.Add(PlanMove(path, destination, cleanupIssue ?? (isRetained ? ProjectAssetIssue.EditHistory : null)));
             }
         }
 
@@ -120,9 +123,10 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
                 {
                     string destination = Path.Combine(paths.Resources, Path.GetRelativePath(folder, path));
                     string identity = canonical.ResolveCanonicalPath(path);
+                    string? pageFolder = GetBundleFolder(paths, destination);
                     ProjectAssetIssue? issue = incomplete || shared ? cleanupIssue
-                        : used.Contains(identity) ? ProjectAssetIssue.InUse
-                        : retained.Contains(identity) ? ProjectAssetIssue.EditHistory
+                        : used.Contains(identity) || (pageFolder != null && usedPageFolders.Contains(pageFolder)) ? ProjectAssetIssue.InUse
+                        : retained.Contains(identity) || (pageFolder != null && retainedPageFolders.Contains(pageFolder)) ? ProjectAssetIssue.EditHistory
                         : null;
                     ProjectAssetIssue? restoreIssue = issue != null ? null
                         : !paths.IsWritable(destination) ? ProjectAssetIssue.UnsafePath
@@ -189,24 +193,38 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
     private static bool IsPage(ProjectAssetReferences.Use use)
         => use.Source is HtmlSource && WebPageFiles.IsPage(use.Uri.LocalPath);
 
-    // Only the page itself is referenced, but it can show any file that was copied along with it.
-    private static void AddPageFiles(HashSet<string> files, ProjectAssetPaths paths,
+    // The folder right below resources that holds the file, which a collected page or model has to itself.
+    private static string? GetBundleFolder(ProjectAssetPaths paths, string file)
+    {
+        if (!ProjectAssetPaths.IsBelow(paths.Resources, file)) return null;
+        string relative = Path.GetRelativePath(paths.Resources, file);
+        int end = relative.IndexOf(Path.DirectorySeparatorChar);
+        return end < 0 ? null : relative[..end];
+    }
+
+    // Only the page itself is referenced, but it can show any file that was copied along with it. Returns the folders of
+    // collected pages, which stay whole however large they are: a script can build the names of the files that it loads.
+    // A page elsewhere shares its folder with other media, so only what it names counts.
+    private static HashSet<string> AddPageFiles(HashSet<string> files, ProjectAssetPaths paths,
         FilePathComparison.ResolutionContext canonical, CancellationToken token)
     {
+        var folders = new HashSet<string>(StringComparer.Ordinal);
         string[] pages = [.. files.Where(file => WebPageFiles.IsPage(file) && paths.IsInside(file) && File.Exists(file))];
         foreach (string page in pages)
         {
             token.ThrowIfCancellationRequested();
-            string folder = Path.GetDirectoryName(page)!;
-            if (!ProjectAssetPaths.IsBelow(paths.Resources, folder) && !ProjectAssetPaths.IsBelow(folder, paths.Resources)
-                && !string.Equals(folder, paths.Resources, StringComparison.Ordinal))
+            if (GetBundleFolder(paths, page) is { } bundle)
+            {
+                folders.Add(bundle);
                 continue;
+            }
 
-            IEnumerable<string> needed = ProjectAssetPaths.IsBelow(paths.Resources, folder)
-                ? WebPageFiles.FindForCopy(page)
-                : WebPageFiles.FindNamed(page);
-            files.UnionWith(needed.Select(canonical.ResolveCanonicalPath));
+            string folder = Path.GetDirectoryName(page)!;
+            if (ProjectAssetPaths.IsBelow(folder, paths.Resources) || string.Equals(folder, paths.Resources, StringComparison.Ordinal))
+                files.UnionWith(WebPageFiles.FindNamed(page).Select(canonical.ResolveCanonicalPath));
         }
+
+        return folders;
     }
 
     private static string FindDestination(string directory, string name, HashSet<string> planned)

@@ -98,6 +98,66 @@ public class WebPageCollectionTests
             => service.Analyze(paths, ProjectAssetReferences.Capture(_project, [], [], CancellationToken.None), Guid.NewGuid(), CancellationToken.None);
     }
 
+    [Test]
+    public async Task Cleanup_leaves_every_file_of_a_collected_page_however_large_its_folder_grows()
+    {
+        Scene scene = _project.Items.OfType<Scene>().Single();
+        scene.Children.RemoveAt(0);
+        File.Delete(Path.Combine(_projectDirectory, "0.belm"));
+        CoreSerializer.StoreToUri(_project, _project.Uri!);
+        File.WriteAllText(_page.Uri.LocalPath, "<script>new Image().src = 'assets/' + name + '.png';</script>");
+        var service = new ProjectAssetService(new DecoderRegistry(new()));
+        var paths = new ProjectAssetPaths(_project);
+        ProjectAssetService.Analysis analysis = Analyze();
+        await service.ApplyAsync(_project, paths, analysis, ProjectAssetAction.Collect, analysis.Preview.External, CancellationToken.None);
+
+        string folder = Path.GetDirectoryName(_page.Uri.LocalPath)!;
+        Assert.That(File.Exists(Path.Combine(folder, "assets", "a.png")), Is.True);
+        for (int i = 0; i <= 2000; i++) File.WriteAllBytes(Path.Combine(folder, "assets", $"{i}.bin"), []);
+        string loose = Path.Combine(_projectDirectory, "resources", "loose.png");
+        TestImages.WriteImage(loose);
+
+        Assert.That(Analyze().Preview.Unused.Select(item => item.Path), Is.EqualTo(new[] { loose }));
+
+        ProjectAssetService.Analysis Analyze()
+            => service.Analyze(paths, ProjectAssetReferences.Capture(_project, [], [], CancellationToken.None), Guid.NewGuid(), CancellationToken.None);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_page_above_the_project_keeps_the_files_that_it_names_in_the_project(bool relocate)
+    {
+        Directory.CreateDirectory(Path.Combine(_projectDirectory, "resources"));
+        TestImages.WriteImage(Path.Combine(_projectDirectory, "resources", "logo.png"));
+        File.WriteAllText(Path.Combine(_projectDirectory, "unrelated.txt"), "");
+        string page = Path.Combine(_root, "above.html");
+        File.WriteAllText(page, "<img src=\"project/resources/logo.png\">");
+        _page.ReadFrom(new Uri(page));
+
+        if (relocate)
+        {
+            RelocationResult result = await new ResourceRelocationService().RelocateFileSourcesAsync(
+                ExternalResourceCollector.Collect(_project, _projectDirectory).FileSources, _project, _projectDirectory);
+            Assert.That(result.FailedResources, Is.Empty);
+        }
+        else
+        {
+            var service = new ProjectAssetService(new DecoderRegistry(new()));
+            var paths = new ProjectAssetPaths(_project);
+            ProjectAssetService.Analysis analysis = service.Analyze(
+                paths, ProjectAssetReferences.Capture(_project, [], [], CancellationToken.None), Guid.NewGuid(), CancellationToken.None);
+            await service.ApplyAsync(_project, paths, analysis, ProjectAssetAction.Collect, analysis.Preview.External, CancellationToken.None);
+        }
+
+        string folder = Path.GetDirectoryName(_page.Uri.LocalPath)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(Path.GetDirectoryName(folder), Is.EqualTo(Path.Combine(_projectDirectory, "resources")));
+            Assert.That(File.Exists(Path.Combine(folder, "project", "resources", "logo.png")), Is.True);
+            Assert.That(File.Exists(Path.Combine(folder, "project", "unrelated.txt")), Is.False);
+        });
+    }
+
     private void AssertCopiedTogether()
     {
         string folder = Path.GetDirectoryName(_page.Uri.LocalPath)!;

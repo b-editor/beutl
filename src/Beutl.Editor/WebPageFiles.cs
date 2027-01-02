@@ -45,17 +45,17 @@ internal static class WebPageFiles
     private static bool IsLeftOut(string path)
         => path.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.') || part == "node_modules");
 
-    // What a copy of the page takes along, with the page first. excluded is a folder that the copy goes to.
-    public static string[] FindForCopy(string page, string? excluded = null)
+    // What a copy of the page takes along, with the page first. destination is the folder that the copy goes to. What the page
+    // names there comes along too, as the page finds it by the same relative path from its copy.
+    public static string[] FindForCopy(string page, string? destination = null)
     {
         page = Path.GetFullPath(page);
         string[] files = [.. Find(page)];
         // A folder with a project or a scene in it is not that of the page alone.
-        if (files.Any(IsDocument) || (excluded != null && FilePathComparison.IsSameOrDescendant(Path.GetDirectoryName(page)!, excluded)))
+        if (files.Any(IsDocument) || (destination != null && FilePathComparison.IsSameOrDescendant(Path.GetDirectoryName(page)!, destination)))
             files = [.. FindNamed(page)];
 
-        return [page, .. files.Where(file => !IsDocument(file)
-            && (excluded == null || !FilePathComparison.IsSameOrDescendant(excluded, file)))
+        return [page, .. files.Where(file => !IsDocument(file))
             .Distinct(HtmlCompositionElements.PathComparer)
             .Where(file => !HtmlCompositionElements.PathComparer.Equals(file, page))
             .Order(StringComparer.Ordinal)];
