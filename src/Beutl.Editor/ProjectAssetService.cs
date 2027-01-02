@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using Beutl.Editor.Html;
 using Beutl.Editor.Services;
 using Beutl.Graphics3D.Models;
 using Beutl.Media.Decoding;
@@ -77,11 +78,14 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
             }
         }
 
-        HashSet<string> usedPageFolders = [], retainedPageFolders = [];
+        (string Path, string Destination)[] aside = [.. EnumerateTrash(paths, token)];
+        var restorable = aside.Select(file => file.Destination).ToHashSet(HtmlCompositionElements.PathComparer);
+        var usedPageFiles = new PageFiles();
+        var retainedPageFiles = new PageFiles();
         try
         {
-            usedPageFolders = AddPageFiles(used, paths, canonical, token);
-            retainedPageFolders = AddPageFiles(retained, paths, canonical, token);
+            AddPageFiles(used, usedPageFiles, paths, canonical, restorable, token);
+            AddPageFiles(retained, retainedPageFiles, paths, canonical, restorable, token);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -106,43 +110,55 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
                 if (!extensions.Contains(Path.GetExtension(path)) || ProjectAssetPaths.IsBelow(fonts, path)) continue;
                 string identity = canonical.ResolveCanonicalPath(path);
                 string? pageFolder = GetBundleFolder(paths, path);
-                if (used.Contains(identity) || (pageFolder != null && usedPageFolders.Contains(pageFolder))) continue;
-                bool isRetained = retained.Contains(identity) || (pageFolder != null && retainedPageFolders.Contains(pageFolder));
+                if (used.Contains(identity) || (pageFolder != null && usedPageFiles.Folders.Contains(pageFolder))) continue;
+                bool isRetained = retained.Contains(identity) || (pageFolder != null && retainedPageFiles.Folders.Contains(pageFolder));
                 string destination = Path.Combine(paths.Trash, batch.ToString("N"), Path.GetRelativePath(paths.Resources, path));
                 unused.Add(PlanMove(path, destination, cleanupIssue ?? (isRetained ? ProjectAssetIssue.EditHistory : null)));
             }
         }
 
         var quarantined = new List<ProjectAssetItem>();
-        if (paths.IsWritable(paths.Trash) && Directory.Exists(paths.Trash))
+        foreach ((string path, string destination) in aside)
         {
-            foreach (string folder in Directory.EnumerateDirectories(paths.Trash))
-            {
-                if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out _) || !paths.IsWritable(folder)) continue;
-                foreach (string path in ProjectAssetPaths.EnumerateFiles(folder, token))
-                {
-                    string destination = Path.Combine(paths.Resources, Path.GetRelativePath(folder, path));
-                    string identity = canonical.ResolveCanonicalPath(path);
-                    ProjectAssetIssue? issue = incomplete || shared ? cleanupIssue
-                        : used.Contains(identity) ? ProjectAssetIssue.InUse
-                        : retained.Contains(identity) ? ProjectAssetIssue.EditHistory
-                        : null;
-                    ProjectAssetIssue? restoreIssue = issue != null ? null
-                        : !paths.IsWritable(destination) ? ProjectAssetIssue.UnsafePath
-                        : ProjectAssetPaths.GetAttributes(destination) != null ? ProjectAssetIssue.DestinationExists : null;
-                    // A page may need what was moved aside from its folder. That file can go back but is kept until then.
-                    // One that cannot go back is out of the page's reach, so it may be deleted.
-                    string? pageFolder = issue == null && restoreIssue == null ? GetBundleFolder(paths, destination) : null;
-                    ProjectAssetIssue? deleteIssue = pageFolder == null ? null
-                        : usedPageFolders.Contains(pageFolder) ? ProjectAssetIssue.InUse
-                        : retainedPageFolders.Contains(pageFolder) ? ProjectAssetIssue.EditHistory
-                        : null;
-                    quarantined.Add(PlanMove(path, destination, issue) with { RestoreIssue = restoreIssue, DeleteIssue = deleteIssue });
-                }
-            }
+            string identity = canonical.ResolveCanonicalPath(path);
+            ProjectAssetIssue? issue = incomplete || shared ? cleanupIssue
+                : used.Contains(identity) ? ProjectAssetIssue.InUse
+                : retained.Contains(identity) ? ProjectAssetIssue.EditHistory
+                : null;
+            ProjectAssetIssue? restoreIssue = issue != null ? null
+                : !paths.IsWritable(destination) ? ProjectAssetIssue.UnsafePath
+                : ProjectAssetPaths.GetAttributes(destination) != null ? ProjectAssetIssue.DestinationExists : null;
+            // A page may need what was moved aside from its folder or what it names. That file can go back but is kept until then.
+            // One that cannot go back is out of the page's reach, so it may be deleted.
+            ProjectAssetIssue? deleteIssue = issue != null || restoreIssue != null ? null
+                : usedPageFiles.Needs(paths, destination) ? ProjectAssetIssue.InUse
+                : retainedPageFiles.Needs(paths, destination) ? ProjectAssetIssue.EditHistory
+                : null;
+            quarantined.Add(PlanMove(path, destination, issue) with { RestoreIssue = restoreIssue, DeleteIssue = deleteIssue });
         }
 
         return new(new ProjectAssetPreview(batch, Sort(external), Sort(unused), Sort(quarantined), cleanupIssue), sourceGroups);
+    }
+
+    private static IEnumerable<(string Path, string Destination)> EnumerateTrash(ProjectAssetPaths paths, CancellationToken token)
+    {
+        if (!paths.IsWritable(paths.Trash) || !Directory.Exists(paths.Trash)) yield break;
+        foreach (string folder in Directory.EnumerateDirectories(paths.Trash))
+        {
+            if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out _) || !paths.IsWritable(folder)) continue;
+            foreach (string path in ProjectAssetPaths.EnumerateFiles(folder, token))
+                yield return (path, Path.Combine(paths.Resources, Path.GetRelativePath(folder, path)));
+        }
+    }
+
+    private sealed class PageFiles
+    {
+        public HashSet<string> Folders { get; } = new(StringComparer.Ordinal);
+        // Where files that pages name can be restored to. A missing file has no spelling on disk to go by.
+        public HashSet<string> Absent { get; } = new(HtmlCompositionElements.PathComparer);
+
+        public bool Needs(ProjectAssetPaths paths, string destination)
+            => Absent.Contains(destination) || (GetBundleFolder(paths, destination) is { } folder && Folders.Contains(folder));
     }
 
     private static ProjectAssetItem[] Sort(List<ProjectAssetItem> items) =>
@@ -174,13 +190,13 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
             if (isModel)
             {
                 (string root, string[] modelFiles) = ResourceRelocationService.GetModelFileLayout(mainPath, first.Files);
-                files = [.. modelFiles.Select(file => PlanFile(file, Path.Combine(destination, Path.GetRelativePath(root, file))))];
+                files = [.. modelFiles.Select(file => PlanFile(file, WebPageFiles.GetCopyPath(root, file, destination)))];
             }
             else if (isPage && File.Exists(mainPath))
             {
                 string root = Path.GetDirectoryName(mainPath)!;
                 files = [.. WebPageFiles.FindForCopy(mainPath, paths.Root)
-                    .Select(file => PlanFile(file, Path.Combine(destination, Path.GetRelativePath(root, file))))];
+                    .Select(file => PlanFile(file, WebPageFiles.GetCopyPath(root, file, destination)))];
             }
             else
             {
@@ -208,29 +224,29 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         return end < 0 ? null : relative[..end];
     }
 
-    // Only the page itself is referenced, but it can show any file that was copied along with it. Returns the folders of
+    // Only the page itself is referenced, but it can show any file that was copied along with it. Finds the folders of
     // collected pages, which stay whole however large they are: a script can build the names of the files that it loads.
     // A page elsewhere shares its folder with other media, so only what it names counts.
-    private static HashSet<string> AddPageFiles(HashSet<string> files, ProjectAssetPaths paths,
-        FilePathComparison.ResolutionContext canonical, CancellationToken token)
+    private static void AddPageFiles(HashSet<string> files, PageFiles found, ProjectAssetPaths paths,
+        FilePathComparison.ResolutionContext canonical, HashSet<string> restorable, CancellationToken token)
     {
-        var folders = new HashSet<string>(StringComparer.Ordinal);
         string[] pages = [.. files.Where(file => WebPageFiles.IsPage(file) && paths.IsInside(file) && File.Exists(file))];
         foreach (string page in pages)
         {
             token.ThrowIfCancellationRequested();
             if (GetBundleFolder(paths, page) is { } bundle)
             {
-                folders.Add(bundle);
+                found.Folders.Add(bundle);
                 continue;
             }
 
             string folder = Path.GetDirectoryName(page)!;
-            if (ProjectAssetPaths.IsBelow(folder, paths.Resources) || string.Equals(folder, paths.Resources, StringComparison.Ordinal))
-                files.UnionWith(WebPageFiles.FindNamed(page).Select(canonical.ResolveCanonicalPath));
+            if (!ProjectAssetPaths.IsBelow(folder, paths.Resources) && !string.Equals(folder, paths.Resources, StringComparison.Ordinal)) continue;
+            files.UnionWith(WebPageFiles.FindNamed(page, file =>
+            {
+                if (restorable.Contains(file)) found.Absent.Add(file);
+            }).Select(canonical.ResolveCanonicalPath));
         }
-
-        return folders;
     }
 
     private static string FindDestination(string directory, string name, HashSet<string> planned)

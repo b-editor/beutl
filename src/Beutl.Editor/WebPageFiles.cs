@@ -53,7 +53,7 @@ internal static class WebPageFiles
         string[] files = [.. Find(page)];
         // A folder with a project or a scene in it is not that of the page alone.
         if (files.Any(IsDocument) || (destination != null && FilePathComparison.IsSameOrDescendant(Path.GetDirectoryName(page)!, destination)))
-            files = [.. FindNamed(page)];
+            files = [.. FindNamed(page, Path.GetDirectoryName(page)!)];
 
         return [page, .. files.Where(file => !IsDocument(file))
             .Distinct(HtmlCompositionElements.PathComparer)
@@ -63,11 +63,25 @@ internal static class WebPageFiles
 
     private static bool IsDocument(string file) => s_documents.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
 
-    // Those that the page names, for a page whose folder is not its own.
-    public static IEnumerable<string> FindNamed(string page) => FindNamed(page, Path.GetDirectoryName(Path.GetFullPath(page))!);
+    // Where a file of the folder of a page goes in the copy of that folder.
+    public static string GetCopyPath(string folder, string file, string copyFolder)
+    {
+        string copy = Path.Combine(copyFolder, GetPathInFolder(folder, file));
+        return ProjectAssetPaths.IsBelow(copyFolder, copy) ? copy
+            : throw new IOException($"The copy of '{file}' would be outside '{copyFolder}'.");
+    }
+
+    public static string GetPathInFolder(string folder, string file)
+        => ProjectAssetPaths.IsBelow(folder, file) ? Path.GetRelativePath(folder, file)
+            : throw new IOException($"'{file}' is outside the folder '{folder}'.");
+
+    // Those that the page names, for a page whose folder is not its own. These are to be kept, so a path that leaves the folder
+    // and comes back through a link counts too. onMissing gets each path that names no file.
+    public static IEnumerable<string> FindNamed(string page, Action<string> onMissing)
+        => FindNamed(page, Path.GetDirectoryName(Path.GetFullPath(page))!, onMissing, forCopy: false);
 
     // The files of the folder that the page names, or a text that it names does.
-    private static HashSet<string> FindNamed(string page, string folder)
+    private static HashSet<string> FindNamed(string page, string folder, Action<string>? onMissing = null, bool forCopy = true)
     {
         var found = new HashSet<string>(StringComparer.Ordinal) { page };
         var texts = new Queue<string>([page]);
@@ -80,7 +94,15 @@ internal static class WebPageFiles
                 foreach (string start in (ReadOnlySpan<string>)[folder, Path.GetDirectoryName(text)!])
                 {
                     string file = Path.GetFullPath(Path.Combine(start, name.TrimStart('/', '\\')));
-                    if (!File.Exists(file) || !FilePathComparison.IsSameOrDescendant(folder, file) || !found.Add(file)) continue;
+                    if (!File.Exists(file))
+                    {
+                        onMissing?.Invoke(file);
+                        continue;
+                    }
+
+                    // A copy keeps the path as it is written, so a link from outside that leads back in does not count for one.
+                    if (forCopy && !ProjectAssetPaths.IsBelow(folder, file)) continue;
+                    if (!FilePathComparison.IsSameOrDescendant(folder, file) || !found.Add(file)) continue;
                     if (s_texts.Contains(Path.GetExtension(file).ToLowerInvariant())) texts.Enqueue(file);
                 }
             }

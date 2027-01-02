@@ -49,7 +49,7 @@ internal static class ScenePageCopier
         for (int number = 2; Path.Exists(to); number++) to = Path.Combine(folder, $"{name} {number}");
         foreach (string file in WebPageFiles.FindForCopy(page))
         {
-            string copy = Path.Combine(to, Path.GetRelativePath(from, file));
+            string copy = WebPageFiles.GetCopyPath(from, file, to);
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
             copies[file] = copy;

@@ -250,7 +250,7 @@ public class ResourceRelocationService
         foreach (string file in WebPageFiles.FindForCopy(page, projectDirectory))
         {
             token.ThrowIfCancellationRequested();
-            string destination = Path.Combine(directory, Path.GetRelativePath(folder, file));
+            string destination = WebPageFiles.GetCopyPath(folder, file, directory);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             await CopyFileAsync(file, destination, token);
             copied.Add((file, destination));
