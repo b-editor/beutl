@@ -273,6 +273,9 @@ class Build : NukeBuild
                 // Asked for when the user first records narration. Without a description macOS ends an app that asks.
                 new XElement("key", "NSMicrophoneUsageDescription"),
                 new XElement("string", "Beutl uses the microphone to record narration for your videos."),
+                // Asked for when Beutl shows system dialogs via osascript (such as updates and Homebrew installation).
+                new XElement("key", "NSAppleEventsUsageDescription"),
+                new XElement("string", "Beutl uses Apple Events to display system dialogs during updates and dependency installation."),
                 new XElement("key", "NSDockTilePlugIn"),
                 new XElement("string", DockTilePlugInName));
             // XDocument emits an empty [] internal subset when re-serializing
