@@ -18,6 +18,9 @@ internal sealed partial class ExportPanelViewModel
     // details, and stays that way until the row that decides it is used again.
     private readonly Dictionary<(bool IsVideo, string Name), object?> _given = [];
 
+    // The length of what is exported that the settings were last worked out for.
+    private MediaTime _length;
+
     private void ApplyChoices()
     {
         if (Draft.Value is not { } draft || _isApplying) return;
@@ -51,6 +54,12 @@ internal sealed partial class ExportPanelViewModel
         ShowLoudness();
         ShowChapters();
         Check();
+    }
+
+    // The bit rate for Discord goes by the length, which changes with that of the scene. What was changed on the page of details stays.
+    private void FollowLength()
+    {
+        if (Purpose.Value == ExportPurpose.Discord && _length != ExportedRange.Duration) ApplyChoices();
     }
 
     // The lists of codecs were empty without FFmpeg, where a codec stands for its name alone. The draft stays with what was set
@@ -142,7 +151,8 @@ internal sealed partial class ExportPanelViewModel
             ExportPurpose.Gif => new Rational(s_gifRates[Option(RateChoice)], 1),
             _ => Scene.GetFrameRate(),
         };
-        double seconds = Math.Max(0.1, ExportedRange.Duration.ToSeconds());
+        _length = ExportedRange.Duration;
+        double seconds = Math.Max(0.1, _length.ToSeconds());
         PixelSize size = IsOwn(video.DestinationSize) ? video.DestinationSize.Value : Purpose.Value switch
         {
             ExportPurpose.YouTube => ScaleTo(s_youTubeHeights[Option(SizeChoice)]),

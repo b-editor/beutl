@@ -33,6 +33,12 @@ internal sealed class ProjectDiskRename(
     // Gives the new name in place of the dialog when set, for an agent and for tests.
     internal Func<ProjectDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
 
+    // Told the old and the new project file once they are renamed, before the project opens again.
+    internal Action<string, string>? Renamed { get; init; }
+
+    // Told where the files of the project have moved, before the project opens again.
+    internal Action<Func<string, string?>>? FilesMoved { get; init; }
+
     public Task<string?> RenameAsync(string projectFile) => RenameAsync(projectFile, editorService);
 
     // dialogHost is the window the rename was asked for in, such as that of a scene of the project.
@@ -142,6 +148,7 @@ internal sealed class ProjectDiskRename(
                 {
                     projectService.Synchronizer?.OnMoved(target.ProjectFile, newProjectFile);
                     editorService.AgentHost?.TurnHistory.MoveProject(target.ProjectFile, newProjectFile);
+                    Renamed?.Invoke(target.ProjectFile, newProjectFile);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -172,8 +179,9 @@ internal sealed class ProjectDiskRename(
             DocumentRenameHelpers.UpdateRecentPathsForProjectRename(
                 ViewConfig, target.ProjectFile, newProjectFile, target.IsFolder);
             // The windows of its scenes wait for them under their new paths.
-            editorService.MoveDetachedScenes(
-                DocumentRenameHelpers.CreatePathMap(target.ProjectFile, newProjectFile, target.IsFolder));
+            Func<string, string?> map = DocumentRenameHelpers.CreatePathMap(target.ProjectFile, newProjectFile, target.IsFolder);
+            editorService.MoveDetachedScenes(map);
+            FilesMoved?.Invoke(map);
 
             // Release workspace reservations before reopening the renamed project.
             reservation.Dispose();

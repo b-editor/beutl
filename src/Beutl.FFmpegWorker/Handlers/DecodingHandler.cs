@@ -104,6 +104,7 @@ internal sealed partial class DecodingHandler : IDisposable
         if (reader.HasVideo)
         {
             var vi = reader.VideoInfo;
+            response.CanFindVideoEnd = true;
             response.VideoCodecName = vi.CodecName;
             response.VideoNumFrames = vi.NumFrames;
             response.VideoWidth = vi.FrameSize.Width;
@@ -160,6 +161,21 @@ internal sealed partial class DecodingHandler : IDisposable
             return IpcMessage.CreateError(msg.Id, $"Unknown reader ID: {request.ReaderId}");
 
         ReadVideoInUseForTest?.Invoke(request.ReaderId);
+
+        if (state.RingBuffer != null && request.FindVideoEndLimit > 0)
+        {
+            state.ReaderLock.Wait();
+            try
+            {
+                long? end = state.Reader.FindVideoEnd(request.Frame, request.FindVideoEndLimit, out bool pending);
+                return IpcMessage.Create(msg.Id, MessageType.ReadVideoResult,
+                    new ReadVideoResponse { VideoEnd = end, VideoEndPending = pending });
+            }
+            finally
+            {
+                state.ReaderLock.Release();
+            }
+        }
 
         if (state.RingBuffer != null)
             return HandleReadVideoRingBuffer(msg.Id, request.Frame,

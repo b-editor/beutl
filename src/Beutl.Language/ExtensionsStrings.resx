@@ -147,6 +147,12 @@ If the URL is suspicious, we recommend that you do not open it.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Automatic extension update complete</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Extension updates are ready</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Restart Beutl to apply the downloaded extension updates ({0}). Otherwise, they apply on the next launch.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>'{0}' has been uninstalled successfully.</value>
   </data>

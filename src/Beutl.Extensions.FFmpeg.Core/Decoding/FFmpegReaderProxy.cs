@@ -182,6 +182,71 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         }
     }
 
+    internal override long? FindVideoEnd(int frame, long limit, CancellationToken cancellationToken)
+    {
+        if (!HasVideo || !_openResponse.CanFindVideoEnd || limit <= 0)
+            return null;
+
+        try
+        {
+            lock (_gate)
+            {
+                try
+                {
+                    bool restarted = false;
+                    while (true)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        ReadVideoResponse response;
+                        for (int attempt = 1; ; attempt++)
+                        {
+                            if (!TryResume())
+                                return null;
+
+                            try
+                            {
+                                response = Request<ReadVideoRequest, ReadVideoResponse>(
+                                    MessageType.ReadVideo, MessageType.ReadVideoResult,
+                                    new ReadVideoRequest { ReaderId = _readerId, Frame = frame, FindVideoEndLimit = limit });
+                                break;
+                            }
+                            catch (WorkerLostException lost)
+                            {
+                                OnWorkerLost(lost.Cause, attempt);
+                            }
+                        }
+
+                        // A seek that landed where nothing decodes says nothing about the stream, so start over
+                        // from its beginning.
+                        if (response.VideoEnd is null && frame > 0 && !restarted)
+                        {
+                            restarted = true;
+                            frame = 0;
+                            continue;
+                        }
+
+                        if (!response.VideoEndPending || response.VideoEnd is not { } next)
+                            return response.VideoEnd;
+                        if (next >= limit || next > int.MaxValue)
+                            return limit;
+                        if (next <= frame)
+                            return null;
+
+                        frame = (int)next;
+                    }
+                }
+                finally
+                {
+                    MarkAccessed();
+                }
+            }
+        }
+        finally
+        {
+            CloseIfRequested();
+        }
+    }
+
     private unsafe bool ReadVideoCore(int frame, bool allowKeyframe, [NotNullWhen(true)] out Ref<Bitmap>? image)
     {
         var request = new ReadVideoRequest { ReaderId = _readerId, Frame = frame, AllowKeyframe = allowKeyframe };

@@ -49,7 +49,7 @@ internal abstract class AgentMessageItem(Guid? turnId, DateTimeOffset timestamp)
 
 internal sealed class AgentUserItem(AgentUserMessage entry) : AgentMessageItem(entry.TurnId, entry.Timestamp), IDisposable
 {
-    public AgentUserMessage Entry { get; } = entry;
+    public AgentUserMessage Entry { get; private set; } = entry;
     public override string Text => Entry.Text;
     public bool HasText => !string.IsNullOrWhiteSpace(Text);
     public IReadOnlyList<AgentMessageAttachmentItem> Attachments { get; } =
@@ -58,6 +58,18 @@ internal sealed class AgentUserItem(AgentUserMessage entry) : AgentMessageItem(e
         entry.Notes?.Select((note, index) => new AgentReviewNoteItem(note, index + 1)).ToArray() ?? [];
     public string CopiedText => string.Join('\n', Notes.Select(note =>
         $"{note.Number}. {note.Detail}{(note.HasText ? $": {note.Text}" : "")}").Prepend(Text));
+
+    internal void Follow(AgentMovedFiles movedFiles)
+    {
+        var moved = movedFiles.Move(Entry);
+        if (ReferenceEquals(moved, Entry))
+            return;
+        Entry = moved;
+        for (int i = 0; i < Attachments.Count; i++)
+            Attachments[i].Follow(moved.Attachments![i]);
+        for (int i = 0; i < Notes.Count; i++)
+            Notes[i].Follow(moved.Notes![i]);
+    }
 
     public void Dispose()
     {
@@ -81,6 +93,20 @@ internal sealed class AgentMessageAttachmentItem(AgentUserAttachment entry) : Ag
     public bool HasPreview => Preview?.HasThumbnail == true;
     public Icon Icon => entry.IsImage ? Icon.Image : Icon.Document;
 
+    internal void Follow(AgentUserAttachment moved)
+    {
+        if (moved.Path == entry.Path)
+            return;
+        entry = moved;
+        Notify(nameof(Path));
+        if (!entry.IsImage)
+            return;
+        var preview = Preview;
+        Preview = AgentImagePreview.FromFile(entry.Path, entry.Label);
+        Notify(nameof(HasPreview));
+        preview?.Dispose();
+    }
+
     public void RemoveUnavailablePreview()
     {
         if (Preview is not { } preview)
@@ -102,6 +128,20 @@ internal sealed class AgentAssistantItem(Guid? turnId, DateTimeOffset timestamp,
     // Whether a message began the turn, which can be sent again.
     public bool CanRetry { get; private set => Set(ref field, value); }
     public IReadOnlyList<AgentImagePreview> Images { get; private set => Set(ref field, value); } = [];
+    internal AgentMovedFiles? MovedFiles { get; init; }
+    private bool _showsImages;
+
+    internal void MoveTo(string? directory)
+    {
+        projectDirectory = directory;
+        FollowMovedFiles();
+    }
+
+    internal void FollowMovedFiles()
+    {
+        if (_showsImages)
+            UpdateImages(Text);
+    }
 
     public void Append(string text)
     {
@@ -133,8 +173,9 @@ internal sealed class AgentAssistantItem(Guid? turnId, DateTimeOffset timestamp,
 
     private void UpdateImages(string text)
     {
+        _showsImages = true;
         Dispose();
-        Images = AgentMarkdownImages.GetPreviews(text, projectDirectory);
+        Images = AgentMarkdownImages.GetPreviews(text, projectDirectory, MovedFiles);
     }
 
     public void Dispose()

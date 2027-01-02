@@ -124,10 +124,12 @@ public sealed partial class MainViewModel : BasePageViewModel
             projectFile => _editorService.ActivityOfFile(projectFile).Begin(SessionActivityKind.AgentThread);
         // Once that project is no longer loaded in this window, because it was closed, moved to another window or renamed,
         // its running turns stop, as they do when the window closes. A version-control restore reopens it in the same
-        // transition, so its turns go on.
-        _projectService.TransitionEnded += () => Dispatcher.UIThread.Post(() =>
+        // transition, so its turns go on, as do those of a project that one of its own agents renames.
+        Action stopTurns = () =>
             _editorService.AgentWorkspaceHost?.ThreadSessions.StopTurnsOfProjectsNotLoaded(
-                file => _projectService.Sessions.Find(file) is not null, AgentStrings.TurnStoppedProjectLeft));
+                file => _projectService.Sessions.Find(file) is not null, AgentStrings.TurnStoppedProjectLeft);
+        _editorService.StopTurnsOfProjectsNotLoaded = stopTurns;
+        _projectService.TransitionEnded += () => Dispatcher.UIThread.Post(stopTurns);
 
         OtherProjects = new OtherProjectSlot(_projectService, _editorService, Services);
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);

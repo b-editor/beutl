@@ -40,10 +40,63 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     public AgentProjectThreadSessions ForProject(string projectPath)
     {
         ObjectDisposedException.ThrowIf(_lifetime.IsCancellationRequested, this);
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+        string path = Normalize(projectPath);
         if (!_projects.TryGetValue(path, out var project))
             _projects.Add(path, project = new(path, _drafts, _lifetime.Token, soundPlayer, NotifyRunningChanged, ShowDraftElsewhere));
         return project;
+    }
+
+    private static string Normalize(string projectPath) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
+
+    // An agent of the project renamed it, and the project is not open again yet. Its threads go on under the new name, where the tabs
+    // of the reopened project find the turns that run. Called before the transition of the rename ends.
+    public void FollowRename(string projectPath, string renamedPath)
+    {
+        if (_lifetime.IsCancellationRequested)
+            return;
+
+        string path = Normalize(projectPath), renamed = Normalize(renamedPath);
+        if (!_projects.TryGetValue(path, out var project) || project.IsLeaving)
+            return;
+        // What is left of another project that had the new name gives way, unless it is still at work.
+        if (_projects.TryGetValue(renamed, out var other) && other != project)
+        {
+            if (other.HasWork)
+                return;
+            other.TrackMetadataWork(other.ShutdownAsync());
+        }
+
+        _projects.Remove(path);
+        _projects[renamed] = project;
+        project.MoveTo(renamed);
+        // The lease moves to the session of the new name, which is taken before the project is open again.
+        if (_projectActivities.Remove(path, out IDisposable? before))
+            before.Dispose();
+        UpdateProjectActivities();
+    }
+
+    // Files of the project or of its scenes have moved, and the messages that wait for those scenes or name those files follow them.
+    // Called before the project opens again.
+    public void MoveScenes(string projectPath, Func<string, string?> map)
+    {
+        if (_projects.TryGetValue(Normalize(projectPath), out var project))
+            project.MoveScenes(map);
+    }
+
+    public AgentMovedFiles? MovedFilesOf(string projectPath)
+        => _projects.TryGetValue(Normalize(projectPath), out var project) ? project.MovedFiles : null;
+
+    // Whether the project is closed for a moment while an agent renames it or one of its scenes. No turn starts meanwhile.
+    // findSceneEditor gives, once the project is open again, an editor of the scene with a file, with or without an Agent tab. Exists
+    // is false when the project has no such scene any more.
+    public void SetReopening(string projectPath, bool reopening, Func<Uri, (bool Exists, IEditorContext? Editor)>? findSceneEditor = null)
+    {
+        if (!_projects.TryGetValue(Normalize(projectPath), out var project))
+            return;
+        if (reopening)
+            project.BeginReopening(findSceneEditor);
+        else
+            project.EndReopening();
     }
 
     public bool IsUsageNoticeClosed(string key) => _closedUsageNotices.Contains(key);
@@ -64,7 +117,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 
         foreach ((string path, AgentProjectThreadSessions project) in _projects.ToArray())
         {
-            if (project.HasSomethingToLeave && !isLoaded(path))
+            if (project.HasSomethingToLeave && !project.IsReopening && !isLoaded(path))
                 project.Leave(reason);
         }
     }
@@ -160,7 +213,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private Task _draftWrites = Task.CompletedTask;
     private Task _metadataWork = Task.CompletedTask;
 
+    // Where the provider session of each thread opened, when that was before the project was renamed.
+    private readonly Dictionary<Guid, string> _sessionPaths = [];
+
     public string ProjectPath => path;
+    public AgentMovedFiles MovedFiles { get; } = new();
     public CancellationToken Lifetime => lifetime;
     public int RunningCount => _controllers.Values.Count(controller => controller.IsRunning);
     public bool HasWork => _controllers.Values.Any(controller =>
@@ -206,7 +263,83 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }
 
-    public void TrackSession(IAgentRuntime runtime, Guid threadId) => _sessions[threadId] = runtime;
+    public bool IsReopening => _reopened is not null;
+    private TaskCompletionSource? _reopened;
+    private Func<Uri, (bool Exists, IEditorContext? Editor)>? _findSceneEditor;
+
+    // Completes when the project is open again, and its tabs are back.
+    public Task Reopened => _reopened?.Task ?? Task.CompletedTask;
+
+    public void BeginReopening(Func<Uri, (bool Exists, IEditorContext? Editor)>? findSceneEditor)
+    {
+        _findSceneEditor = findSceneEditor ?? _findSceneEditor;
+        _reopened ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        foreach (AgentThreadController controller in _controllers.Values)
+            controller.KeepScenes();
+    }
+
+    public void EndReopening()
+    {
+        TaskCompletionSource? reopened = _reopened;
+        _reopened = null;
+        ResolveQueuedEditors();
+        reopened?.TrySetResult();
+    }
+
+    public void MoveTo(string renamed)
+    {
+        foreach (Guid threadId in _sessions.Keys)
+            _sessionPaths.TryAdd(threadId, path);
+        path = renamed;
+        // The editors of the old name have closed. A message waits for the one of its scene under the new name.
+        foreach (AgentThreadController controller in _controllers.Values)
+        {
+            controller.ForgetEditors();
+            controller.FollowProject();
+        }
+    }
+
+    public void MoveScenes(Func<string, string?> map)
+    {
+        MovedFiles.Add(map);
+        foreach (AgentThreadController controller in _controllers.Values)
+        {
+            controller.KeepScenes();
+            controller.MoveScenes(map);
+        }
+        // Each draft follows each move once. The writes run in the order of the moves, after those of the drafts known here.
+        AgentMovedFiles move = AgentMovedFiles.OfOneMove(map);
+        foreach ((string key, AgentDraft? draft) in _liveDrafts.ToArray())
+        {
+            if (move.Move(draft) is { } moved && !ReferenceEquals(moved, draft))
+                _ = SaveDraftByKeyAsync(key, moved);
+        }
+
+        // Those of earlier sessions are only on disk.
+        HashSet<string> known = [.. _liveDrafts.Keys];
+        _ = QueueDraftWrite(() => drafts.UpdateAllAsync(path, (key, draft) => known.Contains(key) ? draft : move.Move(draft)!));
+    }
+
+    public void TrackSession(IAgentRuntime runtime, Guid threadId)
+    {
+        _sessions[threadId] = runtime;
+        _sessionPaths.Remove(threadId);
+    }
+
+    // Whether the provider session of the thread still works in the folder that the project had before it was renamed.
+    public bool HasSessionBeforeRename(Guid threadId) => _sessionPaths.ContainsKey(threadId);
+
+    // That session ends with its turn, so that the next turn opens one in the new folder. It counts as open until it has closed.
+    public async Task EndSessionBeforeRenameAsync(Guid threadId)
+    {
+        if (!_sessionPaths.TryGetValue(threadId, out string? before) || !_sessions.TryGetValue(threadId, out IAgentRuntime? runtime))
+            return;
+        Task closing = ObserveMetadataWorkAsync(runtime.CloseSessionAsync(before, threadId));
+        TrackMetadataWork(closing);
+        await closing;
+        _sessionPaths.Remove(threadId);
+        _sessions.Remove(threadId);
+    }
 
     public void Leave(string reason)
     {
@@ -278,9 +411,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Each closes once its running turn has ended.
     private Task CloseSessionsAsync()
     {
-        KeyValuePair<Guid, IAgentRuntime>[] sessions = [.. _sessions];
+        Task closing = Task.WhenAll(_sessions.ToArray().Select(session =>
+            session.Value.CloseSessionAsync(_sessionPaths.GetValueOrDefault(session.Key, path), session.Key)));
         _sessions.Clear();
-        return Task.WhenAll(sessions.Select(session => session.Value.CloseSessionAsync(path, session.Key)));
+        _sessionPaths.Clear();
+        return closing;
     }
 
     public void AttachEditor(IEditorContext editor)
@@ -301,15 +436,38 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public IEditorContext? NewestEditor => _editors.Count > 0 ? _editors[^1].Editor : null;
 
     // An open tab's editor of the scene (AgentQueuedMessage.SceneOf), or else of any.
-    public IEditorContext? EditorOf(object? scene)
-        => (scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor) ?? NewestEditor;
+    public IEditorContext? EditorOf(object? scene) => EditorOfScene(scene) ?? NewestEditor;
 
-    // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
+    private IEditorContext? EditorOfScene(object? scene)
+        => scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor;
+
+    // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab. That one
+    // gives way when a tab of the message's scene opens. A message that keeps its scene takes no other one's.
     public IEditorContext? ResolveEditor(AgentQueuedMessage message)
     {
-        if (_editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor)))
+        bool attached = _editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor));
+        if (attached && (message.Scene is null || Equals(AgentQueuedMessage.SceneOf(message.Editor!), message.Scene)))
             return message.Editor;
-        return EditorOf(message.Scene) ?? message.Editor;
+        if (EditorOfScene(message.Scene) is { } own)
+            return own;
+        if (message.KeepsScene)
+            return null;
+        return attached ? message.Editor : NewestEditor ?? message.Editor;
+    }
+
+    // The editor that a message is sent in. For one that keeps its scene, that is an editor of the scene also without an Agent tab.
+    // Throws when the scene is there and has no editor to give.
+    public IEditorContext? EditorToSend(AgentQueuedMessage message)
+    {
+        IEditorContext? editor = ResolveEditor(message);
+        if (editor is not null || !message.KeepsScene)
+            return editor;
+
+        (bool exists, IEditorContext? found) = message.Scene is Uri file && _findSceneEditor is { } find ? find(file) : (false, null);
+        if (exists)
+            return found ?? throw new InvalidOperationException(AgentStrings.EditorUnavailable);
+        message.ReleaseScene();
+        return ResolveEditor(message);
     }
 
     private void ResolveQueuedEditors()
@@ -554,7 +712,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         await _draftWrites.WaitAsync(cancellationToken);
         var entry = await drafts.LoadByKeyAsync(path, draftKey, cancellationToken);
-        return _liveDrafts.TryGetValue(draftKey, out var live) ? entry with { Draft = live } : entry;
+        if (_liveDrafts.TryGetValue(draftKey, out var live))
+            return entry with { Draft = live };
+        return MovedFiles.Move(entry.Draft) is { } moved && !ReferenceEquals(moved, entry.Draft) ? entry with { Draft = moved } : entry;
     }
 
     public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null)
@@ -572,6 +732,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public async Task ShutdownAsync()
     {
         FlushingDrafts?.Invoke();
+        EndReopening();
         await Task.WhenAll(_controllers.ToArray().Select(async entry =>
         {
             if (await entry.Value.ShutdownAsync() is { Count: > 0 } messages)

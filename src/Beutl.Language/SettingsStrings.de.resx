@@ -1196,7 +1196,7 @@
     <value>Zeitpunkt der Updates</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Automatische Updates werden beim nächsten Start wirksam, bevor ein Projekt geöffnet wird.</value>
+    <value>Automatische Aktualisierungen werden beim Start von Beutl angewendet, bevor ein Projekt geöffnet wird.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Nur benachrichtigen</value>

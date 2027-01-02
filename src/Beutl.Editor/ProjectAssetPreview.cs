@@ -21,10 +21,16 @@ internal sealed record ProjectAssetItem(ProjectAssetFile[] Files, ProjectAssetIs
     public long Size => Files.Sum(file => file.Stamp?.Length ?? 0);
 
     internal ProjectAssetIssue? RestoreIssue { get; init; }
-    internal ProjectAssetIssue? Issue => BlockingIssue ?? RestoreIssue;
+    internal ProjectAssetIssue? DeleteIssue { get; init; }
+    internal ProjectAssetIssue? Issue => BlockingIssue ?? RestoreIssue ?? DeleteIssue;
 
     internal bool CanApply(ProjectAssetAction action)
-        => BlockingIssue == null && (action != ProjectAssetAction.Restore || RestoreIssue == null);
+        => BlockingIssue == null && action switch
+        {
+            ProjectAssetAction.Restore => RestoreIssue == null,
+            ProjectAssetAction.Delete => DeleteIssue == null,
+            _ => true,
+        };
 }
 
 internal readonly record struct ProjectAssetFile(string Path, string Destination, ProjectAssetStamp? Stamp);

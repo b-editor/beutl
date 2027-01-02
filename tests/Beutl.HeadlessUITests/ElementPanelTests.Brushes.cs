@@ -574,7 +574,7 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(4);
         int steps = panel.History.UndoCount;
         IPropertyEditorContext x = fields.Sections.OfType<PlacementSectionViewModel>().Single().Fields[0];
-        panel.Type(view.GetVisualDescendants().OfType<PropertyEditor>().First(field => field.DataContext == x), "40");
+        panel.Type(view.GetVisualDescendants().OfType<PropertyEditor>().First(field => ReferenceEquals((field.DataContext as PropertyEditorViewModel)?.PartOf, x)), "40");
         Assert.Multiple(() =>
         {
             Assert.That(((TransformGroup)ellipse.Transform.Value!).Children.OfType<TranslateTransform>().Single().X.Value, Is.EqualTo(40));

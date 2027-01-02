@@ -38,6 +38,13 @@ public sealed class OptionalJsonConverter : JsonConverter<IOptional>
                 : JsonSerializer.Deserialize(jsonNode, valueType, options);
 
         Return:
+            // The fallback of a base type, such as that of EngineObject for a Pen, cannot be held. Say what went wrong with the value.
+            if (instance is IFallback fallback && !valueType.IsInstanceOfType(instance))
+            {
+                throw new JsonException(
+                    $"Could not read a value of type '{valueType.Name}': {fallback.ErrorMessage ?? fallback.Reason.ToString()}");
+            }
+
             var o = (IOptional?)Activator.CreateInstance(typeToConvert, instance);
             return o;
         }

@@ -1196,7 +1196,7 @@
     <value>Moment des mises à jour</value>
   </data>
   <data name="ExtensionUpdates_Description" xml:space="preserve">
-    <value>Les mises à jour automatiques prennent effet avant l'ouverture d'un projet au prochain lancement.</value>
+    <value>Les mises à jour automatiques prennent effet au démarrage de Beutl, avant l'ouverture d'un projet.</value>
   </data>
   <data name="ExtensionUpdates_NotifyOnly" xml:space="preserve">
     <value>Notifier uniquement</value>

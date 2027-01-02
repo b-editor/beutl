@@ -188,7 +188,7 @@ public sealed class BuiltInFilterEffectContractTests
         [typeof(Brightness)] = "Shader(KeepsPlacement)",
         [typeof(CSharpScriptEffect)] = "Skia(KeepsPlacement, SamplingBounds)",
         [typeof(ChromaKey)] = "Shader(KeepsPlacement)",
-        [typeof(Clipping)] = "CustomEffect(KeepsPlacement, Options=KeepsPlacement)",
+        [typeof(Clipping)] = "CustomEffect(KeepsPlacement, SamplingBounds, Options=KeepsPlacement)",
         [typeof(ColorGrading)] = "Shader(KeepsPlacement)",
         [typeof(ColorKey)] = "Shader(KeepsPlacement)",
         [typeof(ColorShift)] = "Shader",

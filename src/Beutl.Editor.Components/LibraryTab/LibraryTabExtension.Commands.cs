@@ -39,8 +39,8 @@ public sealed partial class LibraryTabExtension
         if (await interaction.ShowQuickPickAsync(items) is not { Value: { } item }) return;
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
-        await ElementAdding.AddAsync(editorContext, LibraryElementDescription.Create(
-            library, item.LibraryItemId, item.Type, start, s_defaultElementLength, layer), interaction.CancellationToken);
+        await ElementAdding.AddAsync(editorContext, PlayheadPlacement.SkipLockedLayers(LibraryElementDescription.Create(
+            library, item.LibraryItemId, item.Type, start, s_defaultElementLength, layer)), interaction.CancellationToken);
     }
 
     private static async Task AddElementFromTemplateAsync(
@@ -57,7 +57,7 @@ public sealed partial class LibraryTabExtension
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(editorContext, scene);
         await ElementAdding.AddAsync(
-            editorContext, ElementTemplateResolver.CreateDescription(template, start, layer), interaction.CancellationToken);
+            editorContext, PlayheadPlacement.SkipLockedLayers(ElementTemplateResolver.CreateDescription(template, start, layer)), interaction.CancellationToken);
     }
 
     private static ObjectTemplateItem[] FindElementTemplates(IEditorContext editorContext)

@@ -34,6 +34,21 @@ public sealed class Scene3DToolsTests
     public void TearDown() => _library.Dispose();
 
     [Test]
+    public void ReadScene3D_reports_the_roll_of_the_camera()
+    {
+        Scene scene = TestWorkspace.CreateScene("scene3d-roll");
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(2));
+        element.AddObject(new Scene3D { Camera = { Value = new PerspectiveCamera { Roll = { Value = 15f } } } });
+        using var session = new AgentToolkitTestSession(scene);
+        var tools = new Scene3DTools(TestSessions.CreateManager(session));
+
+        ToolResult<ReadScene3DResponse> result = tools.ReadScene3D();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(result.Value!.Scenes.Single().Camera?.Roll, Is.EqualTo(15d));
+    }
+
+    [Test]
     public void ReadScene3D_inspects_portal_flow_objects_lights_camera_and_skybox()
     {
         Scene scene = TestWorkspace.CreateScene("scene3d-portal");

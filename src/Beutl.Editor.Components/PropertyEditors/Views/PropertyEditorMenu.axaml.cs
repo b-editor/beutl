@@ -49,9 +49,11 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     // Menu items constructed lazily on first Menu_Opening so creating property rows does not build 35+ flyout items.
     private FAMenuFlyoutItem? resetItem;
-    // These four are only in the menu of a field.
+    // These are only in the menu of a field.
     private FAMenuFlyoutItem? startMovementItem;
     private FAMenuFlyoutItem? hostCommandItem;
+    private FAMenuFlyoutItem? previousKeyFrameItem;
+    private FAMenuFlyoutItem? nextKeyFrameItem;
     private FAMenuFlyoutSeparator? allPropertiesSeparator;
     private FAMenuFlyoutItem? allPropertiesItem;
     private FAMenuFlyoutItem? matchOtherElementsItem;
@@ -118,6 +120,12 @@ public sealed partial class PropertyEditorMenu : UserControl
         }
     }
 
+    // Uses the field-style flyout menu (start movement, reset at bottom, all properties) while keeping the
+    // visible MoreVertical button when set without IsField (e.g. the heading above separated components).
+    internal bool UsesFieldMenuLayout { get; init; }
+
+    private bool UsesFieldMenu => IsField || UsesFieldMenuLayout;
+
     // Whether a field shows the diamond while its value does not move, as those of numbers do.
     internal bool ShowsAtRest { get; init; }
 
@@ -125,6 +133,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     // menu of its text box, which a right press on any other field must not start to edit.
     internal void OpenFrom(Control field)
     {
+        FieldKeyFrameNavigation.Follow(this, field);
         _field = field;
         field.ContextFlyout = MenuFlyout;
         field.AddHandler(PointerPressedEvent, (_, e) =>
@@ -413,7 +422,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         {
             Name = nameof(uniformEditorToggle),
             IsVisible = false,
-            Text = IsField ? Strings.SameValueForAll : Strings.UniformValue,
+            Text = UsesFieldMenu ? Strings.SameValueForAll : Strings.UniformValue,
             [!FAToggleMenuFlyoutItem.IsCheckedProperty] = new ReflectionBinding("IsUniformEditorEnabled.Value") { Mode = BindingMode.TwoWay }
         };
 
@@ -618,7 +627,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(copyGetPropertyCodeItem);
         MenuFlyout.Items.Add(copyPropertyPathSubItem);
         MenuFlyout.Items.Add(copyGetPropertyCodeSubItem);
-        if (IsField) ArrangeFieldMenu();
+        if (UsesFieldMenu) ArrangeFieldMenu();
 
         SyncMenuForDataContext();
     }
@@ -639,6 +648,8 @@ public sealed partial class PropertyEditorMenu : UserControl
             if (DataContext is PropertyEditorViewModel { IsDisposed: false } model && model.GetService<IEditorClock>() is { } clock)
                 model.StartAnimation(clock.CurrentTime.Value);
         };
+        previousKeyFrameItem = CreateVisitItem(nameof(previousKeyFrameItem), Strings.PreviousKeyFrame, Icon.ChevronLeft, forward: false);
+        nextKeyFrameItem = CreateVisitItem(nameof(nextKeyFrameItem), Strings.NextKeyFrame, Icon.ChevronRight, forward: true);
         hostCommandItem = new FAMenuFlyoutItem { Name = nameof(hostCommandItem) };
         hostCommandItem.Click += (_, _) => (DataContext as PropertyEditorViewModel)?.HostCommand?.Run();
         resetItem!.IconSource = new FluentIconSource { Icon = Icon.ArrowReset };
@@ -660,12 +671,34 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Remove(matchOtherElementsItem!);
         MenuFlyout.Items.Insert(0, startMovementItem);
         MenuFlyout.Items.Insert(1, hostCommandItem);
+        MenuFlyout.Items.Insert(2, previousKeyFrameItem);
+        MenuFlyout.Items.Insert(3, nextKeyFrameItem);
         MenuFlyout.Items.Add(fieldResetSeparator);
         MenuFlyout.Items.Add(resetItem);
         MenuFlyout.Items.Add(revertToSceneValueItem!);
         MenuFlyout.Items.Add(matchOtherElementsItem!);
         MenuFlyout.Items.Add(allPropertiesSeparator);
         MenuFlyout.Items.Add(allPropertiesItem);
+    }
+
+    // Moving the playhead changes nothing, so a locked element offers it too.
+    private FAMenuFlyoutItem CreateVisitItem(string name, string text, Icon icon, bool forward)
+    {
+        var item = new FAMenuFlyoutItem { Name = name, Text = text, IsVisible = false, IconSource = new FluentIconSource { Icon = icon } };
+        item.Click += (_, _) =>
+        {
+            if (DataContext is not PropertyEditorViewModel { IsDisposed: false } model) return;
+
+            if (model.GetService<FieldKeyFrameNavigation>() is { } navigation) navigation.Visit(model, forward);
+            else model.VisitKeyFrame(forward);
+        };
+        return item;
+    }
+
+    private static void RefreshVisitItem(FAMenuFlyoutItem item, PropertyEditorViewModel? model, bool forward)
+    {
+        item.IsVisible = model?.CanVisitKeyFrame(forward) == true;
+        if (item.IsVisible) item.InputGesture = model!.GetService<FieldKeyFrameNavigation>()?.GetGesture(forward);
     }
 
     // What the field menu offers now.
@@ -679,6 +712,8 @@ public sealed partial class PropertyEditorMenu : UserControl
         editAnimationItem.IsVisible &= moves;
         editInlineAnimationItem!.IsVisible &= moves;
         removeAnimationItem!.IsVisible &= moves;
+        RefreshVisitItem(previousKeyFrameItem!, model, forward: false);
+        RefreshVisitItem(nextKeyFrameItem!, model, forward: true);
         PropertyEditorHostCommand? command = model?.HostCommand is { } offered && offered.IsAvailable() ? offered : null;
         hostCommandItem!.IsVisible = command is not null;
         hostCommandItem.Text = command?.Text ?? "";
@@ -846,11 +881,9 @@ public sealed partial class PropertyEditorMenu : UserControl
     {
         EnsureMenuInitialized();
         RefreshResetItems();
-        if (IsField)
+        if (UsesFieldMenu)
         {
-            UpdateActionVisibility(
-                DataContext as PropertyEditorViewModel,
-                (DataContext as PropertyEditorViewModel)?.SeparatedComponents.Value is not null);
+            UpdateActionVisibility(DataContext as PropertyEditorViewModel, (DataContext as PropertyEditorViewModel)?.IsSeparated == true);
             RefreshFieldMenu();
         }
 

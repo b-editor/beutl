@@ -30,6 +30,9 @@ public partial class SceneNode : IScenePlacement
         IProperty? CreateStandIn(EngineObject holder);
 
         void Feed(IProperty standIn, IItemValue value);
+
+        // What the node shows without a wire, at the start of its element.
+        object? ReadShown();
     }
 
     /// <summary>Gives one property of the value of an input of the scene. Without a wire, <see cref="InputValues"/> or the scene gives it.</summary>
@@ -74,6 +77,24 @@ public partial class SceneNode : IScenePlacement
         {
             if (value is ItemValue<T> typed && standIn is IExpressionProperty<T> { Expression: NodePortExpression<T> expression })
                 expression.Value = typed.Value;
+        }
+
+        object? IInputValuePort.ReadShown()
+        {
+            if (this.FindHierarchicalParent<SceneNode>() is not { ShownScene: { } scene } node
+                || scene.Inputs.FirstOrDefault(input => input.Id.Value == InputId) is not { } input
+                || input.GetValueProperties().FirstOrDefault(item => item.Name == PropertyName) is not IExpressionProperty<T> property)
+            {
+                return default(T);
+            }
+
+            if (input.Holder.Value is { } holder && node.CreateStandIns(scene)?.GetValueOrDefault(holder.Id.Value) is { } own
+                && own.FirstOrDefault(item => item.Name == PropertyName) is IExpressionProperty<T> standIn)
+            {
+                return standIn.Evaluate(new EvaluationContext(node.Start));
+            }
+
+            return property.Evaluate(node.CreateInputContext(scene, node.Start));
         }
 
         public override void Serialize(ICoreSerializationContext context)

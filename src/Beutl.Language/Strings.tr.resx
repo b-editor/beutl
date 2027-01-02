@@ -1974,13 +1974,13 @@
     <value>Sonraki anahtar kare</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Seçili öğe içindeki (seçili öğe yoksa tüm sahnedeki) sonraki anahtar kareye atlar.</value>
+    <value>Seçili öğe içindeki (seçili öğe yoksa tüm sahnedeki) sonraki anahtar kareye atlar. İşaretçi anahtar karesi olan bir özelliğin üzerindeyken veya böyle bir özelliğin sayısı düzenlenirken yalnızca o özelliğin anahtar kareleri dikkate alınır.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Önceki anahtar kare</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Seçili öğe içindeki (seçili öğe yoksa tüm sahnedeki) önceki anahtar kareye atlar.</value>
+    <value>Seçili öğe içindeki (seçili öğe yoksa tüm sahnedeki) önceki anahtar kareye atlar. İşaretçi anahtar karesi olan bir özelliğin üzerindeyken veya böyle bir özelliğin sayısı düzenlenirken yalnızca o özelliğin anahtar kareleri dikkate alınır.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Atlanacak anahtar kare yok.</value>

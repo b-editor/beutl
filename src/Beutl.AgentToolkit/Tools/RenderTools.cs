@@ -367,7 +367,7 @@ public sealed partial class RenderTools(
                     ErrorCode.CodecUnavailable,
                     "export_video requires the Beutl.FFmpegWorker next to this MCP host, but it was not found under the server directory.",
                     "exportVideo",
-                    "The stdio MCP host (source-run or standalone install) does not place the FFmpeg worker next to the server. Use the in-app MCP endpoint (Tools > AI Agents) for video export, or run from the installed Beutl app directory where the worker is copied under FFmpegWorker/."));
+                    "Run the stdio MCP host from the installed Beutl app directory, or, in a source checkout, build it with `dotnet build src/Beutl.AgentToolkit.Mcp` and run it from its bin output, where the worker is copied under FFmpegWorker/. A bare `dotnet publish` and runners that skip post-build steps leave the worker out. The in-app MCP endpoint (Tools > AI Agents) can export video too."));
             }
 
             Rational frameRate = frameRateNumerator is { } numerator

@@ -275,9 +275,9 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         }
         else if (DisplayedElement.Value is { } element && _editorContext.GetService<Scene>() is { } scene)
         {
-            await ElementAdding.AddAndSelectAsync(_editorContext, LibraryElementDescription.Create(
+            await ElementAdding.AddAndSelectAsync(_editorContext, PlayheadPlacement.SkipLockedLayers(LibraryElementDescription.Create(
                 _editorContext.GetRequiredService<LibraryService>(), libraryItemId, type, element.Start.Value, element.Length.Value,
-                PlayheadPlacement.FindLayer(scene, element.Range)));
+                PlayheadPlacement.FindLayer(scene, element.Range))));
         }
     }
 

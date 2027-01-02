@@ -167,6 +167,54 @@ public sealed class AgentHostProjectWorkflowTests
     }
 
     [AvaloniaTest]
+    public async Task Template_insert_refuses_only_locked_groups_that_the_live_scene_held_before()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("AgentTemplateLocks");
+        string folder = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
+        var group = new Element { Length = { Value = MediaTime.FromSeconds(2) }, Uri = new Uri(Path.Combine(folder, "group.belm")) };
+        group.AddObject(new DrawableGroup());
+        group.Objects.OfType<PortalObject>().Single().Count.Value = 1;
+        group.IsLocked.Value = true;
+        var member = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = 1 },
+            Uri = new Uri(Path.Combine(folder, "member.belm"))
+        };
+        editor.HistoryManager.ExecuteInTransaction(() => scene.Children.AddRange([group, member]), "Seed");
+        int historyBefore = editor.HistoryManager.UndoCount;
+
+        await using AgentHostEndpoint host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+
+        var save = Target(scene);
+        save["name"] = "Live member";
+        save["elementIds"] = new[] { member.Id.Value.ToString() };
+        var add = Target(scene);
+        add["templateId"] = Success(await client.CallToolAsync("save_element_template", save))["templateId"]!.GetValue<string>();
+        add["timeSeconds"] = 1;
+        add["layer"] = 1;
+        var refused = await client.CallToolAsync("add_element_from_template", add);
+        AssertError(refused, ErrorCode.ValidationRejected);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Payload(refused)["error"]!["message"]!.GetValue<string>(), Does.Contain("locked group"));
+            Assert.That(scene.Children, Has.Count.EqualTo(2));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(historyBefore));
+        });
+
+        save["name"] = "Live locked set";
+        save["elementIds"] = new[] { group.Id.Value.ToString(), member.Id.Value.ToString() };
+        add["templateId"] = Success(await client.CallToolAsync("save_element_template", save))["templateId"]!.GetValue<string>();
+        add["timeSeconds"] = 3;
+        add["layer"] = 0;
+        Success(await client.CallToolAsync("add_element_from_template", add));
+        Assert.That(scene.Children, Has.Count.EqualTo(4));
+        Assert.That(scene.IsInLockedGroup(scene.Children.Single(item => item.ZIndex.Value == 1 && item != member)), Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task Scene_removal_rejects_the_last_and_dirty_scene_and_persists_only_membership()
     {
         (Project project, Scene first, EditViewModel editor) = await TestShell.OpenNewSceneAsync("AgentRemoveScene");

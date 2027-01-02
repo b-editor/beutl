@@ -140,9 +140,9 @@ public sealed partial class TimelineEditTools(
         Func<Scene, HistoryManager, Element[], TimelineEditResponse> edit,
         CancellationToken cancellationToken,
         bool removingElements = false,
-        bool includeLinked = false)
+        bool includeTargets = false)
         => EditTimeline(commandName, (scene, history) => EditUnlockedElements(scene,
-            ReadElements(scene, elementIds, includeLinked), elements => edit(scene, history, elements), removingElements),
+            ReadElements(scene, elementIds, includeLinked: includeTargets, includeContents: includeTargets), elements => edit(scene, history, elements), removingElements),
             cancellationToken);
 
     private static TimelineEditResponse EditUnlockedElements(Scene scene, IEnumerable<Element> elements,
@@ -210,16 +210,20 @@ public sealed partial class TimelineEditTools(
     private static Element ReadElement(Scene scene, string elementId)
     {
         Guid id = ReadElementId(elementId);
-        return RequireElement(scene.Children.Where(element => element.Id.Value == id), id);
+        return RequireElement(scene.Children.Where(element => element.Id.Value == id), id, scene);
     }
 
-    private static Element[] ReadElements(Scene scene, string[] elementIds, bool includeLinked)
+    // With includeContents, what the group elements among them hold comes along.
+    private static Element[] ReadElements(Scene scene, string[] elementIds, bool includeLinked, bool includeContents = false)
     {
         Element[] selected = ReadElements(scene, elementIds);
         if (!includeLinked) return selected;
 
         var byId = scene.Children.ToLookup(element => element.Id.Value);
-        Element[] members = DuplicateHelper.FindWithGroupSiblings(scene, selected.Select(element => element.Id.Value).ToArray());
+        Guid[] seeds = [.. selected.Select(element => element.Id.Value)];
+        Element[] members = includeContents
+            ? DuplicateHelper.FindTargets(scene, seeds)
+            : DuplicateHelper.FindWithGroupSiblings(scene, seeds);
         foreach (Element member in members)
         {
             Guid id = member.Id.Value;
