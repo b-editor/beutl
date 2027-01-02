@@ -19,4 +19,4 @@ A name Beutl does not ship stops the restore with an error. Reference such a lib
 as it belongs to the extension.
 
 The libraries that can be named are the ones in Beutl's `Directory.Packages.props`, without its build and test tools
-and without what only the FFmpeg worker process loads.
+and without what only out-of-process worker processes load.

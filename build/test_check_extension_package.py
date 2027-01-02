@@ -1,11 +1,13 @@
 import tempfile
 import unittest
+import xml.etree.ElementTree as ElementTree
 import zipfile
 from pathlib import Path
 
 import check_extension_package as check
 
 
+ROOT = Path(__file__).resolve().parent.parent
 VERSION = "0.0.0-ci"
 DLL = f"lib/net11.0/{check.NAME}.dll"
 
@@ -71,6 +73,50 @@ class CheckPackageTests(unittest.TestCase):
         self.assertEqual(self.check(dependencies, assembly=b"\0Waits\0YieldAsync\0<YieldAsync>d__0\0"), [
             "a state machine for YieldAsync, so the SDK did not turn on runtime async",
         ])
+
+    def test_check_sdk_host_packages_reports_non_host_packages(self):
+        sdk_path = self.directory / f"Beutl.Extensibility.Sdk.{VERSION}.nupkg"
+        targets = (
+            "<Project><ItemGroup>"
+            '<_BeutlHostPackage Include="FluentIcons.Avalonia.Fluent" />'
+            '<_BeutlHostPackage Include="YamlDotNet" />'
+            '<_BeutlHostPackage Include="Microsoft.JavaScript.LibNode" />'
+            '<_BeutlHostPackage Include="Microsoft.JavaScript.NodeApi" />'
+            "</ItemGroup></Project>"
+        )
+        with zipfile.ZipFile(sdk_path, "w") as package:
+            package.writestr("Sdk/HostPackages.targets", targets)
+
+        self.assertEqual(check.check_sdk_host_packages(sdk_path), [
+            "HostPackages.targets lists Microsoft.JavaScript.LibNode, which is not shipped in Beutl's host runtime closure",
+            "HostPackages.targets lists Microsoft.JavaScript.NodeApi, which is not shipped in Beutl's host runtime closure",
+            "HostPackages.targets lists YamlDotNet, which is not shipped in Beutl's host runtime closure",
+        ])
+
+    def test_main_fails_when_sdk_package_is_missing(self):
+        self.assertEqual(check.main([str(self.directory), "--version", VERSION]), 1)
+
+
+class CommittedSdkHostPackagesTests(unittest.TestCase):
+    def test_non_host_packages_are_excluded_and_aspnetcore_packages_remain(self):
+        pins = {
+            element.attrib["Include"]
+            for element in ElementTree.parse(ROOT / "Directory.Packages.props").iter("PackageVersion")
+        }
+        excluded = {
+            item.strip()
+            for element in ElementTree.parse(
+                ROOT / "sdk/Beutl.Extensibility.Sdk/Beutl.Extensibility.Sdk.csproj"
+            ).iter("_NotABeutlHostPackage")
+            for item in element.attrib.get("Include", "").split(";")
+            if item.strip()
+        }
+
+        self.assertEqual(sorted(excluded - pins), [])
+        for package in ("YamlDotNet", "Microsoft.JavaScript.LibNode", "Microsoft.JavaScript.NodeApi"):
+            self.assertIn(package, excluded)
+        for package in ("Microsoft.Extensions.Hosting", "Microsoft.Extensions.Logging.Console"):
+            self.assertNotIn(package, excluded)
 
 
 if __name__ == "__main__":

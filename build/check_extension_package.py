@@ -20,6 +20,15 @@ NAME = "MinimalExtension"
 # Packages that only run at build time; Beutl's installer cannot resolve them as dependencies.
 BUILD_ONLY = {"beutl.engine.sourcegenerators"}
 
+# Packages that belong only to the build or out-of-process workers and must not appear in HostPackages.targets.
+NON_HOST_PACKAGES = {
+    "yamldotnet",
+    "microsoft.javascript.libnode",
+    "microsoft.javascript.nodeapi",
+    "ffmpeg.autogen.bindings.dynamicallyloaded",
+    "ffmpeg4sharp",
+}
+
 PROJECT = """<Project Sdk="Beutl.Extensibility.Sdk/{version}">
   <PropertyGroup>
     <Version>1.0.0</Version>
@@ -106,12 +115,34 @@ def check_package(nupkg, artifacts, version):
     return problems
 
 
+def check_sdk_host_packages(sdk_nupkg):
+    """Returns problems in Sdk/HostPackages.targets inside the packed Beutl.Extensibility.Sdk package."""
+    with zipfile.ZipFile(sdk_nupkg) as package:
+        targets = ElementTree.fromstring(package.read("Sdk/HostPackages.targets"))
+    host_packages = {
+        element.get("Include")
+        for element in targets.iter("_BeutlHostPackage")
+        if element.get("Include")
+    }
+    return [
+        f"HostPackages.targets lists {name}, which is not shipped in Beutl's host runtime closure"
+        for name in sorted(host_packages)
+        if name.lower() in NON_HOST_PACKAGES
+    ]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("artifacts", type=Path, help="the folder of the packed Beutl .nupkg files")
     parser.add_argument("--version", required=True, help="the version that the packages were packed with")
     args = parser.parse_args(argv)
     artifacts = args.artifacts.resolve()
+
+    sdk_nupkg = artifacts / f"Beutl.Extensibility.Sdk.{args.version}.nupkg"
+    if not sdk_nupkg.is_file():
+        print(f"error: missing SDK package: {sdk_nupkg}", file=sys.stderr)
+        return 1
+    sdk_problems = check_sdk_host_packages(sdk_nupkg)
 
     with tempfile.TemporaryDirectory() as work:
         project = Path(work) / NAME
@@ -128,9 +159,11 @@ def main(argv=None):
 
         problems = check_package(output / f"{NAME}.1.0.0.nupkg", artifacts, args.version)
 
+    for problem in sdk_problems:
+        print(f"error: {sdk_nupkg.name} has {problem}", file=sys.stderr)
     for problem in problems:
         print(f"error: {NAME}.1.0.0.nupkg has {problem}", file=sys.stderr)
-    return 1 if problems else 0
+    return 1 if (sdk_problems or problems) else 0
 
 
 if __name__ == "__main__":
