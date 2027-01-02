@@ -62,7 +62,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         IReadOnlySet<Guid>? knownNewIds,
         bool honorLocks = true,
         bool keepIdsByName = false,
-        bool splitsCompositions = false)
+        bool splitsCompositions = false,
+        bool readsPortsWhole = false)
     {
         JsonObject currentDocument = session.Documents.Read(session.Root);
         // Before any Id is minted: what is matched is not new.
@@ -87,7 +88,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ThrowIfIdentityConflicts(currentDocument, desiredDocument, newIds);
 
         var validation = new List<ValidationOutcome>(matches.Warnings);
-        var sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument));
+        var sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument, readsPortsWhole));
         if (ExpandAnimationShorthand(sandbox, desiredDocument))
         {
             newIds.UnionWith(CollectionReconciler.MintMissingIds(
@@ -98,7 +99,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
             // Use the same expanded, Id-complete document for validation, change reporting, and
             // eventual live application so plan/apply parity does not depend on synthetic $kf nodes.
-            sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument));
+            sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument, readsPortsWhole));
         }
 
         ValidateChangedAnimationValues(sandbox, currentDocument, desiredDocument, validation);
@@ -291,7 +292,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         using (ReadAgentTimes())
         {
             desiredDocument = PrepareDesired(session, desired, readFromFiles);
-            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks, keepIdsByName, splitsCompositions);
+            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks, keepIdsByName, splitsCompositions,
+                readsPortsWhole: readFromFiles);
         }
 
         if (validate?.Invoke(plan) is { } error)

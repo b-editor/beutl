@@ -584,6 +584,25 @@ public sealed class NodeGraphApplyTests
         AssertGraph(scene, edited, "undo");
     }
 
+    [Test]
+    public void A_reload_keeps_the_animation_of_a_port_in_a_locked_element()
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        var number = new RandomSingleNode();
+        graph.Nodes.Add(number);
+        var maximum = ((DefaultInputPort<float>)number.Maximum).GetProperty()!;
+        maximum.SetValue(5f);
+        scene.Children.Single().IsLocked.Value = true;
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+
+        var animation = new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 9f } } } };
+        maximum.Animation = animation;
+        using var session = new AgentToolkitTestSession(scene);
+
+        Assert.That(() => Reload(session, scene, _ => { }), Throws.TypeOf<ReconcileException>());
+        Assert.That(maximum.Animation, Is.SameAs(animation));
+    }
+
     // An ordinary node still takes a value from a patch that names the port without an Id.
     [Test]
     public void A_patch_naming_a_port_of_an_ordinary_node_writes_it()
