@@ -242,24 +242,20 @@ public readonly struct BrushConstructor(
             // when the origin is different to the center use a two point ConicalGradient to match the behaviour of D2D
             ReverseStopsForConical(stopColors, stopOffsets, out SKColor[] reversedColors, out float[] reversedStops);
 
-            // compose with a background colour of the final stop to match D2D's behaviour of filling with the final color
-            if (radialGradient.Transform is null)
-            {
-                return SKShader.CreateCompose(
-                    SKShader.CreateColor(reversedColors[0]),
-                    SKShader.CreateTwoPointConicalGradient(
-                        center, radius, origin, 0, reversedColors, reversedStops, tileMode));
-            }
-            else
-            {
-                Matrix transform = CreateBrushTransform(radialGradient.TransformOrigin, radialGradient.Transform);
+            SKShader gradient = radialGradient.Transform is null
+                ? SKShader.CreateTwoPointConicalGradient(
+                    center, radius, origin, 0, reversedColors, reversedStops, tileMode)
+                : SKShader.CreateTwoPointConicalGradient(
+                    center, radius, origin, 0, reversedColors, reversedStops, tileMode,
+                    CreateBrushTransform(radialGradient.TransformOrigin, radialGradient.Transform).ToSKMatrix());
 
-                return SKShader.CreateCompose(
-                    SKShader.CreateColor(reversedColors[0]),
-                    SKShader.CreateTwoPointConicalGradient(
-                        center, radius, origin, 0, reversedColors,
-                        reversedStops, tileMode, transform.ToSKMatrix()));
-            }
+            // From an origin inside the circle the gradient covers everything, and a fill below it would show through
+            // translucent stops.
+            if (gradient is not null && SKPoint.Distance(center, origin) < radius)
+                return gradient;
+
+            // compose with a background colour of the final stop to match D2D's behaviour of filling with the final color
+            return SKShader.CreateCompose(SKShader.CreateColor(reversedColors[0]), gradient);
         }
     }
 
