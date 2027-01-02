@@ -385,6 +385,7 @@ public sealed class FrameInterpolationServiceTests
         var time = new FakeTimeProvider();
         var created = new ConcurrentQueue<int>();
         var late = new ManualResetEventSlim();
+        using var changes = new SemaphoreSlim(0);
         using var live = new LiveInterpolation(size =>
         {
             created.Enqueue(size.Width);
@@ -392,8 +393,12 @@ public sealed class FrameInterpolationServiceTests
                 late.Set();
             return new Live();
         }, time);
+        live.Changed += () => changes.Release();
         foreach (int width in new[] { 16, 32 })
             Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        // Each size tells when it starts and when it is ready, which is when it last counts as used by itself.
+        for (int i = 0; i < 4; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
 
         for (int i = 0; i < 5; i++)
         {
