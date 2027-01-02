@@ -539,6 +539,51 @@ public sealed class NodeGraphApplyTests
         }
     }
 
+    [Test]
+    public void A_reload_drops_the_animation_and_the_value_that_a_port_no_longer_has([Values] bool inGroup)
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        GraphModel owner = graph;
+        if (inGroup)
+        {
+            var group = new GroupNode();
+            graph.Nodes.Add(group);
+            owner = group.Group.Value;
+        }
+
+        var number = new RandomSingleNode();
+        var shape = new GeometryShapeNode();
+        owner.Nodes.AddRange([number, shape]);
+        var maximum = ((DefaultInputPort<float>)number.Maximum).GetProperty()!;
+        var fill = ((DefaultInputPort<Beutl.Media.Brush?>)shape.Fill).GetProperty()!;
+        maximum.SetValue(5f);
+        fill.SetValue(null);
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(graph);
+
+        maximum.Animation = new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 9f } } } };
+        fill.SetValue(new Beutl.Media.SolidColorBrush());
+        fill.Animation = new KeyFrameAnimation<Beutl.Media.Brush?>
+        {
+            KeyFrames = { new KeyFrame<Beutl.Media.Brush?> { Value = { Value = new Beutl.Media.SolidColorBrush() } } }
+        };
+        JsonObject edited = CoreSerializer.SerializeToJsonObject(graph);
+        using var session = new AgentToolkitTestSession(scene);
+
+        Reload(session, scene, _ => { });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(maximum.Animation, Is.Null);
+            Assert.That(maximum.GetValue(), Is.EqualTo(5f));
+            Assert.That(fill.Animation, Is.Null);
+            Assert.That(fill.GetValue(), Is.Null);
+        });
+        AssertGraph(scene, saved, "reload");
+        Assert.That(session.History.Undo(), Is.True);
+        AssertGraph(scene, edited, "undo");
+    }
+
     // An ordinary node still takes a value from a patch that names the port without an Id.
     [Test]
     public void A_patch_naming_a_port_of_an_ordinary_node_writes_it()
