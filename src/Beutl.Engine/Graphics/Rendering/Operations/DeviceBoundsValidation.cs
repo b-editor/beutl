@@ -28,4 +28,25 @@ internal static class DeviceBoundsValidation
            && deviceBounds.Y <= semantic.Y
            && deviceBounds.Right >= semantic.Right
            && deviceBounds.Bottom >= semantic.Bottom;
+
+    /// <summary>
+    /// Whether <paramref name="rasterBounds"/>, whole pixels at <paramref name="density"/> in logical units, reaches every
+    /// edge of <paramref name="bounds"/>.
+    /// </summary>
+    /// <remarks>
+    /// Dividing a pixel's place by a density such as 1.4 rounds it, so an edge of the bounds that lies on a pixel's edge
+    /// can come out a few units in the last place outside the raster that covers it.
+    /// </remarks>
+    public static bool Covers(Rect rasterBounds, Rect bounds, float density)
+        => StartsBy(rasterBounds.X, bounds.X, density)
+           && StartsBy(rasterBounds.Y, bounds.Y, density)
+           && StartsBy(bounds.Right, rasterBounds.Right, density)
+           && StartsBy(bounds.Bottom, rasterBounds.Bottom, density);
+
+    private static bool StartsBy(float edge, float other, float density)
+    {
+        double device = (double)edge * density;
+        double tolerance = Math.Min(0.25, Math.Max(1e-4, Math.Abs(device) * 1e-6));
+        return device - ((double)other * density) <= tolerance;
+    }
 }

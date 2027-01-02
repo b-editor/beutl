@@ -97,7 +97,7 @@ public sealed partial class PackageManager : IBeutlApiResource
         => CheckUpdatesForHost(null, cancellationToken);
 
     internal async Task<IReadOnlyList<PackageUpdate>> CheckUpdatesForHost(NuGetVersion? host, CancellationToken cancellationToken,
-        IReadOnlyList<PackageIdentity>? packages = null)
+        IReadOnlyList<PackageIdentity>? packages = null, Action<Exception>? onFailure = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (discover, lifetime) = apiApplication.GetResourceWithLifetime<DiscoverService>(cancellationToken);
@@ -109,7 +109,7 @@ public sealed partial class PackageManager : IBeutlApiResource
 
             // Each package takes a few store requests, so the packages are checked together.
             PackageUpdate?[] updates = await Task.WhenAll(
-                    packages.Select(pkg => CheckUpdateOrLogAsync(discover, pkg, host, operationToken)))
+                    packages.Select(pkg => CheckUpdateOrLogAsync(discover, pkg, host, onFailure, operationToken)))
                 .ConfigureAwait(false);
 
             operationToken.ThrowIfCancellationRequested();
@@ -121,6 +121,7 @@ public sealed partial class PackageManager : IBeutlApiResource
         DiscoverService discover,
         PackageIdentity pkg,
         NuGetVersion? host,
+        Action<Exception>? onFailure,
         CancellationToken cancellationToken)
     {
         string versionStr = pkg.Version.ToString();
@@ -147,6 +148,7 @@ public sealed partial class PackageManager : IBeutlApiResource
         {
             _logger.LogError(ex,
                 "An exception occurred while checking for package updates. (PackageId: {PackageId})", pkg.Id);
+            onFailure?.Invoke(ex);
             return null;
         }
     }

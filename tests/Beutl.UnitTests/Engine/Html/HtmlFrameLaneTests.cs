@@ -742,4 +742,53 @@ public sealed class HtmlFrameLaneTests
             Assert.That(provider.DisposedPages, Is.EqualTo(2));
         }
     }
+
+    [Test]
+    public void Burst_prefetch_beyond_idle_workers_grows_pool_for_concurrent_pages()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+
+        // Warm up 2 worker threads and let them settle back to idle.
+        service.Prefetch([Job(1, s_a, Request(8)), Job(1, s_a, Request(9))]);
+        Frame(service, 1, s_a, Request(8)).Release();
+        Frame(service, 1, s_a, Request(9)).Release();
+
+        // Now burst 4 distinct pages at once; all 4 must overlap concurrently on 4 workers.
+        using var allEntered = new CountdownEvent(4);
+        using var release = new ManualResetEventSlim();
+        provider.DrawParts = (request, seconds, _) =>
+        {
+            if (seconds == 2)
+            {
+                allEntered.Signal();
+                release.Wait(TestLimits.Hang);
+            }
+
+            return new Bitmap(request.Width, request.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        };
+
+        service.Prefetch([
+            Job(2, s_a, Request(10)),
+            Job(2, s_a, Request(11)),
+            Job(2, s_a, Request(12)),
+            Job(2, s_a, Request(13)),
+        ]);
+
+        bool overlapped = allEntered.Wait(TestLimits.Hang);
+        release.Set();
+
+        Frame(service, 2, s_a, Request(10)).Release();
+        Frame(service, 2, s_a, Request(11)).Release();
+        Frame(service, 2, s_a, Request(12)).Release();
+        Frame(service, 2, s_a, Request(13)).Release();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(overlapped, Is.True, "burst prefetch must grow beyond currently idle workers to overlap independent page draws");
+            Assert.That(provider.MostDrawsAtOnce, Is.GreaterThanOrEqualTo(4));
+            Assert.That(service.CreatedWorkerThreadCount, Is.LessThanOrEqualTo(service.MaxBackgroundWorkers));
+        }
+    }
 }

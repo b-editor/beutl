@@ -42,6 +42,8 @@ internal sealed class AudioSourceStream(int sampleRate, int channels, Func<Media
 
     public void Invalidate() => IsInitialized = false;
 
+    public void MoveTo(long position) => Position = position;
+
     // A fractional end still contains the sample it cuts into.
     public static long ToEndSample(double value)
     {

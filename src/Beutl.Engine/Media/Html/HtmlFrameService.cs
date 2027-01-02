@@ -57,6 +57,7 @@ internal sealed class HtmlFrameService
     private readonly object _workerGate = new();
     private readonly Queue<Action> _workerQueue = new();
     private int _workerCount;
+    private int _busyWorkerCount;
     private int _idleWorkerCount;
     private int _createdWorkerThreadCount;
     private TimeSpan _workerIdleTimeout = TimeSpan.FromSeconds(10);
@@ -1082,11 +1083,13 @@ internal sealed class HtmlFrameService
         lock (_workerGate)
         {
             _workerQueue.Enqueue(work);
+            int unoccupiedWorkers = _workerCount - _busyWorkerCount;
             if (_idleWorkerCount > 0)
             {
                 Monitor.Pulse(_workerGate);
             }
-            else if (_workerCount < GetMaxBackgroundWorkers())
+
+            if (unoccupiedWorkers < _workerQueue.Count && _workerCount < GetMaxBackgroundWorkers())
             {
                 _workerCount++;
                 spawnWorker = true;
@@ -1156,6 +1159,7 @@ internal sealed class HtmlFrameService
                     }
 
                     work = _workerQueue.Dequeue();
+                    _busyWorkerCount++;
                 }
 
                 try
@@ -1165,6 +1169,13 @@ internal sealed class HtmlFrameService
                 catch (Exception ex)
                 {
                     Logger.LogDebug(ex, "An HTML background worker task threw an unhandled exception");
+                }
+                finally
+                {
+                    lock (_workerGate)
+                    {
+                        _busyWorkerCount--;
+                    }
                 }
             }
         }

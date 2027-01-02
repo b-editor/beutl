@@ -54,6 +54,162 @@ public sealed class ProxyGenerationEncodingTests
         }
     }
 
+    [Test]
+    public async Task GenerateAsync_EndsWhereTheVideoEndsBeforeTheEstimatedFrameCount()
+    {
+        DecodingWorkerTestHelpers.RequireDecodingWorker();
+        string root = Directory.CreateTempSubdirectory("beutl-proxy-estimate-").FullName;
+        try
+        {
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(new SyntheticVideoDecoderInfo(default, estimated: true));
+            decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
+            var store = new ProxyStore(root);
+            var generator = new FFmpegProxyGenerator(store, decoders);
+            string source = Path.Combine(root, "source" + SyntheticVideoDecoderInfo.Extension);
+            File.WriteAllBytes(source, [1, 2, 3, 4]);
+            var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Half);
+
+            await generator.GenerateAsync(job);
+
+            var entry = store.TryGet(job.Source, job.Preset);
+            Assert.That(entry, Is.Not.Null);
+            using var encoded = MediaReader.Open(Path.Combine(root, entry!.ProxyFileRelative), new MediaOptions(MediaMode.Video), decoders);
+            Assert.That(encoded.VideoInfo.NumFrames, Is.EqualTo(4));
+        }
+        finally
+        {
+            TestFolders.Delete(root);
+        }
+    }
+
+    [TestCase(8, 5, 5, 1)]
+    [TestCase(10, 5, 7, 1)]
+    // 600 estimated frames, of which 0-119 and 240-269 can be read.
+    [TestCase(270, 120, 239, 50)]
+    public async Task GenerateAsync_FailsOnAnUnreadableFrameBeforeTheEndOfAnEstimatedVideo(int frameCount, int first, int last, int estimatedSeconds)
+    {
+        DecodingWorkerTestHelpers.RequireDecodingWorker();
+        string root = Directory.CreateTempSubdirectory("beutl-proxy-gap-").FullName;
+        try
+        {
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(new SyntheticVideoDecoderInfo(default, estimated: true, frameCount: frameCount,
+                isUnreadable: frame => frame >= first && frame <= last, estimatedSeconds: estimatedSeconds));
+            var store = new ProxyStore(root);
+            var generator = new FFmpegProxyGenerator(store, decoders);
+            string source = Path.Combine(root, "source" + SyntheticVideoDecoderInfo.Extension);
+            File.WriteAllBytes(source, [1, 2, 3, 4]);
+            var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Half);
+
+            var error = await Assert.CatchAsync<Exception>(async () => await generator.GenerateAsync(job));
+
+            Assert.That(error!.ToString(), Does.Contain($"Could not decode source frame {first}."));
+            Assert.That(store.TryGet(job.Source, job.Preset), Is.Null);
+        }
+        finally
+        {
+            TestFolders.Delete(root);
+        }
+    }
+
+    [TestCase(false, 20)]
+    [TestCase(true, 40)]
+    public async Task GenerateAsync_EndsWhereTheVideoOfALongerContainerEnds(bool deinterlace, int expected)
+    {
+        DecodingWorkerTestHelpers.RequireDecodingWorker();
+        string source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "short-video-long-audio.mkv");
+        string root = Directory.CreateTempSubdirectory("beutl-proxy-container-").FullName;
+        try
+        {
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
+            var store = new ProxyStore(root);
+            var generator = new FFmpegProxyGenerator(store, decoders);
+            var fields = deinterlace
+                ? new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
+                    DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field)
+                : default;
+            var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Half, deinterlace: fields);
+
+            await generator.GenerateAsync(job);
+
+            var entry = store.TryGet(job.Source, job.Preset, fields);
+            Assert.That(entry, Is.Not.Null);
+            using var encoded = MediaReader.Open(Path.Combine(root, entry!.ProxyFileRelative), new MediaOptions(MediaMode.Video), decoders);
+            Assert.That(encoded.VideoInfo.NumFrames, Is.EqualTo(expected));
+        }
+        finally
+        {
+            TestFolders.Delete(root);
+        }
+    }
+
+    [TestCase(0, 400, false, 120)]
+    [TestCase(119, 400, false, 120)]
+    [TestCase(100000, 200000, false, 120)]
+    [TestCase(0, 50, false, 50)]
+    [TestCase(0, 400, true, 240)]
+    [TestCase(500, 600, true, 240)]
+    public void FindVideoEnd_DecodesOnToTheEndOfTheStream(int frame, int limit, bool deinterlace, int expected)
+    {
+        DecodingWorkerTestHelpers.RequireDecodingWorker();
+        string source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-tff.mp4");
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
+        var fields = deinterlace
+            ? new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
+                DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field)
+            : default;
+        using var reader = MediaReader.Open(source, new MediaOptions(MediaMode.Video) { Deinterlace = fields }, decoders);
+
+        Assert.That(((FFmpegReaderProxy)reader).FindVideoEnd(frame, limit, CancellationToken.None), Is.EqualTo(expected));
+        Assert.That(reader.ReadVideo(0, out var image), Is.True);
+        image!.Dispose();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task GenerateAsync_ProbesAnotherDecoderUpToWhereFFmpegFindsTheEnd(bool gap)
+    {
+        DecodingWorkerTestHelpers.RequireDecodingWorker();
+        string root = Directory.CreateTempSubdirectory("beutl-proxy-assist-").FullName;
+        try
+        {
+            // FFmpeg finds 2 s of video in the file, 24 frames of the other decoder.
+            string source = Path.Combine(root, "source.mkv");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "short-video-long-audio.mkv"), source);
+            var probed = new List<int>();
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(new SyntheticVideoDecoderInfo(default, estimated: true, frameCount: 24, estimatedSeconds: 60,
+                extension: ".mkv", isUnreadable: frame =>
+                {
+                    probed.Add(frame);
+                    return gap && frame is >= 4 and < 22;
+                }));
+            decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
+            var store = new ProxyStore(root);
+            var generator = new FFmpegProxyGenerator(store, decoders);
+            var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Half);
+
+            if (gap)
+            {
+                var error = await Assert.CatchAsync<Exception>(async () => await generator.GenerateAsync(job));
+                Assert.That(error!.ToString(), Does.Contain("Could not decode source frame 4."));
+            }
+            else
+            {
+                await generator.GenerateAsync(job);
+                Assert.That(store.TryGet(job.Source, job.Preset), Is.Not.Null);
+                Assert.That(probed.Count(frame => frame is > 100 and < 700), Is.LessThan(10));
+            }
+        }
+        finally
+        {
+            TestFolders.Delete(root);
+        }
+    }
+
     [TestCase("deinterlace-tff.mp4", 120, 240)]
     [TestCase("deinterlace-offset-tff.mp4", 15, 29)]
     public async Task GenerateAsync_UsesTheSameFieldGridAsLiveDecode(string fileName, int inputFrames, int outputFrames)
@@ -267,7 +423,7 @@ public sealed class ProxyGenerationEncodingTests
         SKSurface.Create(new SKImageInfo(size.Width, size.Height, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())),
         size.Width, size.Height);
 
-    private sealed class SyntheticVideoDecoderInfo(VideoColorTags tags) : IDecoderInfo
+    private sealed class SyntheticVideoDecoderInfo(VideoColorTags tags, bool estimated = false, int frameCount = 4, Func<int, bool>? isUnreadable = null, int estimatedSeconds = 1, string extension = SyntheticVideoDecoderInfo.Extension) : IDecoderInfo
     {
         public const string Extension = ".proxysynthvideo";
 
@@ -275,22 +431,24 @@ public sealed class ProxyGenerationEncodingTests
 
         public MediaReader? Open(string file, MediaOptions options)
         {
-            return Path.GetExtension(file).Equals(Extension, StringComparison.OrdinalIgnoreCase)
-                ? new SyntheticVideoReader(new PixelSize(64, 48), new Rational(12, 1), 4, tags)
+            return Path.GetExtension(file).Equals(extension, StringComparison.OrdinalIgnoreCase)
+                ? new SyntheticVideoReader(new PixelSize(64, 48), new Rational(12, 1), frameCount, tags, estimated, isUnreadable, estimatedSeconds)
                 : null;
         }
 
-        public IEnumerable<string> VideoExtensions() => [Extension];
+        public IEnumerable<string> VideoExtensions() => [extension];
 
         public IEnumerable<string> AudioExtensions() => [];
     }
 
-    private sealed class SyntheticVideoReader(PixelSize frameSize, Rational frameRate, int frameCount, VideoColorTags tags) : MediaReader
+    private sealed class SyntheticVideoReader(PixelSize frameSize, Rational frameRate, int frameCount, VideoColorTags tags, bool estimated, Func<int, bool>? isUnreadable, int estimatedSeconds) : MediaReader
     {
         private readonly BitmapColorSpace _colorSpace = BitmapColorSpaceMapping.BuildTargetColorSpace(tags.Transfer, tags.Primaries);
 
-        public override VideoStreamInfo VideoInfo { get; } = new("synthetic", frameCount, frameSize, frameRate)
+        public override VideoStreamInfo VideoInfo { get; } = new("synthetic", estimated ? 0 : frameCount, frameSize, frameRate)
         {
+            // A duration that also covers the audio of the container.
+            Duration = estimated ? new Rational(estimatedSeconds) : new Rational(frameCount) / frameRate,
             ColorTags = tags,
         };
 
@@ -302,7 +460,7 @@ public sealed class ProxyGenerationEncodingTests
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
-            if (frame < 0 || frame >= frameCount)
+            if (frame < 0 || frame >= frameCount || isUnreadable?.Invoke(frame) == true)
             {
                 image = null;
                 return false;

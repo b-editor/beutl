@@ -71,10 +71,15 @@ internal sealed class AgentImagePreview : IDisposable
     internal static Bitmap? DecodeFile(string path, int? maxWidth = null, int? maxHeight = null)
         => Decode(() => File.OpenRead(path), AgentAttachment.MaxImageBytes, maxWidth, maxHeight);
 
-    public static AgentImagePreview? FromToolOutput(AgentToolOutput output, string caption)
-    {
-        string? path = Uri.TryCreate(output.Uri, UriKind.Absolute, out var uri) && uri.IsFile
+    internal static string? PathOf(AgentToolOutput output)
+        => Uri.TryCreate(output.Uri, UriKind.Absolute, out var uri) && uri.IsFile
             && !uri.IsUnc && string.IsNullOrEmpty(uri.Host) ? uri.LocalPath : null;
+
+    public static AgentImagePreview? FromToolOutput(AgentToolOutput output, string caption, AgentMovedFiles? movedFiles = null)
+    {
+        string? path = PathOf(output);
+        if (path is not null && movedFiles is not null)
+            path = movedFiles.Find(path);
         Stream? Open()
         {
             if (output.Data is not { Length: > 0 } data)

@@ -76,11 +76,9 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
     public bool Holds(Element element) => Span.Holds(element, element.ZIndex.Value, element.Range);
 
     // Whether an object of the group takes in what the element shows or plays.
-    public bool WorksOn(Element element)
-    {
-        FlowInputKind output = FlowInputDiagnostics.GetOutputKinds(element);
-        return output == FlowInputKind.None || Takes(output);
-    }
+    public bool WorksOn(Element element) => WorksOn(FlowInputDiagnostics.GetOutputKinds(element));
+
+    public bool WorksOn(FlowInputKind output) => output == FlowInputKind.None || Takes(output);
 
     // Whether an object of the group takes in one of the kinds.
     public bool Takes(FlowInputKind kinds)
@@ -133,6 +131,11 @@ internal readonly record struct GroupSpan(GroupElement Group, int Layer, long La
     // Whether the element would be in the group at that time, on one of its rows. What the group does nothing with is in it
     // only for its whole time: music on the row of a title just passes by.
     public bool TakesIn(Element element, TimeRange range)
-        => range.Intersects(Range)
-           && ((range.Start >= Range.Start && range.End <= Range.End) || Group.WorksOn(element));
+        => range.Intersects(Range) && (Covers(range) || Group.WorksOn(element));
+
+    // The same for an element that is not made yet, by what it will show or play.
+    public bool TakesIn(FlowInputKind output, TimeRange range)
+        => range.Intersects(Range) && (Covers(range) || Group.WorksOn(output));
+
+    private bool Covers(TimeRange range) => range.Start >= Range.Start && range.End <= Range.End;
 }

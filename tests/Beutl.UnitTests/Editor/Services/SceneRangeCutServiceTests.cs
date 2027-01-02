@@ -120,6 +120,25 @@ public class SceneRangeCutServiceTests
     }
 
     [Test]
+    public void RestoringBeforeAnElementKeepsItsMarkersWithTheContent()
+    {
+        foreach (Element element in _harness.Scene.Children.Where(static element => element.ZIndex.Value < 2))
+            element.Markers.Add(new ElementMarker { Time = { Value = Seconds(8) } });
+        _harness.History.Commit("Setup");
+        Cut(Range(0, 6));
+        Assert.That(GetMarkerTimes(), Is.EqualTo(new[] { Seconds(2), Seconds(2) }));
+        Element rest = _harness.Scene.Children.Single(static element => element.ZIndex.Value == 0);
+
+        Assert.That(_service.RestoreBefore(_harness.Scene, rest, Seconds(6), [Range(0, 2)], "Restore"), Is.True);
+
+        Assert.That(GetMarkerTimes(), Is.EqualTo(new[] { Seconds(6), Seconds(6) }));
+        _harness.History.Undo();
+        Assert.That(GetMarkerTimes(), Is.EqualTo(new[] { Seconds(2), Seconds(2) }));
+
+        MediaTime[] GetMarkerTimes() => [.. _harness.Scene.Children.SelectMany(static element => element.Markers).Select(static marker => marker.Time.Value)];
+    }
+
+    [Test]
     public void Nothing_comes_back_onto_a_locked_element()
     {
         Cut(Range(4, 10));

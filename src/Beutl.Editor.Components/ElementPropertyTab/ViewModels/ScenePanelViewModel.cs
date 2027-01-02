@@ -201,8 +201,8 @@ internal sealed class ScenePanelViewModel : IDisposable
     public Task AddTextAsync()
     {
         (MediaTime start, int layer) = PlayheadPlacement.Find(_editorContext, _scene);
-        return ElementAdding.AddAndSelectAsync(_editorContext, LibraryElementDescription.Create(
-            _editorContext.GetService<LibraryService>(), libraryItemId: null, typeof(TextBlock), start, s_defaultElementLength, layer), editsText: true);
+        return ElementAdding.AddAndSelectAsync(_editorContext, PlayheadPlacement.SkipLockedLayers(LibraryElementDescription.Create(
+            _editorContext.GetService<LibraryService>(), libraryItemId: null, typeof(TextBlock), start, s_defaultElementLength, layer)), editsText: true);
     }
 
     public Task ImportMediaAsync(Control target, CaptionTemplateChooser captionChooser)

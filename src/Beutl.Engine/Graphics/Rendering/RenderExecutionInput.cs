@@ -111,10 +111,7 @@ public sealed class RenderExecutionInput
 
         if (!DeviceBoundsValidation.MatchesExtent(rasterBounds.Width, density, deviceBounds.Width)
             || !DeviceBoundsValidation.MatchesExtent(rasterBounds.Height, density, deviceBounds.Height)
-            || rasterBounds.X > bounds.X
-            || rasterBounds.Y > bounds.Y
-            || rasterBounds.Right < bounds.Right
-            || rasterBounds.Bottom < bounds.Bottom)
+            || !DeviceBoundsValidation.Covers(rasterBounds, bounds, density))
         {
             throw new ArgumentException(
                 "Execution input raster bounds must match the backing size and contain the semantic bounds.",

@@ -63,8 +63,6 @@ public sealed class CubeSource : MediaSource
                     catch
                     {
                         _cube = null;
-                        _loadedUri = cubeSource.Uri;
-                        return;
                     }
                 }
 

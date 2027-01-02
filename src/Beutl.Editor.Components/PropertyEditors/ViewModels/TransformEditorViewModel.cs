@@ -1,4 +1,5 @@
-﻿using Avalonia.Input;
+﻿using System.Text.Json.Nodes;
+using Avalonia.Input;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Transformation;
@@ -64,6 +65,11 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
         return KnownTransforms.FirstOrDefault(t => t.Type.IsInstanceOfType(obj))?.Kind ?? KnownTransformType.Unknown;
     }
 
+    private const string PlacementKey = "Placement";
+
+    // The saved state of the fields that the element panel has for the transforms, by the kind of transform.
+    private JsonObject _placementState = [];
+
     public TransformEditorViewModel(IPropertyAdapter<Transform?> property)
         : base(property)
     {
@@ -101,6 +107,35 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
                 .Subscribe(_ => IsExpanded.Value = true)
                 .DisposeWith(Disposables);
         }
+    }
+
+    // The fields of the element panel, which are there only while it shows them.
+    internal Action? PlacementStateRead { get; set; }
+
+    internal Action? PlacementStateWriting { get; set; }
+
+    internal JsonObject? FindPlacementState(string kind) => _placementState[kind] as JsonObject;
+
+    internal void KeepPlacementState(string kind, JsonObject state)
+    {
+        if (state.Count > 0) _placementState[kind] = state;
+        else _placementState.Remove(kind);
+    }
+
+    public override void ReadFromJson(JsonObject json)
+    {
+        base.ReadFromJson(json);
+        if (json[PlacementKey] is not JsonObject state) return;
+
+        _placementState = state.DeepClone().AsObject();
+        PlacementStateRead?.Invoke();
+    }
+
+    public override void WriteToJson(JsonObject json)
+    {
+        base.WriteToJson(json);
+        PlacementStateWriting?.Invoke();
+        if (_placementState.Count > 0) json[PlacementKey] = _placementState.DeepClone();
     }
 
     public ReadOnlyReactivePropertySlim<string?> TransformName { get; }

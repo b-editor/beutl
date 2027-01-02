@@ -190,6 +190,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         SceneVersion.Value++;
         FollowSceneFormat();
         ShowRange();
+        FollowLength();
         UpdateThumbnail();
         Describe();
         ShowChapters();

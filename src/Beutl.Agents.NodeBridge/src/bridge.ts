@@ -143,7 +143,7 @@ async function listModels({ providerId, ...options }: ModelListOptions): Promise
 
 async function listSuggestions(options: SuggestionListOptions): Promise<ComposerSuggestion[]> {
     return await listFromProvider(options, "The agent did not report its commands and skills.",
-        adapter => !(adapter instanceof ClaudeAdapter), adapter => adapter.listSuggestions());
+        adapter => !(adapter instanceof ClaudeAdapter) || adapter.hasSuggestions, adapter => adapter.listSuggestions());
 }
 
 // A session whose agent has ended would start it again in the project, whose settings can run commands. The folder given has none.

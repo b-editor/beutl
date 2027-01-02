@@ -1545,6 +1545,8 @@ public class MultiElementPropertyTests
         using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
         PropertyEditorViewModel opacity = Editor(tab, Copy<RectShape>(tab).Opacity);
         PropertyEditorViewModel size = Editor(tab, Copy<RectShape>(tab).Width);
+        Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.Find(Copy<RectShape>(tab).Width)!.SetKeepsSeparated(false);
+        HeadlessTestHelpers.Settle();
         var window = new Window { Width = 480, Height = 900, Content = new ElementPropertyTabView { DataContext = tab } };
         try
         {

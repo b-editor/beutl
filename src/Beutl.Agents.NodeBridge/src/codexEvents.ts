@@ -43,6 +43,7 @@ export class CodexEvents {
 
     notify(notification: CodexNotification, context: CodexEventContext): void {
         const { active, threadId, defaultModel } = context;
+        if (notification.method === "thread/started") return;
         const params = notification.params;
         if (!params?.threadId) return;
         const root = params.threadId === threadId;

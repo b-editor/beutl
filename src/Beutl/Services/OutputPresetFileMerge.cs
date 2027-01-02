@@ -172,6 +172,9 @@ internal static class OutputPresetFileMerge
         if (!HasDestinationFile(entry)) return entry;
 
         JsonNode copy = entry!.DeepClone();
+        // Settings sync carries the ending in its place.
+        if (OutputPresetSyncStore.LegacyFileExtension((JsonObject)entry) is { } extension)
+            copy[JsonProperty]![OutputPresetService.FileExtensionKey] = extension;
         copy[JsonProperty]!.AsObject().Remove(OutputPresetSyncStore.DestinationFileProperty);
         return copy;
     }
