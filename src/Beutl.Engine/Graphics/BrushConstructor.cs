@@ -303,7 +303,8 @@ public readonly struct BrushConstructor(
         {
             Matrix transform = CreateBrushTransform(conicGradient.TransformOrigin, conicGradient.Transform);
 
-            rotation = rotation.PreConcat(transform.ToSKMatrix());
+            // After the rotation, which belongs to the gradient itself and must not turn the transform.
+            rotation = rotation.PostConcat(transform.ToSKMatrix());
         }
 
         return SKShader.CreateSweepGradient(center, stopColors, stopOffsets, rotation);
