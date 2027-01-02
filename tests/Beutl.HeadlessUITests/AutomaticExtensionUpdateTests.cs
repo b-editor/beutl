@@ -579,6 +579,24 @@ public sealed class AutomaticExtensionUpdateTests
         Assert.That(round.FailedTransiently, Is.EqualTo(retry));
     }
 
+    [Test]
+    public void Only_sign_ins_after_the_saved_one_was_restored_ask_for_a_check()
+    {
+        var restored = new TaskCompletionSource();
+        using var signedIn = new System.Reactive.Subjects.BehaviorSubject<bool>(false);
+        int checks = 0;
+        using var subscription = CheckForPackageUpdatesTask.SignInsAfter(restored.Task, signedIn).Subscribe(_ => checks++);
+
+        signedIn.OnNext(true);
+        restored.SetResult();
+        signedIn.OnNext(true);
+        Assert.That(checks, Is.Zero);
+
+        signedIn.OnNext(false);
+        signedIn.OnNext(true);
+        Assert.That(checks, Is.EqualTo(1));
+    }
+
     [TestCase(0, 60)]
     [TestCase(1, 5)]
     [TestCase(2, 10)]

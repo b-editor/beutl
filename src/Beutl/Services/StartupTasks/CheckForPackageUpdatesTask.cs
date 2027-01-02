@@ -48,6 +48,10 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
         return delay < s_checkInterval ? delay : s_checkInterval;
     }
 
+    // Sign-ins after the saved one was restored, which the first check already sees.
+    internal static IObservable<bool> SignInsAfter(Task restored, IObservable<bool> signedIn)
+        => signedIn.DistinctUntilChanged().Skip(1).Where(value => value && restored.IsCompleted);
+
     private async Task<IReadOnlyList<PackageUpdate>> CheckAndPrepareAsync(
         Startup startup, PackageManager manager, BeutlApiApplication app, CancellationToken token, bool first = false)
     {
@@ -159,13 +163,14 @@ public sealed class CheckForPackageUpdatesTask : StartupTask
         bool appUpdate = startup.IsAppUpgrade;
         using var subscription = policy.ExtensionUpdates.GetObservable().Skip(1)
             .Where(_ => policy.ShouldUpdateExtensions(appUpdate)).Subscribe(_ => changed.Release());
+        // An account can have access to updates that were refused before it signed in. A sign-in during the first
+        // check stays queued.
+        using var signIn = SignInsAfter(startup.GetTask<AuthenticationTask>().Task, app.AuthenticatedUser.Select(user => user is not null))
+            .Subscribe(_ => changed.Release());
         try
         {
             await Task.WaitAsync(token);
             if (startup.GetTask<CrashRecoveryPromptTask>().IsRestrictedMode) return;
-            // An account can have access to updates that were refused before it signed in.
-            using var signIn = app.AuthenticatedUser.Select(user => user is not null).DistinctUntilChanged().Skip(1)
-                .Where(signedIn => signedIn).Subscribe(_ => changed.Release());
             int failures = _failedTransiently ? 1 : 0;
             while (true)
             {
