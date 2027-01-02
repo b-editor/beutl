@@ -205,7 +205,7 @@ internal static class PathContainment
 }
 
 /// <summary>Answers a request for a file of the page with the file, and gives every response a policy that keeps the page off the network.</summary>
-internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handler_t>
+internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handler_t>, IDisposable
 {
     // A page lays itself out and draws with scripts and styles of its own, so those stay allowed; what it may not do is
     // reach anything but its own files. Browsers that ignore a header still meet the request filter.
@@ -216,7 +216,9 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     private readonly string? _path;
     private readonly string? _text;
     private readonly PageBackdrop? _backdrop;
+    private readonly Lock _streamGate = new();
     private Stream? _stream;
+    private bool _backdropLeased;
     private long _length;
     private int _status = 200;
 
@@ -228,11 +230,13 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         _text = text;
     }
 
-    /// <summary>Answers with the picture that was handed over as what is behind the clips, which is read where it lies in memory.</summary>
+    /// <summary>Answers with the picture that was handed over as what is behind the clips, holding a lease on its shared memory while open.</summary>
     public FileResourceHandler(PageBackdrop backdrop)
     {
         _backdrop = backdrop;
     }
+
+    public void Dispose() => CloseStream();
 
     protected override void Fill(cef_resource_handler_t* native)
     {
@@ -245,72 +249,174 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int Open(cef_resource_handler_t* self, cef_request_t* request, int* handleRequest, cef_callback_t* callback)
     {
-        FileResourceHandler handler = Of<FileResourceHandler>(self);
-        *handleRequest = 1;
-        handler.OpenFile();
-        // Both are references CEF gave to this call; the request is answered at once, so the callback is never used.
-        CefObjects.Release(callback);
-        CefObjects.Release(request);
-        return 1;
+        try
+        {
+            FileResourceHandler handler = Of<FileResourceHandler>(self);
+            *handleRequest = 1;
+            handler.OpenFile();
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF FileResourceHandler.Open failed.", ex);
+            if (handleRequest != null)
+            {
+                *handleRequest = 0;
+            }
+
+            return 0;
+        }
+        finally
+        {
+            // Both are references CEF gave to this call; the request is answered at once, so the callback is never used.
+            CefObjects.Release(callback);
+            CefObjects.Release(request);
+        }
     }
 
-    private unsafe void OpenFile()
+    internal void OpenFile()
     {
-        if (_backdrop is { } backdrop)
+        lock (_streamGate)
         {
-            _stream = new UnmanagedMemoryStream((byte*)backdrop.Pointer, backdrop.Length, backdrop.Length, FileAccess.Read);
-            _length = backdrop.Length;
-            return;
-        }
-
-        if (_text is not null)
-        {
-            // With a byte order mark the browser reads it as UTF-8, whatever the page says or leaves out.
-            _stream = new MemoryStream([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(_text)]);
-            _length = _stream.Length;
-            return;
-        }
-
-        if (_path is not null && File.Exists(_path))
-        {
-            try
+            if (_backdrop is { } backdrop)
             {
-                _stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (backdrop.TryAcquireLease(out nint leasedPointer))
+                {
+                    try
+                    {
+                        _stream = new UnmanagedMemoryStream((byte*)leasedPointer, backdrop.Length, backdrop.Length, FileAccess.Read);
+                        _backdropLeased = true;
+                        _length = backdrop.Length;
+                        return;
+                    }
+                    catch
+                    {
+                        backdrop.ReleaseLease();
+                        throw;
+                    }
+                }
+
+                _status = 404;
+                _length = 0;
+                return;
+            }
+
+            if (_text is not null)
+            {
+                // With a byte order mark the browser reads it as UTF-8, whatever the page says or leaves out.
+                _stream = new MemoryStream([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(_text)]);
                 _length = _stream.Length;
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+            if (_path is not null && File.Exists(_path))
             {
+                try
+                {
+                    _stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    _length = _stream.Length;
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            _status = 404;
+            _length = 0;
+        }
+    }
+
+    internal int ReadBytes(Span<byte> destination)
+    {
+        lock (_streamGate)
+        {
+            if (_stream is null)
+            {
+                return 0;
+            }
+
+            try
+            {
+                int read = _stream.Read(destination);
+                if (read == 0)
+                {
+                    CloseStreamUnlocked();
+                }
+
+                return read;
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                CloseStreamUnlocked();
+                return 0;
             }
         }
+    }
 
-        _status = 404;
-        _length = 0;
+    internal void CloseStream()
+    {
+        lock (_streamGate)
+        {
+            CloseStreamUnlocked();
+        }
+    }
+
+    private void CloseStreamUnlocked()
+    {
+        Stream? stream = _stream;
+        _stream = null;
+        try
+        {
+            stream?.Dispose();
+        }
+        finally
+        {
+            if (_backdropLeased)
+            {
+                _backdropLeased = false;
+                _backdrop?.ReleaseLease();
+            }
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void GetResponseHeaders(cef_resource_handler_t* self, cef_response_t* response, long* responseLength, cef_string_t* redirectUrl)
     {
-        FileResourceHandler handler = Of<FileResourceHandler>(self);
-        response->set_status(response, handler._status);
-        using (var statusText = new ScopedCefString(handler._status == 200 ? "OK" : "Not Found"))
+        try
         {
-            response->set_status_text(response, statusText.Pointer);
-        }
+            FileResourceHandler handler = Of<FileResourceHandler>(self);
+            response->set_status(response, handler._status);
+            using (var statusText = new ScopedCefString(handler._status == 200 ? "OK" : "Not Found"))
+            {
+                response->set_status_text(response, statusText.Pointer);
+            }
 
-        string mime = handler._backdrop is not null
-            ? "application/octet-stream"
-            : handler._path is null ? "text/plain" : PageFiles.GetMimeType(handler._path);
-        using (var mimeType = new ScopedCefString(mime))
+            string mime = handler._backdrop is not null
+                ? "application/octet-stream"
+                : handler._path is null ? "text/plain" : PageFiles.GetMimeType(handler._path);
+            using (var mimeType = new ScopedCefString(mime))
+            {
+                response->set_mime_type(response, mimeType.Pointer);
+            }
+
+            Header(response, "Content-Security-Policy", ContentSecurityPolicy);
+            Header(response, "Cache-Control", "no-store");
+            Header(response, "X-Content-Type-Options", "nosniff");
+            *responseLength = handler._length;
+        }
+        catch (Exception ex)
         {
-            response->set_mime_type(response, mimeType.Pointer);
+            WorkerLog.Error("CEF FileResourceHandler.GetResponseHeaders failed.", ex);
+            if (responseLength != null)
+            {
+                *responseLength = 0;
+            }
         }
-
-        Header(response, "Content-Security-Policy", ContentSecurityPolicy);
-        Header(response, "Cache-Control", "no-store");
-        Header(response, "X-Content-Type-Options", "nosniff");
-        *responseLength = handler._length;
-        CefObjects.Release(response);
+        finally
+        {
+            CefObjects.Release(response);
+        }
     }
 
     private static void Header(cef_response_t* response, string name, string value)
@@ -327,27 +433,24 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         {
             FileResourceHandler handler = Of<FileResourceHandler>(self);
             *bytesRead = 0;
-            if (handler._stream is null)
+            if (bytesToRead <= 0)
             {
                 return 0;
             }
 
-            try
+            int read = handler.ReadBytes(new Span<byte>(dataOut, bytesToRead));
+            *bytesRead = read;
+            return read > 0 ? 1 : 0;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF FileResourceHandler.Read failed.", ex);
+            if (bytesRead != null)
             {
-                int read = handler._stream.Read(new Span<byte>(dataOut, bytesToRead));
-                *bytesRead = read;
-                if (read == 0)
-                {
-                    handler._stream.Dispose();
-                    handler._stream = null;
-                }
+                *bytesRead = 0;
+            }
 
-                return read > 0 ? 1 : 0;
-            }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
-            {
-                return 0;
-            }
+            return 0;
         }
         finally
         {
@@ -359,8 +462,13 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Cancel(cef_resource_handler_t* self)
     {
-        FileResourceHandler handler = Of<FileResourceHandler>(self);
-        handler._stream?.Dispose();
-        handler._stream = null;
+        try
+        {
+            Of<FileResourceHandler>(self).CloseStream();
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF FileResourceHandler.Cancel failed.", ex);
+        }
     }
 }

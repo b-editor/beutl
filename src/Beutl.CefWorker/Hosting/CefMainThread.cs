@@ -172,16 +172,22 @@ internal sealed class CefMainThread : SynchronizationContext
         return new BusyScope(this);
     }
 
-    internal readonly struct BusyScope(CefMainThread owner) : IDisposable
+    internal readonly struct BusyScope(CefMainThread? owner) : IDisposable
     {
-        public void Dispose() => Interlocked.Decrement(ref owner.BusyCount);
+        public void Dispose()
+        {
+            if (owner is not null)
+            {
+                Interlocked.Decrement(ref owner.BusyCount);
+            }
+        }
     }
 }
 
 internal static class CefMainThreadExtensions
 {
     /// <summary>Runs <paramref name="work"/> on the CEF thread, and completes with its result.</summary>
-    public static Task<T> InvokeAsync<T>(this CefMainThread thread, Func<Task<T>> work)
+    public static Task<T> InvokeAsync<T>(this SynchronizationContext thread, Func<Task<T>> work)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         thread.Post(_ =>

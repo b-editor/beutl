@@ -87,31 +87,67 @@ internal sealed unsafe class PageClient : CefHandler<cef_client_t>
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_render_handler_t* GetRenderHandler(cef_client_t* self) => Of<PageClient>(self)._render.Share();
+    private static cef_render_handler_t* GetRenderHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._render.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetRenderHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_life_span_handler_t* GetLifeSpanHandler(cef_client_t* self) => Of<PageClient>(self)._lifeSpan.Share();
+    private static cef_life_span_handler_t* GetLifeSpanHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._lifeSpan.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetLifeSpanHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_load_handler_t* GetLoadHandler(cef_client_t* self) => Of<PageClient>(self)._load.Share();
+    private static cef_load_handler_t* GetLoadHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._load.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetLoadHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_display_handler_t* GetDisplayHandler(cef_client_t* self) => Of<PageClient>(self)._display.Share();
+    private static cef_display_handler_t* GetDisplayHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._display.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetDisplayHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_request_handler_t* GetRequestHandler(cef_client_t* self) => Of<PageClient>(self)._request.Share();
+    private static cef_request_handler_t* GetRequestHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._request.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetRequestHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_permission_handler_t* GetPermissionHandler(cef_client_t* self) => Of<PageClient>(self)._permission.Share();
+    private static cef_permission_handler_t* GetPermissionHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._permission.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetPermissionHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_jsdialog_handler_t* GetJsDialogHandler(cef_client_t* self) => Of<PageClient>(self)._jsDialog.Share();
+    private static cef_jsdialog_handler_t* GetJsDialogHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._jsDialog.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetJsDialogHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_download_handler_t* GetDownloadHandler(cef_client_t* self) => Of<PageClient>(self)._download.Share();
+    private static cef_download_handler_t* GetDownloadHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._download.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetDownloadHandler failed.", ex); return null; }
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static cef_context_menu_handler_t* GetContextMenuHandler(cef_client_t* self) => Of<PageClient>(self)._contextMenu.Share();
+    private static cef_context_menu_handler_t* GetContextMenuHandler(cef_client_t* self)
+    {
+        try { return Of<PageClient>(self)._contextMenu.Share(); }
+        catch (Exception ex) { WorkerLog.Error("CEF PageClient.GetContextMenuHandler failed.", ex); return null; }
+    }
 }
 
 internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
@@ -138,40 +174,83 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int GetRootScreenRect(cef_render_handler_t* self, cef_browser_t* browser, cef_rect_t* rect)
     {
-        *rect = Of<RenderHandler>(self)._events.ViewRect;
-        CefObjects.Release(browser);
-        return 1;
+        try
+        {
+            *rect = Of<RenderHandler>(self)._events.ViewRect;
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RenderHandler.GetRootScreenRect failed.", ex);
+            return 0;
+        }
+        finally
+        {
+            CefObjects.Release(browser);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void GetViewRect(cef_render_handler_t* self, cef_browser_t* browser, cef_rect_t* rect)
     {
-        *rect = Of<RenderHandler>(self)._events.ViewRect;
-        CefObjects.Release(browser);
+        try
+        {
+            *rect = Of<RenderHandler>(self)._events.ViewRect;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RenderHandler.GetViewRect failed.", ex);
+        }
+        finally
+        {
+            CefObjects.Release(browser);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int GetScreenPoint(cef_render_handler_t* self, cef_browser_t* browser, int viewX, int viewY, int* screenX, int* screenY)
     {
-        *screenX = viewX;
-        *screenY = viewY;
-        CefObjects.Release(browser);
-        return 1;
+        try
+        {
+            *screenX = viewX;
+            *screenY = viewY;
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RenderHandler.GetScreenPoint failed.", ex);
+            return 0;
+        }
+        finally
+        {
+            CefObjects.Release(browser);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int GetScreenInfo(cef_render_handler_t* self, cef_browser_t* browser, cef_screen_info_t* info)
     {
-        IPageEvents events = Of<RenderHandler>(self)._events;
-        cef_rect_t rect = events.ViewRect;
-        info->device_scale_factor = events.DeviceScaleFactor;
-        info->depth = 24;
-        info->depth_per_component = 8;
-        info->is_monochrome = 0;
-        info->rect = rect;
-        info->available_rect = rect;
-        CefObjects.Release(browser);
-        return 1;
+        try
+        {
+            IPageEvents events = Of<RenderHandler>(self)._events;
+            cef_rect_t rect = events.ViewRect;
+            info->device_scale_factor = events.DeviceScaleFactor;
+            info->depth = 24;
+            info->depth_per_component = 8;
+            info->is_monochrome = 0;
+            info->rect = rect;
+            info->available_rect = rect;
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RenderHandler.GetScreenInfo failed.", ex);
+            return 0;
+        }
+        finally
+        {
+            CefObjects.Release(browser);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -185,6 +264,10 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
             {
                 Of<RenderHandler>(self)._events.OnPaint(buffer, width, height);
             }
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RenderHandler.OnPaint failed.", ex);
         }
         finally
         {
@@ -202,6 +285,10 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
             {
                 Of<RenderHandler>(self)._events.OnAcceleratedPaint(info);
             }
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RenderHandler.OnAcceleratedPaint failed.", ex);
         }
         finally
         {
@@ -239,6 +326,11 @@ internal sealed unsafe class LifeSpanHandler : CefHandler<cef_life_span_handler_
             Of<LifeSpanHandler>(self)._events.OnBlockedRequest(CefObjects.ToManaged(targetUrl));
             return 1;
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF LifeSpanHandler.OnBeforePopup failed.", ex);
+            return 1;
+        }
         finally
         {
             CefObjects.Release(frame);
@@ -252,6 +344,10 @@ internal sealed unsafe class LifeSpanHandler : CefHandler<cef_life_span_handler_
         try
         {
             Of<LifeSpanHandler>(self)._events.OnAfterCreated();
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF LifeSpanHandler.OnAfterCreated failed.", ex);
         }
         finally
         {
@@ -272,6 +368,10 @@ internal sealed unsafe class LifeSpanHandler : CefHandler<cef_life_span_handler_
         try
         {
             Of<LifeSpanHandler>(self)._events.OnBeforeClose();
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF LifeSpanHandler.OnBeforeClose failed.", ex);
         }
         finally
         {
@@ -303,6 +403,10 @@ internal sealed unsafe class LoadHandler : CefHandler<cef_load_handler_t>
         {
             Of<LoadHandler>(self)._events.OnLoadingStateChange(isLoading != 0);
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF LoadHandler.OnLoadingStateChange failed.", ex);
+        }
         finally
         {
             CefObjects.Release(browser);
@@ -317,6 +421,10 @@ internal sealed unsafe class LoadHandler : CefHandler<cef_load_handler_t>
         {
             Of<LoadHandler>(self)._events.OnLoadError(
                 frame->is_main(frame) != 0, errorCode, CefObjects.ToManaged(errorText), CefObjects.ToManaged(failedUrl));
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF LoadHandler.OnLoadError failed.", ex);
         }
         finally
         {
@@ -348,6 +456,11 @@ internal sealed unsafe class DisplayHandler : CefHandler<cef_display_handler_t>
         try
         {
             Of<DisplayHandler>(self)._events.OnConsoleMessage(level, CefObjects.ToManaged(message), CefObjects.ToManaged(source), line);
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF DisplayHandler.OnConsoleMessage failed.", ex);
             return 1;
         }
         finally
@@ -401,6 +514,11 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
             handler._events.OnBlockedRequest(url);
             return 1;
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RequestHandler.OnBeforeBrowse failed.", ex);
+            return 1;
+        }
         finally
         {
             CefObjects.Release(request);
@@ -418,6 +536,11 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
             Of<RequestHandler>(self)._events.OnBlockedRequest(CefObjects.ToManaged(targetUrl));
             return 1;
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RequestHandler.OnOpenUrlFromTab failed.", ex);
+            return 1;
+        }
         finally
         {
             CefObjects.Release(frame);
@@ -433,6 +556,11 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
         try
         {
             return Of<RequestHandler>(self)._resources.Share();
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RequestHandler.GetResourceRequestHandler failed.", ex);
+            return null;
         }
         finally
         {
@@ -452,6 +580,11 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
             callback->terminate(callback);
             return 1;
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RequestHandler.OnRenderProcessUnresponsive failed.", ex);
+            return 1;
+        }
         finally
         {
             CefObjects.Release(callback);
@@ -466,6 +599,10 @@ internal sealed unsafe class RequestHandler : CefHandler<cef_request_handler_t>
         try
         {
             Of<RequestHandler>(self)._events.OnRenderProcessTerminated(status, errorCode, CefObjects.ToManaged(errorString));
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF RequestHandler.OnRenderProcessTerminated failed.", ex);
         }
         finally
         {
@@ -508,6 +645,11 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             events.OnBlockedRequest(url);
             return ReturnCancel;
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF PageResourceRequestHandler.OnBeforeResourceLoad failed.", ex);
+            return ReturnCancel;
+        }
         finally
         {
             CefObjects.Release(callback);
@@ -544,6 +686,11 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             // The handler lives as long as CEF keeps its reference; the one it started with is handed over.
             cef_resource_handler_t* native = handler.Native;
             return native;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF PageResourceRequestHandler.GetResourceHandler failed.", ex);
+            return null;
         }
         finally
         {
@@ -599,6 +746,11 @@ internal sealed unsafe class PermissionHandler : CefHandler<cef_permission_handl
             callback->cancel(callback);
             return 1;
         }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF PermissionHandler.OnRequestMediaAccessPermission failed.", ex);
+            return 1;
+        }
         finally
         {
             CefObjects.Release(callback);
@@ -615,6 +767,11 @@ internal sealed unsafe class PermissionHandler : CefHandler<cef_permission_handl
         try
         {
             callback->cont(callback, ResultDeny);
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF PermissionHandler.OnShowPermissionPrompt failed.", ex);
             return 1;
         }
         finally
@@ -711,8 +868,18 @@ internal sealed unsafe class DevToolsObserver : CefHandler<cef_dev_tools_message
     {
         try
         {
+            if (message == null || messageSize > int.MaxValue)
+            {
+                return 0;
+            }
+
             Of<DevToolsObserver>(self)._events.OnDevToolsMessage(new ReadOnlySpan<byte>(message, (int)messageSize));
             return 1;
+        }
+        catch (Exception ex)
+        {
+            WorkerLog.Error("CEF DevToolsObserver.OnDevToolsMessage failed.", ex);
+            return 0;
         }
         finally
         {
