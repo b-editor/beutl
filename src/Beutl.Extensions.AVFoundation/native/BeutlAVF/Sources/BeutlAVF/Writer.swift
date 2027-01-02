@@ -71,6 +71,13 @@ final class Writer {
         guard started else { throw BeutlAVFError.writerFailed("Writer not started.") }
         guard let adaptor = videoAdaptor else { throw BeutlAVFError.writerFailed("Video input not configured.") }
 
+        let bytesPerPixel = videoIsHdr ? 8 : 4
+        _ = try PixelConvert.validateSourceBuffer(
+            width: width,
+            height: height,
+            bytesPerPixel: bytesPerPixel,
+            srcRowBytes: rowBytes)
+
         // The adaptor's pool becomes available after startSession; reusing buffers from it
         // avoids allocating a fresh CVPixelBuffer per frame (which for 4K is ~35 MB/frame
         // for BGRA and ~70 MB/frame for Rgba16161616).
@@ -83,9 +90,15 @@ final class Writer {
             guard status == kCVReturnSuccess, let buffer = pb else {
                 throw BeutlAVFError.writerFailed("CVPixelBufferPoolCreatePixelBuffer failed: \(status)")
             }
-            // Both BGRA and RGBA16LE ultimately go in via row-wise memcpy; the helper
-            // picks the right copy size based on the destination pixel buffer's bytes-per-row.
-            try PixelConvert.copyBGRAIntoPixelBuffer(source: bgra, srcRowBytes: rowBytes, into: buffer)
+            // Both BGRA and RGBA16LE ultimately go in via row-wise memcpy; the helper validates
+            // dimensions and rowBytes against the pooled pixel buffer before copying.
+            try PixelConvert.copyBGRAIntoPixelBuffer(
+                source: bgra,
+                width: width,
+                height: height,
+                srcRowBytes: rowBytes,
+                bytesPerPixel: bytesPerPixel,
+                into: buffer)
             pixelBuffer = buffer
         } else if videoIsHdr {
             pixelBuffer = try PixelConvert.makeCVPixelBufferRGBA16LE(

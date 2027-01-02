@@ -8,6 +8,7 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
+using Beutl.Threading;
 
 using Microsoft.Extensions.Logging;
 
@@ -31,6 +32,7 @@ public class MFReader : MediaReader
 {
     private readonly ILogger _logger = Log.CreateLogger<MFReader>();
     private readonly string _file;
+    private readonly Dispatcher? _dispatcher;
 
     private readonly IMediaFoundationVideoDecoder? _decoder;
     private readonly VideoStreamInfo? _videoInfo;
@@ -40,9 +42,14 @@ public class MFReader : MediaReader
     private readonly MediaFoundationReader? _audioReader;
     private readonly WaveFormat? _waveFormat;
     private readonly ISampleProvider? _provider;
+    private int _disposed;
+    private int _resourcesDisposed;
+
+    // Test hook invoked right before explicit disposal waits on the dispatcher.
+    internal Action? OnDisposeWaitingForDispatcher { get; set; }
 
     public MFReader(string file, MediaOptions options, MFDecodingExtension extension)
-        : this(file, options, extension, CreateVideoDecoder, CreateAudioReader)
+        : this(file, options, extension, CreateVideoDecoder, CreateAudioReader, dispatcher: MFThread.Dispatcher)
     {
     }
 
@@ -52,13 +59,15 @@ public class MFReader : MediaReader
         MFDecodingExtension extension,
         Func<string, MFDecodingExtension, IMediaFoundationVideoDecoder> createVideoDecoder,
         Func<string, MediaFoundationReaderSettings, MediaFoundationReader> createAudioReader,
-        Func<string, bool>? hasAudioStream = null)
+        Func<string, bool>? hasAudioStream = null,
+        Dispatcher? dispatcher = null)
     {
         ArgumentNullException.ThrowIfNull(createVideoDecoder);
         ArgumentNullException.ThrowIfNull(createAudioReader);
         hasAudioStream ??= MFStreamProbe.HasAudioStream;
 
         _file = file;
+        _dispatcher = dispatcher ?? (OperatingSystem.IsWindows() ? MFThread.Dispatcher : null);
         try
         {
             if (options.StreamsToLoad.HasFlag(MediaMode.Video))
@@ -172,24 +181,25 @@ public class MFReader : MediaReader
     public override bool HasAudio { get; }
 
     [MemberNotNullWhen(true, nameof(_decoder))]
-    private bool CanReadVideo() => HasVideo && _decoder != null && !IsDisposed;
+    private bool CanReadVideo() => HasVideo && _decoder != null && !IsDisposed && Volatile.Read(ref _disposed) == 0;
 
     [MemberNotNullWhen(true, nameof(_audioReader), nameof(_waveFormat), nameof(_provider))]
-    private bool CanReadAudio() => !IsDisposed && _audioReader != null && _waveFormat != null && _provider != null;
+    private bool CanReadAudio() => !IsDisposed && Volatile.Read(ref _disposed) == 0 && _audioReader != null && _waveFormat != null && _provider != null;
 
     public override unsafe bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
     {
-        if (MFThread.Dispatcher.CheckAccess())
+        Dispatcher? dispatcher = _dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
         {
             return ReadVideoCore(frame, out image);
         }
         else
         {
             image = null;
-            if (!CanReadVideo())
+            if (!CanReadVideo() || dispatcher.HasShutdownStarted)
                 return false;
 
-            (bool result, Ref<Bitmap>? image1) = MFThread.Dispatcher.Invoke(() =>
+            (bool result, Ref<Bitmap>? image1) = dispatcher.Invoke(() =>
             {
                 bool ret = ReadVideoCore(frame, out Ref<Bitmap>? image1);
                 return (ret, image1);
@@ -254,17 +264,18 @@ public class MFReader : MediaReader
 
     public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
     {
-        if (MFThread.Dispatcher.CheckAccess())
+        Dispatcher? dispatcher = _dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
         {
             return ReadAudioCore(start, length, out sound);
         }
         else
         {
             sound = null;
-            if (!CanReadAudio())
+            if (!CanReadAudio() || dispatcher.HasShutdownStarted)
                 return false;
 
-            (bool result, AudioBuffer? sound1) = MFThread.Dispatcher.Invoke(() =>
+            (bool result, AudioBuffer? sound1) = dispatcher.Invoke(() =>
             {
                 bool ret = ReadAudioCore(start, length, out AudioBuffer? sound1);
                 return (ret, sound1);
@@ -306,6 +317,174 @@ public class MFReader : MediaReader
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        if (_decoder is null && _audioReader is null)
+        {
+            Volatile.Write(ref _resourcesDisposed, 1);
+            return;
+        }
+
+        Dispatcher? dispatcher = _dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            DisposeResources();
+            return;
+        }
+
+        if (!disposing)
+        {
+            // Never block the GC finalizer thread waiting on MFThread.
+            DispatchFinalizerDisposal(dispatcher);
+            return;
+        }
+
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        {
+            DisposeResources();
+            return;
+        }
+
+        if (dispatcher.HasShutdownStarted)
+        {
+            OnDisposeWaitingForDispatcher?.Invoke();
+            WaitForDispatcherShutdown(dispatcher);
+            DisposeResources();
+            return;
+        }
+
+        using var shutdownCts = new CancellationTokenSource();
+        EventHandler onShutdown = (_, _) =>
+        {
+            try
+            {
+                shutdownCts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        };
+        dispatcher.ShutdownStarted += onShutdown;
+        try
+        {
+            if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+            {
+                OnDisposeWaitingForDispatcher?.Invoke();
+                WaitForDispatcherShutdown(dispatcher);
+                DisposeResources();
+                return;
+            }
+
+            OnDisposeWaitingForDispatcher?.Invoke();
+            dispatcher.Invoke(DisposeResources, ct: shutdownCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // MFThread began shutting down before the queued disposal completed.
+            // Wait for any in-flight dispatcher operation to finish before disposing off-thread.
+            WaitForDispatcherShutdown(dispatcher);
+            DisposeResources();
+        }
+        catch (AggregateException ex) when (ex.InnerExceptions.All(static inner => inner is OperationCanceledException))
+        {
+            WaitForDispatcherShutdown(dispatcher);
+            DisposeResources();
+        }
+        finally
+        {
+            dispatcher.ShutdownStarted -= onShutdown;
+        }
+    }
+
+    private void DispatchFinalizerDisposal(Dispatcher dispatcher)
+    {
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        {
+            DisposeResources();
+            return;
+        }
+
+        EventHandler? shutdownHandler = null;
+        void RunOnce()
+        {
+            EventHandler? handler = Interlocked.Exchange(ref shutdownHandler, null);
+            if (handler is not null)
+            {
+                dispatcher.ShutdownFinished -= handler;
+            }
+
+            DisposeResources();
+        }
+
+        EventHandler handler = (_, _) => RunOnce();
+        Volatile.Write(ref shutdownHandler, handler);
+        dispatcher.ShutdownFinished += handler;
+
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+        {
+            RunOnce();
+            return;
+        }
+
+        if (dispatcher.HasShutdownStarted)
+        {
+            // An operation may still be running on the dispatcher thread; let ShutdownFinished
+            // run cleanup once it exits instead of blocking the finalizer thread or racing.
+            return;
+        }
+
+        try
+        {
+            dispatcher.Dispatch(RunOnce, ct: CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not dispatch finalizer-driven Media Foundation resource cleanup.");
+            if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+            {
+                RunOnce();
+            }
+        }
+    }
+
+    private static void WaitForDispatcherShutdown(Dispatcher dispatcher)
+    {
+        if (dispatcher.HasShutdownFinished || !dispatcher.Thread.IsAlive)
+            return;
+
+        using var shutdownFinished = new ManualResetEventSlim(false);
+        EventHandler onShutdownFinished = (_, _) =>
+        {
+            try
+            {
+                shutdownFinished.Set();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        };
+
+        dispatcher.ShutdownFinished += onShutdownFinished;
+        try
+        {
+            while (!dispatcher.HasShutdownFinished && dispatcher.Thread.IsAlive)
+            {
+                if (shutdownFinished.Wait(TimeSpan.FromMilliseconds(50)))
+                    break;
+            }
+        }
+        finally
+        {
+            dispatcher.ShutdownFinished -= onShutdownFinished;
+        }
+    }
+
+    private void DisposeResources()
+    {
+        if (Interlocked.Exchange(ref _resourcesDisposed, 1) != 0)
+            return;
 
         // Release each resource independently and never throw: a failure disposing one
         // must not leak the other, and this also runs from the constructor's

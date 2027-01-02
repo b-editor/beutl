@@ -5,16 +5,110 @@ import CoreVideo
 import Foundation
 
 enum PixelConvert {
+    static func validateDestinationBuffer(
+        width: Int,
+        height: Int,
+        bytesPerPixel: Int,
+        destCapacityBytes: Int,
+        destRowBytes: Int
+    ) throws -> Int {
+        guard width > 0, height > 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "Pixel buffer dimensions must be positive (width=\(width), height=\(height)).")
+        }
+        guard bytesPerPixel > 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "bytesPerPixel must be positive (actual=\(bytesPerPixel)).")
+        }
+        guard destRowBytes > 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "destRowBytes must be positive (actual=\(destRowBytes)).")
+        }
+        guard destCapacityBytes >= 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "destCapacityBytes must be non-negative (actual=\(destCapacityBytes)).")
+        }
+
+        let (minRowBytes, rowOverflow) = width.multipliedReportingOverflow(by: bytesPerPixel)
+        guard !rowOverflow else {
+            throw BeutlAVFError.invalidArgument(
+                "Row byte size overflow (width=\(width), bytesPerPixel=\(bytesPerPixel)).")
+        }
+        guard destRowBytes >= minRowBytes else {
+            throw BeutlAVFError.bufferTooSmall(required: minRowBytes, actual: destRowBytes)
+        }
+
+        let (requiredBytes, totalOverflow) = destRowBytes.multipliedReportingOverflow(by: height)
+        guard !totalOverflow else {
+            throw BeutlAVFError.invalidArgument(
+                "Destination capacity overflow (destRowBytes=\(destRowBytes), height=\(height)).")
+        }
+        guard destCapacityBytes >= requiredBytes else {
+            throw BeutlAVFError.bufferTooSmall(required: requiredBytes, actual: destCapacityBytes)
+        }
+
+        return minRowBytes
+    }
+
+    static func validateSourceBuffer(
+        width: Int,
+        height: Int,
+        bytesPerPixel: Int,
+        srcRowBytes: Int
+    ) throws -> Int {
+        guard width > 0, height > 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "Frame dimensions must be positive (width=\(width), height=\(height)).")
+        }
+        guard bytesPerPixel > 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "bytesPerPixel must be positive (actual=\(bytesPerPixel)).")
+        }
+        guard srcRowBytes > 0 else {
+            throw BeutlAVFError.invalidArgument(
+                "srcRowBytes must be positive (actual=\(srcRowBytes)).")
+        }
+
+        let (minRowBytes, rowOverflow) = width.multipliedReportingOverflow(by: bytesPerPixel)
+        guard !rowOverflow else {
+            throw BeutlAVFError.invalidArgument(
+                "Row byte size overflow (width=\(width), bytesPerPixel=\(bytesPerPixel)).")
+        }
+        guard srcRowBytes >= minRowBytes else {
+            throw BeutlAVFError.invalidArgument(
+                "Source rowBytes (\(srcRowBytes)) is smaller than minimum row size (\(minRowBytes)).")
+        }
+
+        let (_, totalOverflow) = srcRowBytes.multipliedReportingOverflow(by: height)
+        guard !totalOverflow else {
+            throw BeutlAVFError.invalidArgument(
+                "Source buffer size overflow (srcRowBytes=\(srcRowBytes), height=\(height)).")
+        }
+
+        return minRowBytes
+    }
+
     // Scales four-channel pixels of 4 bytes (8 bits a channel) or 8 bytes (16 bits a channel).
     static func scale(
         src: UnsafeMutableRawPointer, width: Int, height: Int, srcRowBytes: Int,
         dst: UnsafeMutableRawPointer, dstWidth: Int, dstHeight: Int, dstRowBytes: Int,
         dstCapacityBytes: Int, bytesPerPixel: Int
     ) throws {
-        let requiredBytes = max(dstRowBytes, dstWidth * bytesPerPixel) * dstHeight
-        guard dstCapacityBytes >= requiredBytes else {
-            throw BeutlAVFError.bufferTooSmall(required: requiredBytes, actual: dstCapacityBytes)
+        guard bytesPerPixel == 4 || bytesPerPixel == 8 else {
+            throw BeutlAVFError.invalidArgument(
+                "Unsupported bytesPerPixel for scaling: \(bytesPerPixel).")
         }
+        _ = try validateSourceBuffer(
+            width: width,
+            height: height,
+            bytesPerPixel: bytesPerPixel,
+            srcRowBytes: srcRowBytes)
+        _ = try validateDestinationBuffer(
+            width: dstWidth,
+            height: dstHeight,
+            bytesPerPixel: bytesPerPixel,
+            destCapacityBytes: dstCapacityBytes,
+            destRowBytes: dstRowBytes)
         var srcBuffer = vImage_Buffer(
             data: src, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: srcRowBytes)
         var dstBuffer = vImage_Buffer(
@@ -39,11 +133,12 @@ enum PixelConvert {
     ) throws {
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
-        let requiredBytes = destRowBytes * height
-
-        guard destCapacityBytes >= requiredBytes else {
-            throw BeutlAVFError.bufferTooSmall(required: requiredBytes, actual: destCapacityBytes)
-        }
+        let minRowBytes = try validateDestinationBuffer(
+            width: width,
+            height: height,
+            bytesPerPixel: 4,
+            destCapacityBytes: destCapacityBytes,
+            destRowBytes: destRowBytes)
 
         let lockResult = CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
         guard lockResult == kCVReturnSuccess else {
@@ -59,6 +154,11 @@ enum PixelConvert {
         // vImagePermuteChannels_ARGB8888 does this with SIMD + multithreading and handles
         // padded rows natively, so the same call covers both the tight and padded paths.
         if let srcPtr = srcPtr, pixelFormat == kCVPixelFormatType_32ARGB {
+            let (_, srcOverflow) = srcRowBytes.multipliedReportingOverflow(by: height)
+            guard srcRowBytes >= minRowBytes, !srcOverflow else {
+                throw BeutlAVFError.readerFailed(
+                    "CVPixelBuffer bytesPerRow (\(srcRowBytes)) is invalid for \(width)x\(height) BGRA8888.")
+            }
             swizzleARGBtoBGRA(
                 src: srcPtr, dst: destBuffer,
                 width: width, height: height,
@@ -86,10 +186,12 @@ enum PixelConvert {
     ) throws {
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
-        let requiredBytes = destRowBytes * height
-        guard destCapacityBytes >= requiredBytes else {
-            throw BeutlAVFError.bufferTooSmall(required: requiredBytes, actual: destCapacityBytes)
-        }
+        let minRowBytes = try validateDestinationBuffer(
+            width: width,
+            height: height,
+            bytesPerPixel: 8,
+            destCapacityBytes: destCapacityBytes,
+            destRowBytes: destRowBytes)
 
         let lockResult = CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
         guard lockResult == kCVReturnSuccess else {
@@ -102,17 +204,26 @@ enum PixelConvert {
             throw BeutlAVFError.readerFailed("CVPixelBufferGetBaseAddress returned nil.")
         }
         let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
-        let rowBytesToCopy = min(srcRowBytes, destRowBytes)
 
         switch format {
         case kCVPixelFormatType_64RGBALE:
+            let (_, srcOverflow) = srcRowBytes.multipliedReportingOverflow(by: height)
+            guard srcRowBytes >= minRowBytes, !srcOverflow else {
+                throw BeutlAVFError.readerFailed(
+                    "CVPixelBuffer bytesPerRow (\(srcRowBytes)) is invalid for \(width)x\(height) RGBA16.")
+            }
             // Same layout as Bgra / Rgba16161616 in SkiaSharp: R, G, B, A, each 2-byte LE.
             for row in 0..<height {
                 memcpy(destBuffer.advanced(by: row * destRowBytes),
                        srcPtr.advanced(by: row * srcRowBytes),
-                       rowBytesToCopy)
+                       minRowBytes)
             }
         case kCVPixelFormatType_64ARGB:
+            let (_, srcOverflow) = srcRowBytes.multipliedReportingOverflow(by: height)
+            guard srcRowBytes >= minRowBytes, !srcOverflow else {
+                throw BeutlAVFError.readerFailed(
+                    "CVPixelBuffer bytesPerRow (\(srcRowBytes)) is invalid for \(width)x\(height) RGBA16.")
+            }
             // 16-bit integer ARGB, big-endian. We need little-endian RGBA with the channels
             // in R, G, B, A order. That's a 16-bit channel permute + endian swap, which
             // vImagePermuteChannels_ARGB16U + vImageByteSwap_Planar16U give us.
@@ -128,35 +239,54 @@ enum PixelConvert {
         }
     }
 
-    // Copy a BGRA8888 source into an existing CVPixelBuffer (CV32BGRA), reusing a buffer
+    // Copy a packed pixel source into an existing CVPixelBuffer (CV32BGRA or CV64RGBALE), reusing a buffer
     // obtained from an AVAssetWriterInputPixelBufferAdaptor.pixelBufferPool when available.
     static func copyBGRAIntoPixelBuffer(
         source: UnsafeRawPointer,
+        width: Int,
+        height: Int,
         srcRowBytes: Int,
+        bytesPerPixel: Int,
         into pixelBuffer: CVPixelBuffer
     ) throws {
+        let minRowBytes = try validateSourceBuffer(
+            width: width,
+            height: height,
+            bytesPerPixel: bytesPerPixel,
+            srcRowBytes: srcRowBytes)
+
+        let pbWidth = CVPixelBufferGetWidth(pixelBuffer)
+        let pbHeight = CVPixelBufferGetHeight(pixelBuffer)
+        guard width == pbWidth, height == pbHeight else {
+            throw BeutlAVFError.invalidArgument(
+                "Frame dimensions (\(width)x\(height)) do not match pixel buffer dimensions (\(pbWidth)x\(pbHeight)).")
+        }
+
         let lockResult = CVPixelBufferLockBaseAddress(pixelBuffer, [])
         guard lockResult == kCVReturnSuccess else {
             throw BeutlAVFError.writerFailed("CVPixelBufferLockBaseAddress failed: \(lockResult)")
         }
         defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
 
-        let height = CVPixelBufferGetHeight(pixelBuffer)
         let dstRowBytes = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let (dstTotalBytes, dstOverflow) = dstRowBytes.multipliedReportingOverflow(by: height)
+        guard dstRowBytes >= minRowBytes, !dstOverflow else {
+            throw BeutlAVFError.writerFailed(
+                "CVPixelBuffer bytesPerRow (\(dstRowBytes)) is invalid for \(width)x\(height) (minRowBytes=\(minRowBytes)).")
+        }
         guard let dstBase = CVPixelBufferGetBaseAddress(pixelBuffer) else {
             throw BeutlAVFError.writerFailed("CVPixelBufferGetBaseAddress returned nil")
         }
 
         if srcRowBytes == dstRowBytes {
-            memcpy(dstBase, source, dstRowBytes * height)
+            memcpy(dstBase, source, dstTotalBytes)
             return
         }
 
-        let copyBytes = min(srcRowBytes, dstRowBytes)
         for row in 0..<height {
             memcpy(dstBase.advanced(by: row * dstRowBytes),
                    source.advanced(by: row * srcRowBytes),
-                   copyBytes)
+                   minRowBytes)
         }
     }
 
@@ -170,6 +300,7 @@ enum PixelConvert {
     ) throws -> CVPixelBuffer {
         return try makeCVPixelBuffer(
             pixelFormat: kCVPixelFormatType_32BGRA,
+            bytesPerPixel: 4,
             source: source, width: width, height: height, srcRowBytes: srcRowBytes)
     }
 
@@ -182,16 +313,24 @@ enum PixelConvert {
     ) throws -> CVPixelBuffer {
         return try makeCVPixelBuffer(
             pixelFormat: kCVPixelFormatType_64RGBALE,
+            bytesPerPixel: 8,
             source: source, width: width, height: height, srcRowBytes: srcRowBytes)
     }
 
     private static func makeCVPixelBuffer(
         pixelFormat: OSType,
+        bytesPerPixel: Int,
         source: UnsafeRawPointer,
         width: Int,
         height: Int,
         srcRowBytes: Int
     ) throws -> CVPixelBuffer {
+        _ = try validateSourceBuffer(
+            width: width,
+            height: height,
+            bytesPerPixel: bytesPerPixel,
+            srcRowBytes: srcRowBytes)
+
         let attrs: [CFString: Any] = [
             kCVPixelBufferPixelFormatTypeKey: pixelFormat,
             kCVPixelBufferWidthKey: width,
@@ -208,7 +347,13 @@ enum PixelConvert {
             throw BeutlAVFError.writerFailed("CVPixelBufferCreate failed: \(status)")
         }
 
-        try copyBGRAIntoPixelBuffer(source: source, srcRowBytes: srcRowBytes, into: pb)
+        try copyBGRAIntoPixelBuffer(
+            source: source,
+            width: width,
+            height: height,
+            srcRowBytes: srcRowBytes,
+            bytesPerPixel: bytesPerPixel,
+            into: pb)
         return pb
     }
 
