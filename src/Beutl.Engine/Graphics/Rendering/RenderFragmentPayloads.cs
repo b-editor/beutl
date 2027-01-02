@@ -89,6 +89,13 @@ internal sealed record FilterEffectSegmentRenderFragmentPayload(
     public bool HasCallbackFootprint => AnyCustom(static custom => custom.DeclaresSamplingBounds);
 
     /// <summary>
+    /// Whether every imperative effect callback in the segment declares where it reads, so that the segment does nothing but
+    /// produce its output and need not run when none of that is needed.
+    /// </summary>
+    public bool OnlyProducesOutput
+        => HasCallbackFootprint && !AnyCustom(static custom => !custom.DeclaresSamplingBounds);
+
+    /// <summary>
     /// Whether the segment can be handed only the part of each value a request needs past what Skia filters read: through
     /// a callback that declares where it reads, or a shader graph at its start that finds its source's pixels through
     /// frames.

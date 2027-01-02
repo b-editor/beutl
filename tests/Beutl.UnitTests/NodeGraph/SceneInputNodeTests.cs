@@ -290,6 +290,38 @@ public sealed class SceneInputNodeTests
     }
 
     [Test]
+    public void Exposing_a_value_for_another_scene_keeps_what_the_node_shows([Values] bool inGroup)
+    {
+        SceneNode node = AddSceneNode(CreateCard(out SceneInput width, out SceneInput height));
+        node.InputValues.Add(CreateValue(width, 33));
+        height.GetValueProperties()[0].SetPropertyAnimation(TestKeyFrames(0, 1, 100));
+        node.Time.Property!.SetValue(MediaTime.FromSeconds(0.5));
+        IDynamicPortNode inputs;
+        IList<INodeMember> exposed;
+        if (inGroup)
+        {
+            _graph.Nodes.Remove(node);
+            var group = new Beutl.NodeGraph.Nodes.Group.GroupNode();
+            _graph.Nodes.Add(group);
+            var boundary = new Beutl.NodeGraph.Nodes.Group.GroupInput();
+            group.Group.Value.Nodes.AddRange([boundary, node]);
+            (inputs, exposed) = (boundary, group.Items);
+        }
+        else
+        {
+            var layer = new LayerInputNode();
+            _graph.Nodes.Add(layer);
+            (inputs, exposed) = (layer, layer.Items);
+        }
+
+        foreach (ISceneInputPort port in InputPorts(node))
+            Assert.That(inputs.AddNodePort(port, out _), Is.True);
+
+        Assert.That(exposed[0].Property!.GetValue(), Is.EqualTo(33f), "A value of the node.");
+        Assert.That(exposed[1].Property!.GetValue(), Is.EqualTo(50f).Within(0.01), "The value of the scene at the moment shown.");
+    }
+
+    [Test]
     public void A_field_of_another_type_keeps_the_converted_value_of_a_deleted_input()
     {
         var node = new SceneNode();

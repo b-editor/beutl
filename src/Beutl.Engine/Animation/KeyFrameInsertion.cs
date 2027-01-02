@@ -8,6 +8,9 @@ internal static class KeyFrameInsertion
     // Maximum error as a fraction of the original movement for a single spline on each side.
     private const double MostOff = 0.01;
 
+    // Bounds the memory of the samples kept while fitting a rounded track.
+    private const int MostCachedFrames = 1 << 20;
+
     // Adds a keyframe to animation at keyTime, which is on its clock and has none on that frame. It has the value that the
     // animation makes there. Without an easing, or with the default one, it gets a spline, which has handles to change it by, and
     // the parts on both sides move as the whole did. What holds goes on to hold on both sides.
@@ -115,6 +118,11 @@ internal static class KeyFrameInsertion
         long duration = (next.KeyTime.Value - origin).Flicks;
         double[]? movement = ComponentAnimations.FindRise(animation, previous.Value!, next.Value!, origin);
         T value = animation.Interpolate(time)!;
+        // The original animation stays as it is until every part is fitted, so each frame is sampled once.
+        long firstFrame = origin.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
+        long frames = next.KeyTime.Value.ToFrame(rate, MidpointRounding.ToPositiveInfinity) - firstFrame + 1;
+        (MediaTime At, T Value)[]? samples = frames is > 0 and <= MostCachedFrames ? new (MediaTime, T)[frames] : null;
+        bool[]? sampled = samples is null ? null : new bool[frames];
         SplineEasing first = Fit(previous.KeyTime.Value, (T)previous.Value!, time, value, before);
         var requested = Add(time, value, first);
         SplineEasing last = Fit(time, value, next.KeyTime.Value, (T)next.Value!, after);
@@ -148,31 +156,14 @@ internal static class KeyFrameInsertion
             {
                 double[]? rise = null;
                 float step = 0.25f;
+                double span = (end - start).Flicks;
+                long count = right - left - 1;
+                long stride = count >= 256 ? count / 64 : 1;
                 for (int pass = 0; pass < 32; pass++)
                 {
-                    int first = 0, last = 0;
-                    for (long i = left + 1; i < right; i++)
-                    {
-                        MediaTime at = MediaTime.FromFrames(i, rate);
-                        float share = (float)((double)(at - start).Flicks / (end - start).Flicks);
-                        T actual = animation.InterpolateValues(candidate.Ease(share), from, to, start, end, at);
-                        T expected = animation.Interpolate(at)!;
-                        if (EqualityComparer<T>.Default.Equals(actual, expected)) continue;
-
-                        rise ??= ComponentAnimations.FindRise(from!, to!);
-                        if (rise is null || ComponentAnimations.FindRise(actual!, expected!) is not { } error) return null;
-                        int correction = 0;
-                        for (int channel = 0; channel < rise.Length; channel++)
-                        {
-                            if (error[channel] == 0) continue;
-                            int direction = Math.Sign(error[channel] * rise[channel]);
-                            if (direction == 0 || (correction != 0 && correction != direction)) return null;
-                            correction = direction;
-                        }
-                        if (correction == 0 || (last != first && correction == first)) return null;
-                        if (first == 0) first = correction;
-                        last = correction;
-                    }
+                    // A few frames in order can already show that no handles fix this part. Only all of them accept it.
+                    if (stride > 1 && !Scan(candidate, stride, out _, out _)) return null;
+                    if (!Scan(candidate, 1, out int first, out int last)) return null;
 
                     if (first == 0) return candidate;
 
@@ -183,7 +174,54 @@ internal static class KeyFrameInsertion
                     step *= 0.7f;
                 }
                 return null;
+
+                bool Scan(SplineEasing curve, long every, out int first, out int last)
+                {
+                    first = last = 0;
+                    for (long i = left + 1; i < right; i += every)
+                    {
+                        (MediaTime at, T expected) = Sample(i);
+                        float share = (float)((at - start).Flicks / span);
+                        T actual = animation.InterpolateValues(curve.Ease(share), from, to, start, end, at);
+                        if (EqualityComparer<T>.Default.Equals(actual, expected)) continue;
+
+                        rise ??= ComponentAnimations.FindRise(from!, to!);
+                        if (rise is null || ComponentAnimations.FindRise(actual!, expected!) is not { } error) return false;
+                        int correction = 0;
+                        for (int channel = 0; channel < rise.Length; channel++)
+                        {
+                            if (error[channel] == 0) continue;
+                            int direction = Math.Sign(error[channel] * rise[channel]);
+                            if (direction == 0 || (correction != 0 && correction != direction)) return false;
+                            correction = direction;
+                        }
+                        if (correction == 0 || (last != first && correction == first)) return false;
+                        if (first == 0) first = correction;
+                        last = correction;
+                    }
+
+                    return true;
+                }
             }
+        }
+
+        (MediaTime At, T Value) Sample(long frame)
+        {
+            long index = frame - firstFrame;
+            if (samples is null || index < 0 || index >= samples.Length)
+            {
+                MediaTime uncached = MediaTime.FromFrames(frame, rate);
+                return (uncached, animation.Interpolate(uncached)!);
+            }
+
+            if (!sampled![index])
+            {
+                MediaTime time = MediaTime.FromFrames(frame, rate);
+                samples[index] = (time, animation.Interpolate(time)!);
+                sampled[index] = true;
+            }
+
+            return samples[index];
         }
 
         MediaTime FindSplit(long left, long right)

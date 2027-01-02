@@ -166,6 +166,16 @@ internal static class HtmlCompositionElements
         return element;
     }
 
+    // What the element of one planned item will show or play, without making it. The tie of a media element counts as well.
+    public static FlowInputKind GetOutputKinds(HtmlCompositionPlan plan, HtmlPlannedElement item)
+    {
+        string folder = Path.GetDirectoryName(plan.Path) ?? string.Empty;
+        bool isSound = item.Clip is { Source: { } src } clip
+                       && (clip.Kind == HtmlClipKind.Audio || (clip.Kind == HtmlClipKind.Video && item.Role != HtmlElementRole.Clip))
+                       && HtmlCompositionPlanner.ResolveLocalPath(folder, src) is not null;
+        return isSound ? FlowInputKind.Sound | FlowInputKind.Drawable : FlowInputKind.Drawable;
+    }
+
     private static EngineObject CreateContent(HtmlCompositionPlan plan, HtmlPlannedElement item, string folder, out bool needsTie)
     {
         needsTie = false;

@@ -147,6 +147,12 @@ Jeśli adres URL wydaje się podejrzany, zalecamy go nie otwierać.</value>
   <data name="AutomaticExtensionUpdateCompleted" xml:space="preserve">
     <value>Automatyczna aktualizacja rozszerzeń zakończona</value>
   </data>
+  <data name="AutomaticExtensionUpdateReady" xml:space="preserve">
+    <value>Aktualizacje rozszerzeń są gotowe</value>
+  </data>
+  <data name="AutomaticExtensionUpdateReadyMessage" xml:space="preserve">
+    <value>Uruchom ponownie Beutl, aby zastosować pobrane aktualizacje rozszerzeń ({0}). W przeciwnym razie zostaną zastosowane przy następnym uruchomieniu.</value>
+  </data>
   <data name="PackageInstaller_Uninstalled" xml:space="preserve">
     <value>Pakiet „{0}” został odinstalowany.</value>
   </data>

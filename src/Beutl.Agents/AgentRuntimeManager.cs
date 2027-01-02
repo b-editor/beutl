@@ -111,7 +111,7 @@ public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposabl
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
     {
         var models = await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListModelsAsync(new AgentModelListRequest(
-                provider.Id, provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
+                provider.Id, provider.Kind, executable, GetDiscoveryDirectory(), provider.Arguments, environment, threadId), ct),
             "Could not discover models for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false);
         if (models is null)
             return null;
@@ -124,8 +124,12 @@ public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposabl
     public async Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
         => await DiscoverAsync(provider, (executable, environment, ct) => _bridge.ListComposerSuggestionsAsync(new AgentComposerSuggestionRequest(
-                provider.Kind, executable, GetWorkingDirectory(projectPath), provider.Arguments, environment, threadId), ct),
+                provider.Kind, executable, GetDiscoveryDirectory(), provider.Arguments, environment, threadId), ct),
             "Could not discover commands and skills for agent provider {ProviderId}.", cancellationToken).ConfigureAwait(false) ?? [];
+
+    // Not in the project's folder: the settings in a project can run commands as a CLI starts there, which nobody who only
+    // looks at models or commands has agreed to. A session that the thread has open answers for the project where it can.
+    private string GetDiscoveryDirectory() => Directory.CreateDirectory(_store.BeutlHome).FullName;
 
     // Asks the provider's CLI without starting a turn. Null when the CLI is missing or did not answer.
     private async Task<IReadOnlyList<T>?> DiscoverAsync<T>(AgentProviderDescriptor provider,

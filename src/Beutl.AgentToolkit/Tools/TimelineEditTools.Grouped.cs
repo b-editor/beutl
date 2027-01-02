@@ -12,9 +12,9 @@ namespace Beutl.AgentToolkit.Tools;
 public sealed partial class TimelineEditTools
 {
     [McpServerTool(Name = "duplicate_elements")]
-    [Description("Duplicates timeline elements and their group members using the editor's nearby free placement search. Preserves relative positions, layers and groups among the copies. Returns the new element IDs and reports any locked sources skipped.")]
+    [Description("Duplicates timeline elements, their group members and the contents of group elements using the editor's nearby free placement search. Preserves relative positions, layers and groups among the copies. Returns the new element IDs and reports any locked sources skipped.")]
     public ValueTask<ToolResult<TimelineEditResponse>> DuplicateElements(
-        [Description("Element IDs from read_document_summary. Group members are included automatically.")]
+        [Description("Element IDs from read_document_summary. Group members and the contents of group elements are included automatically.")]
         string[] elementIds,
         [Description("Destination start in seconds from timeline zero, rounded to the nearest frame.")]
         double timeSeconds,
@@ -37,7 +37,7 @@ public sealed partial class TimelineEditTools
             if (!outcome.Success) throw ReconcileException.Rejected(Strings.Duplicate_Failed, nameof(elementIds));
 
             return new TimelineEditResponse(true, CreatedElementIds: ElementIds(scene.Children.Where(element => !originals.Contains(element))));
-        }, cancellationToken, includeLinked: true);
+        }, cancellationToken, includeTargets: true);
 
     [McpServerTool(Name = "ripple_trim")]
     [Description("Moves an element edge and ripples neighboring clips on affected layers. Set includeLinked to also trim group members with the same moving edge. The editor may clamp the requested position. Returns IDs of trimmed and shifted elements.")]

@@ -165,6 +165,8 @@ public sealed partial class ElementPanelTests
     {
         var shadow = new DropShadow { Position = { Value = new(0, 6) } };
         using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), shadow));
+        // With room for the names beside the button of the numbers.
+        panel.Window.Width += 100;
         OpenHeadings(panel.View);
         await panel.RestAsync();
         var field = (VectorEditorBase)panel.Field(shadow.Position);
@@ -320,7 +322,8 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => shape);
         TextBox[] boxes = Boxes(panel.Field(shape.CornerRadius));
 
-        HeadlessTestHelpers.Click(boxes[0]);
+        // On the number, as the button of the numbers lies over the room before it.
+        HeadlessTestHelpers.Click(boxes[0], new Point(boxes[0].Bounds.Width - 4, boxes[0].Bounds.Height / 2));
         panel.Window.KeyTextInput("5");
         panel.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         Assert.That(boxes.Select(box => box.IsKeyboardFocusWithin), Is.EqualTo(new[] { false, true, false, false }));

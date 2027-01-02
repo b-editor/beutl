@@ -27,6 +27,11 @@ public abstract class MediaReader : IDisposable
 
     public virtual ProxyResolution? ProxyResolution => null;
 
+    // Where the video stream ends, found by decoding on from `frame` to the end of the stream without seeking, so
+    // that a frame ReadVideo fails on is not taken for the end. The search may stop once it reaches `limit`, and
+    // then returns `limit` or more. Null when the reader cannot tell the end of the stream from a decode error.
+    internal virtual long? FindVideoEnd(int frame, long limit, CancellationToken cancellationToken) => null;
+
     public static MediaReader Open(string file, DecoderRegistry decoders)
     {
         return Open(file, new MediaOptions(), decoders);

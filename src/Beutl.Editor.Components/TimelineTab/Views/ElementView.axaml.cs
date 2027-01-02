@@ -641,7 +641,7 @@ public sealed partial class ElementView : UserControl
     {
         if (DataContext is not ElementViewModel viewModel) return;
         viewModel.Timeline.FlushPendingNudgeCommit();
-        viewModel.Timeline.Duplicate.Execute();
+        viewModel.Timeline.DuplicateSelectedElementsAtClick();
     }
 
     private void Rename_Click(object? sender, RoutedEventArgs e)

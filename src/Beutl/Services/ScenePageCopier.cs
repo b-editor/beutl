@@ -11,8 +11,6 @@ namespace Beutl.Services;
 internal static class ScenePageCopier
 {
     private const string FolderName = "pages";
-    private static readonly string[] s_documents =
-        [$".{EditorConstants.ProjectFileExtension}", $".{EditorConstants.SceneFileExtension}", $".{EditorConstants.ElementFileExtension}"];
 
     // Puts the pages that scene has compositions of, with the files that they need, into the folder of the scene, which is new. Whatever shows
     // one of these files shows its copy from then on. A page that is not there stays what it is.
@@ -47,16 +45,11 @@ internal static class ScenePageCopier
     private static void CopyPage(string page, string folder, Dictionary<string, string> copies)
     {
         string from = Path.GetDirectoryName(page)!;
-        string[] files = [.. WebPageFiles.Find(page)];
-        // A folder with a project or a scene in it is not that of the page alone.
-        if (files.Any(static file => s_documents.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)))
-            files = [.. WebPageFiles.FindNamed(page)];
-
         string name = Path.GetFileName(from), to = Path.Combine(folder, name);
         for (int number = 2; Path.Exists(to); number++) to = Path.Combine(folder, $"{name} {number}");
-        foreach (string file in files.Append(page).Distinct(HtmlCompositionElements.PathComparer))
+        foreach (string file in WebPageFiles.FindForCopy(page))
         {
-            string copy = Path.Combine(to, Path.GetRelativePath(from, file));
+            string copy = WebPageFiles.GetCopyPath(from, file, to);
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
             copies[file] = copy;

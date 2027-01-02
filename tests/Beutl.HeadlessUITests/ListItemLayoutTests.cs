@@ -37,6 +37,13 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class ListItemLayoutTests
 {
+    // These tests are about rows that stand as one.
+    [SetUp]
+    public void JoinPairsByDefault() => Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.IgnoresDefaultSeparationForTests = true;
+
+    [TearDown]
+    public void RestorePairDefaults() => Beutl.Editor.Components.PropertyEditors.ViewModels.PropertyPair.IgnoresDefaultSeparationForTests = false;
+
     // From the item's left edge.
     private const double GripCenter = 20;
     private const double NameStart = 40;

@@ -123,6 +123,14 @@ public partial class Scene
         return range.Duration > MediaTime.Zero && !IsOverlapping(range, zindex);
     }
 
+    // Whether making room for the element, as adding it does, would put it into a locked group.
+    internal bool WouldFitIntoLockedGroup(Element element)
+    {
+        if (!_hasLockedGroup) return false;
+        (TimeRange range, int layer) = GetCorrectPosition(element, ElementOverlapHandling.Auto);
+        return IsInLockedGroup(layer, range);
+    }
+
     private (TimeRange Range, int ZIndex) GetCorrectPosition(Element element, ElementOverlapHandling handling)
     {
         bool overlapping = IsOverlapping(element.Range, element.ZIndex.Value);

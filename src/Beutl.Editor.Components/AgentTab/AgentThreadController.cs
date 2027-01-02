@@ -35,6 +35,8 @@ internal sealed partial class AgentThreadController : AgentBindable
     private ActiveTurn? _active;
     // What the last message ran with, which the agent goes on with by itself after a command in the background.
     private (AgentProviderDescriptor Provider, object? Scene)? _lastRun;
+    // A rename has closed the editor of that scene since.
+    private bool _lastRunKeepsScene;
     // The agent of the thread, and a turn of it that somebody else has started and nobody here goes along with yet.
     private string? _providerId;
     private Guid? _turnElsewhere;
@@ -46,7 +48,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         _host = host;
         _project = project;
-        _transcript = new AgentThreadTimeline(StopBackgroundTaskAsync, host.GetWorkingDirectory(project.ProjectPath));
+        _transcript = new AgentThreadTimeline(StopBackgroundTaskAsync, host.GetWorkingDirectory(project.ProjectPath), project.MovedFiles);
         ThreadId = threadId;
         QueuedMessages = new(_queue);
         PendingPermissions = new(_permissions);
@@ -407,6 +409,36 @@ internal sealed partial class AgentThreadController : AgentBindable
             _run = RunQueueAsync(next);
     }
 
+    internal void ForgetEditors()
+    {
+        KeepScenes();
+        foreach (var message in _queue)
+            message.Editor = null;
+        if (_active is { } turn)
+            turn.Message.Editor = null;
+    }
+
+    // The project has another path now.
+    internal void FollowProject() => _transcript.MoveTo(_host.GetWorkingDirectory(_project.ProjectPath));
+
+    internal void KeepScenes()
+    {
+        foreach (var message in _queue)
+            message.KeepScene();
+        _active?.Message.KeepScene();
+        _lastRunKeepsScene = _lastRun?.Scene is not null;
+    }
+
+    internal void MoveScenes(Func<string, string?> map)
+    {
+        foreach (var message in _queue)
+            message.MoveScene(map);
+        _active?.Message.MoveScene(map);
+        if (_lastRun is { } last)
+            _lastRun = (last.Provider, AgentQueuedMessage.MovedScene(last.Scene, map));
+        _transcript.FollowMovedFiles();
+    }
+
     internal void ResolveQueuedEditors()
     {
         foreach (var message in _queue)
@@ -424,6 +456,10 @@ internal sealed partial class AgentThreadController : AgentBindable
             return;
         }
 
+        // The editor of its scene is back only once the project is open again.
+        if (message.KeepsScene && _project.IsReopening)
+            return;
+
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         turn.Steering = completion.Task;
         if (!_queue.Contains(message))
@@ -434,7 +470,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         try
         {
             var request = message.CreateRequest(ThreadId, turn.Id);
-            message.Editor = _project.ResolveEditor(message);
+            message.Editor = _project.EditorToSend(message);
             if (await _host.SteerTurnAsync(message.Editor, _project.ProjectPath, request, _project.Lifetime))
             {
                 _queue.Remove(message);
@@ -476,15 +512,18 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     private AgentQueuedMessage? WaitingContinuation()
     {
-        if (_closed || _project.IsLeaving || _project.Lifetime.IsCancellationRequested)
+        if (_closed || _project.IsLeaving || _project.HasSessionBeforeRename(ThreadId) || _project.Lifetime.IsCancellationRequested)
             return null;
         if (_turnElsewhere is { } turnId && _host.GetProviders().FirstOrDefault(provider => provider.Id == _providerId) is { } own)
         {
             _turnElsewhere = null;
             return AgentQueuedMessage.Continuation(_project.NewestEditor, own, turnId);
         }
-        return _lastRun is { } last && _host.Runtime.GetBackgroundWork(ThreadId) is { WaitsForTurn: true }
-            ? AgentQueuedMessage.Continuation(_project.EditorOf(last.Scene), last.Provider) : null;
+        if (_lastRun is not { } last || _host.Runtime.GetBackgroundWork(ThreadId) is not { WaitsForTurn: true })
+            return null;
+        return _lastRunKeepsScene && last.Scene is { } scene
+            ? AgentQueuedMessage.ContinuationIn(scene, last.Provider)
+            : AgentQueuedMessage.Continuation(_project.EditorOf(last.Scene), last.Provider);
     }
 
     private void OnTurnStartedElsewhere(string projectPath, Guid threadId, Guid turnId)
@@ -566,7 +605,6 @@ internal sealed partial class AgentThreadController : AgentBindable
                 return true;
             }, TimeSpan.FromSeconds(1));
             var turn = new ActiveTurn(cancellation, message);
-            AgentTurnRequest request = message.CreateRequest(ThreadId, turn.Id);
             _active = turn;
             _project.TrackSession(_host.Runtime, ThreadId);
             Diagnostic = null;
@@ -574,10 +612,11 @@ internal sealed partial class AgentThreadController : AgentBindable
             if (!message.IsContinuation)
             {
                 _lastRun = (message.Provider, message.Scene);
+                _lastRunKeepsScene = message.KeepsScene;
                 _queue.Remove(message);
                 ReleaseHeldMessages();
                 UpdateQueue();
-                _transcript.ShowSending(request);
+                _transcript.ShowSending(message.CreateRequest(ThreadId, turn.Id));
             }
             PublishState();
 
@@ -586,6 +625,17 @@ internal sealed partial class AgentThreadController : AgentBindable
             try
             {
                 var callbacks = CreateCallbacks(entry => EnqueueTimeline(turn, entry));
+                // The tabs of the project come back one by one while it opens again.
+                while (_project.IsReopening)
+                {
+                    await _project.Reopened.WaitAsync(cancellation.Token);
+                    if (_project.IsLeaving)
+                        await StopAsync();
+                    cancellation.Token.ThrowIfCancellationRequested();
+                }
+                message.Editor = _project.EditorToSend(message);
+                // Its files can have moved while it waited.
+                var request = message.CreateRequest(ThreadId, turn.Id);
                 outcome = await _host.RunTurnAsync(message.Editor, _project.ProjectPath, message.Provider,
                     request, callbacks, cancellation.Token);
             }
@@ -602,6 +652,14 @@ internal sealed partial class AgentThreadController : AgentBindable
             await Dispatcher.UIThread.InvokeAsync(DrainPendingTimeline, DispatcherPriority.Normal);
             if (turn.Steering is { } steering)
                 await steering;
+            // The runtime takes no turn under the new name until the session of the old one has closed.
+            if (_project.HasSessionBeforeRename(ThreadId))
+            {
+                await _project.EndSessionBeforeRenameAsync(ThreadId);
+                DrainPendingTimeline();
+                if (turn.Steering is { } late)
+                    await late;
+            }
             FinishInteractions();
 
             next = CompleteTurn(turn, outcome, failure);

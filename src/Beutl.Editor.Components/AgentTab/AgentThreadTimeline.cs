@@ -23,17 +23,48 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     // The turns that no message began, so there is none to send again.
     private readonly HashSet<Guid> _unaskedTurns = [];
     private readonly Func<AgentToolItem, Task>? _stopWork;
-    private readonly string? _projectDirectory;
+    private string? _projectDirectory;
+    private readonly AgentMovedFiles? _movedFiles;
     private Guid? _stopWorkTurn;
     private AgentUserItem? _sending;
     private int _applying;
 
-    public AgentThreadTimeline(Func<AgentToolItem, Task>? stopWork = null, string? projectDirectory = null)
+    public AgentThreadTimeline(Func<AgentToolItem, Task>? stopWork = null, string? projectDirectory = null, AgentMovedFiles? movedFiles = null)
     {
         _stopWork = stopWork;
         _projectDirectory = projectDirectory;
+        _movedFiles = movedFiles;
         Items = new(_timeline);
     }
+
+    // The project's folder has another path, which the items that are here already follow too.
+    public void MoveTo(string? projectDirectory)
+    {
+        if (_projectDirectory == projectDirectory)
+            return;
+        _projectDirectory = projectDirectory;
+        foreach (var tool in _tools.Values)
+            tool.ProjectDirectory = projectDirectory;
+        foreach (var surface in _surfaces.Values)
+            surface.ProjectDirectory = projectDirectory;
+        foreach (var assistant in _assistantItems)
+            assistant.MoveTo(projectDirectory);
+    }
+
+    // Files that the items show or name have moved.
+    public void FollowMovedFiles()
+    {
+        if (_movedFiles is null)
+            return;
+        foreach (var user in _timeline.OfType<AgentUserItem>())
+            user.Follow(_movedFiles);
+        foreach (var tool in _tools.Values)
+            tool.FollowMovedFiles();
+        foreach (var assistant in _assistantItems)
+            assistant.FollowMovedFiles();
+    }
+
+    private AgentUserMessage Followed(AgentUserMessage message) => _movedFiles?.Move(message) ?? message;
 
     public ReadOnlyObservableCollection<AgentTimelineItemViewModel> Items { get; }
     public event Action? TurnLayoutChanged;
@@ -52,8 +83,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     // while, and the item then stands for what it echoes.
     public void ShowSending(AgentTurnRequest request)
     {
-        _sending = new AgentUserItem(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
-            request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
+        _sending = new AgentUserItem(Followed(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
+            request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes)));
         _timeline.Add(_sending);
     }
 
@@ -276,7 +307,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 if (_sending is { } sending && sending.TurnId == user.TurnId && sending.Text == user.Text)
                     _sending = null;
                 else
-                    _timeline.Add(new AgentUserItem(user));
+                    _timeline.Add(new AgentUserItem(Followed(user)));
                 if (user.TurnId is { } turnId)
                 {
                     _unaskedTurns.Remove(turnId);
@@ -488,7 +519,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         var key = (entry.TurnId, parentId, messageId);
         if (!_messages.TryGetValue(key, out var item) || (messageId is null && item.ReceivedCompletion))
         {
-            item = new AgentAssistantItem(entry.TurnId, entry.Timestamp, _projectDirectory);
+            item = new AgentAssistantItem(entry.TurnId, entry.Timestamp, _projectDirectory) { MovedFiles = _movedFiles };
             _messages[key] = item;
             _assistantItems.Add(item);
             (parent?.Children ?? _timeline).Add(item);
@@ -511,7 +542,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             tool = new AgentToolItem(description ?? new AgentToolCallStarted(
                 entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool), _runningToolFormat)
             {
-                ProjectDirectory = _projectDirectory
+                ProjectDirectory = _projectDirectory,
+                MovedFiles = _movedFiles
             };
             UpdateStopAction(tool);
             _tools.Add(key, tool);
@@ -597,7 +629,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             return;
         }
 
-        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, surface, _projectDirectory);
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, surface, _projectDirectory) { MovedFiles = _movedFiles };
         _surfaces[key] = item;
         _timeline.Add(item);
     }

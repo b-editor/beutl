@@ -22,7 +22,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
         cancellationToken.ThrowIfCancellationRequested();
         if (link.Kind == AgentMarkdownLinkKind.LocalFile && link.LocalPath is { } localPath)
         {
-            var target = await Task.Run(() => AgentMarkdownLocalPath.Resolve(localPath, Path.GetDirectoryName(projectPath)), cancellationToken);
+            AgentMovedFiles? movedFiles = ThreadSessions.MovedFilesOf(projectPath);
+            var target = await Task.Run(() => AgentMarkdownLocalPath.Resolve(localPath, Path.GetDirectoryName(projectPath), movedFiles), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (target is null) return false;
             await FileManagerLauncher.RevealAsync(editor.GetRequiredService<INotificationService>(),

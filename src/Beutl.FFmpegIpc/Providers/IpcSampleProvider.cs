@@ -97,11 +97,20 @@ internal sealed class IpcSampleProvider : ISampleProvider
             int start = (int)(offset - _currentChunkOffset);
             CopySamples(_currentChunk, start, result2, 0, (int)firstPartLength);
 
-            // 後半を次のチャンクからコピー
-            long remainingOffset = cacheEnd;
-            long remainingLength = length - firstPartLength;
-            await EnsureChunkLoaded(remainingOffset);
-            CopySamples(_currentChunk!, 0, result2, (int)firstPartLength, (int)remainingLength);
+            // 残りを後続のチャンクから順にコピー
+            long copied = firstPartLength;
+            while (copied < length)
+            {
+                long nextOffset = offset + copied;
+                await EnsureChunkLoaded(nextOffset);
+                // 要求より短いチャンクが返ると先へ進めない
+                if (_currentChunkOffset != nextOffset || _currentChunk!.SampleCount == 0)
+                    throw new InvalidOperationException($"Sample chunk ended before sample {nextOffset}.");
+
+                long partLength = Math.Min(length - copied, _currentChunk.SampleCount);
+                CopySamples(_currentChunk, 0, result2, (int)copied, (int)partLength);
+                copied += partLength;
+            }
 
             StartPrefetchIfNeeded();
             return result2;

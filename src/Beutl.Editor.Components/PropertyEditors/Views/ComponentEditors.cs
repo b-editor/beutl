@@ -100,6 +100,8 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             if (PropertyEditorHost.TryCreateControl(context, _surface, out Control? control))
             {
                 control.DataContext = context;
+                if (IsField && context is PropertyEditorViewModel part && part is IOptionalEditor { HasContent: { } hasContent })
+                    part.Own(hasContent.Subscribe(visible => control.IsVisible = visible));
                 // The numbers share their rows with each other and not with the unit above them.
                 if (chrome.UnitEditor != null && _contexts.Count == 1 && PropertyFieldsPanel.GetSharedRow(control) is { } first)
                     PropertyFieldsPanel.SetSharedRow(control, first with { StartsPair = true });
@@ -119,7 +121,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         var header = new DockPanel { Margin = new Thickness(8, 0, 4, 0) };
         if (_hasMenu)
         {
-            var menu = new PropertyEditorMenu { DataContext = _owner };
+            var menu = new PropertyEditorMenu { DataContext = _owner, UsesFieldMenuLayout = IsField };
             DockPanel.SetDock(menu, Dock.Right);
             header.Children.Add(menu);
         }
@@ -135,6 +137,12 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             ? MarkChanged(name, input, subscriptions)
             : name);
         Panel components = IsField ? new PropertyFieldsPanel() : new StackPanel();
+        if (_surface == PropertyEditorSurface.Field && _hasMenu && components is PropertyFieldsPanel fields
+            && ComponentsButton.Create(_owner, fields, isApart: true) is { } button)
+        {
+            fields.AddBetween(button);
+        }
+
         var tree = new TreeLineDecorator
         {
             [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("LineDividerBrush"),

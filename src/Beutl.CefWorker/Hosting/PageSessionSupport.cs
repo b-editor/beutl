@@ -65,8 +65,8 @@ internal static class PageSessionSupport
             int length = attributes.GetArrayLength();
             for (int a = 0; a + 1 < length; a += 2)
             {
-                if (strings[attributes[a].GetInt32()].GetString() == "id"
-                    && strings[attributes[a + 1].GetInt32()].GetString() is { } value
+                if (ReadString(strings, attributes[a]) == "id"
+                    && ReadString(strings, attributes[a + 1]) is { } value
                     && wanted.Contains(value))
                 {
                     nodeOfId.TryAdd(value, node);
@@ -153,6 +153,13 @@ internal static class PageSessionSupport
         }
 
         return facts;
+    }
+
+    // The snapshot writes the index -1 for an empty string, such as the value of id="".
+    private static string? ReadString(JsonElement strings, JsonElement index)
+    {
+        int at = index.GetInt32();
+        return at < 0 ? string.Empty : strings[at].GetString();
     }
 
     /// <summary>The script that gives a page its variables; <paramref name="variablesJson"/> must be a JSON object, or empty.</summary>

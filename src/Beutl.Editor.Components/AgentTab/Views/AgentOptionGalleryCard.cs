@@ -72,7 +72,7 @@ internal sealed class AgentOptionGalleryCard : Border
             {
                 for (int i = 0; i < loaded.Length; i++)
                     _tiles[i].SetPreview(loaded[i].Path, loaded[i].Bitmap, failed: loaded[i].Bitmap is null);
-            });
+            }, _services.MovedFiles);
     }
 
     private void UpdateChoice()

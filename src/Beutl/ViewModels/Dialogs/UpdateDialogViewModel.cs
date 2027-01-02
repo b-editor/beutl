@@ -188,7 +188,7 @@ public class UpdateDialogViewModel
     }
 
     // Makes the prepared update install when Beutl quits. The application is left closed afterwards,
-    // since the user was leaving anyway. False when that is impossible; ProgressText says why.
+    // since the user was leaving anyway, unless Beutl quits to relaunch. False when that is impossible; ProgressText says why.
     public async Task<bool> ScheduleInstallOnQuitAsync()
     {
         if (IsFlatpak || Phase.Value != AppUpdatePhase.Ready
@@ -201,6 +201,7 @@ public class UpdateDialogViewModel
         {
             if (await CreateInstallerLaunchAsync(relaunch: false) is not { } startInstaller)
                 return false;
+            Action? startAndRelaunch = await CreateInstallerLaunchAsync(relaunch: true);
 
             // The update can be canceled while the script is written.
             if (_cts.IsCancellationRequested)
@@ -212,7 +213,7 @@ public class UpdateDialogViewModel
                 return false;
             }
 
-            _runtime.SetUpdateOnQuit(startInstaller);
+            _runtime.SetUpdateOnQuit(startInstaller, startAndRelaunch);
             _installOnQuit = true;
             ProgressText.Value = MessageStrings.UpdateWillInstallOnQuit;
             IsSecondaryButtonEnabled.Value = false;
