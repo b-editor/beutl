@@ -109,7 +109,10 @@ public sealed partial class FFmpegReader
 
         // Audio seeks must not reposition demuxing underneath the temporal video filter.
         if (HasAudio)
+        {
             _deinterlaceAudioDemuxer = MediaDemuxer.Open(file);
+            _needsAudioSeek = false;
+        }
 
         return DeinterlaceApplicationStatus.Applied;
     }

@@ -56,6 +56,7 @@ public sealed partial class FFmpegReader : MediaReader
     private readonly int _thumbnailHeight;
     private bool _keyframesOnly;
     private bool _needsExactSeek;
+    private bool _needsAudioSeek;
     // Frames before the first video frame show it, as AVFoundation does.
     private long _firstVideoFrame;
     // A frame stays on screen from its number until the next frame's, as ffmpeg's fps filter presents it.
@@ -180,6 +181,8 @@ public sealed partial class FFmpegReader : MediaReader
 
     public FFmpegDecodingSettings Settings { get; }
 
+    private bool UsesSharedDemuxer => _deinterlaceAudioDemuxer == null && _hasVideo && _hasAudio;
+
     private MediaFrame? ActiveVideoFrame => _isHWDecoding ? _swVideoFrame : _currentVideoFrame;
 
     public override VideoStreamInfo VideoInfo => field ?? throw new Exception("The stream does not exist.");
@@ -256,7 +259,11 @@ public sealed partial class FFmpegReader : MediaReader
             return true;
         }
 
-        if (!IsInCurrentAudioFrame(start))
+        if (_needsAudioSeek)
+        {
+            SeekAudio(start);
+        }
+        else if (!IsInCurrentAudioFrame(start))
         {
             GrabAudio();
 
@@ -631,7 +638,9 @@ public sealed partial class FFmpegReader : MediaReader
     }
 
     private bool IsInCurrentAudioFrame(int start)
-        => start >= Math.Min(_audioNowTimestamp, _audioSilenceStart) && start < _audioNextTimestamp;
+        => _currentAudioFrame is { NbSamples: > 0 }
+            && start >= Math.Min(_audioNowTimestamp, _audioSilenceStart)
+            && start < _audioNextTimestamp;
 
     public override unsafe bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         => ReadVideoThumbnail(frame, allowKeyframe: false, out image);
@@ -863,6 +872,8 @@ public sealed partial class FFmpegReader : MediaReader
 
         // Switching back to exact reads must restore the decoder's presentation window.
         _needsExactSeek = true;
+        if (UsesSharedDemuxer)
+            _needsAudioSeek = true;
         ResetVideoDecoder();
         _keyframesOnly = true;
         try
@@ -1040,11 +1051,17 @@ public sealed partial class FFmpegReader : MediaReader
 
         foreach (var packet in (_deinterlaceAudioDemuxer ?? _demuxer).ReadPackets(_packet))
         {
-            if (packet.StreamIndex == _audioStream.Index
-                && (DecodeAudioPacket(packet) || DecodePendingAudioPacket()))
+            if (packet.StreamIndex == _audioStream.Index)
             {
-                UpdateAudioTimestamp();
-                return true;
+                if (DecodeAudioPacket(packet) || DecodePendingAudioPacket())
+                {
+                    UpdateAudioTimestamp();
+                    return true;
+                }
+            }
+            else if (UsesSharedDemuxer && packet.StreamIndex == _videoStream!.Index)
+            {
+                _needsExactSeek = true;
             }
         }
 
@@ -1148,18 +1165,24 @@ public sealed partial class FFmpegReader : MediaReader
 
         long timestamp = sample_pos * 1000000 / _audioDecoder.SampleRate + AudioOriginTime;
         (_deinterlaceAudioDemuxer ?? _demuxer).Seek(timestamp, -1);
-        if (_deinterlaceAudioDemuxer == null && _hasVideo)
+        if (UsesSharedDemuxer)
             _needsExactSeek = true;
+        _needsAudioSeek = false;
         ffmpeg.avcodec_flush_buffers(_audioDecoder);
         DiscardPendingAudioPacket();
         _sampleConverter?.Reset();
+        _currentAudioFrameConverted = false;
+        _currentAudioFrame?.Unref();
+        _audioNowTimestamp = 0;
+        _audioNextTimestamp = 0;
+        _audioSilenceStart = long.MaxValue;
         _audioSeek = true;
 
         while (GrabAudio() && _audioNextTimestamp < sample_pos)
         {
         }
 
-        if (_audioNowTimestamp > sample_pos)
+        if (_currentAudioFrame?.NbSamples > 0 && _audioNowTimestamp > sample_pos)
             _audioSilenceStart = sample_pos;
     }
 
@@ -1214,11 +1237,17 @@ public sealed partial class FFmpegReader : MediaReader
 
         foreach (var packet in _demuxer.ReadPackets(_packet))
         {
-            if (packet.StreamIndex == _videoStream.Index
-                && (DecodeVideoPacket(packet) || DecodePendingVideoPacket()))
+            if (packet.StreamIndex == _videoStream.Index)
             {
-                _videoNowFrame = GetNowFrame();
-                return true;
+                if (DecodeVideoPacket(packet) || DecodePendingVideoPacket())
+                {
+                    _videoNowFrame = GetNowFrame();
+                    return true;
+                }
+            }
+            else if (UsesSharedDemuxer && packet.StreamIndex == _audioStream!.Index)
+            {
+                _needsAudioSeek = true;
             }
         }
 
@@ -1350,6 +1379,8 @@ public sealed partial class FFmpegReader : MediaReader
         {
             long timestamp = ComputeVideoSeekTimestamp(targetFrame, VideoOriginTime, _videoAvgFrameRateDouble);
             _demuxer.Seek(timestamp, -1);
+            if (UsesSharedDemuxer)
+                _needsAudioSeek = true;
             ResetVideoDecoder();
             _shownVideoFrame!.Unref();
             _shownFrameNumber = long.MinValue;

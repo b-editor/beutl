@@ -1,4 +1,5 @@
 ﻿using Beutl.Audio;
+using Beutl.Extensibility;
 using Beutl.FFmpegWorker.Decoding;
 using Beutl.FFmpegWorker.Encoding;
 using Beutl.Media;
@@ -117,6 +118,108 @@ public sealed class FFmpegReaderDecodingCorrectnessTests
                 Assert.That(actual!.Value.GetPixelSpan().SequenceEqual(expected!.Value.GetPixelSpan()), Is.True,
                     $"frame {frame} after audio seek");
             }
+        }
+    }
+
+    [Test]
+    public async Task ReadAudio_AfterEarlierVideoRead_InAudioVideoMode_DoesNotRepeatEarlierAudio()
+    {
+        FFmpegTestHelpers.RequireFFmpeg();
+        const int sampleRate = 48000;
+        const int fps = 30;
+        int[] tonesBySecond = [440, 880, 1320, 1760];
+        string path = await EncodeDistinctTonesPerSecondAsync("av-seek-back.mp4", sampleRate, fps, tonesBySecond);
+
+        var settings = new FFmpegDecodingSettings();
+        settings.ThreadCount.Value = 1;
+        using var reader = new FFmpegReader(path, new MediaOptions(MediaMode.AudioVideo), settings);
+
+        // 1. Read audio ahead (1.0 - 2.0 s).
+        Assert.That(reader.ReadAudio(sampleRate, sampleRate, out AudioBuffer? second1), Is.True);
+        using (second1)
+        {
+            AssertDominantTone(second1!.GetChannelData(0), sampleRate, expectedHz: 880, otherHz: [440, 1320, 1760],
+                "1.0-2.0 s ahead read");
+        }
+
+        // 2. Read an earlier video frame (frame 0), which seeks the shared demuxer backward.
+        Assert.That(reader.ReadVideo(0, out var frame0), Is.True);
+        frame0!.Dispose();
+
+        // 3. Continue reading audio (2.0 - 3.0 s); samples must match 2.0 - 3.0 s (1320 Hz), not repeat earlier audio.
+        Assert.That(reader.ReadAudio(sampleRate * 2, sampleRate, out AudioBuffer? second2), Is.True);
+        using (second2)
+        {
+            ReadOnlySpan<float> full = second2!.GetChannelData(0);
+            AssertDominantTone(full, sampleRate, expectedHz: 1320, otherHz: [440, 880, 1760],
+                "2.0-3.0 s after earlier video read");
+            AssertDominantTone(full.Slice(sampleRate / 2), sampleRate, expectedHz: 1320, otherHz: [440, 880, 1760],
+                "2.5-3.0 s tail after cached audio frame runs out");
+        }
+
+        // 4. Seek video backward again and continue reading audio (3.0 - 3.9 s).
+        Assert.That(reader.ReadVideo(0, out var frame0Again), Is.True);
+        frame0Again!.Dispose();
+
+        Assert.That(reader.ReadAudio(sampleRate * 3, sampleRate * 9 / 10, out AudioBuffer? second3), Is.True);
+        using (second3)
+        {
+            AssertDominantTone(second3!.GetChannelData(0), sampleRate, expectedHz: 1760, otherHz: [440, 880, 1320],
+                "3.0-3.9 s after second earlier video read");
+        }
+    }
+
+    [Test]
+    public async Task ReadAudioAndVideo_Interleaved_InAudioVideoMode_PreservesExactStreams()
+    {
+        FFmpegTestHelpers.RequireFFmpeg();
+        const int sampleRate = 48000;
+        const int fps = 30;
+        int[] tonesBySecond = [440, 880, 1320];
+        string path = await EncodeDistinctTonesPerSecondAsync("av-interleaved.mp4", sampleRate, fps, tonesBySecond);
+
+        var settings = new FFmpegDecodingSettings();
+        settings.ThreadCount.Value = 1;
+        using var videoOnly = new FFmpegReader(path, new MediaOptions(MediaMode.Video), settings);
+        using var audioVideo = new FFmpegReader(path, new MediaOptions(MediaMode.AudioVideo), settings);
+
+        int totalFrames = tonesBySecond.Length * fps;
+        int samplesPerFrame = sampleRate / fps;
+        float[] collectedAudio = new float[totalFrames * samplesPerFrame];
+
+        for (int frame = 0; frame < totalFrames; frame++)
+        {
+            Assert.That(videoOnly.ReadVideo(frame, out var expectedFrame), Is.True, $"ref frame {frame}");
+            Assert.That(audioVideo.ReadVideo(frame, out var actualFrame), Is.True, $"av frame {frame}");
+            using (expectedFrame)
+            using (actualFrame)
+            {
+                Assert.That(actualFrame!.Value.GetPixelSpan().SequenceEqual(expectedFrame!.Value.GetPixelSpan()),
+                    Is.True, $"interleaved video frame {frame}");
+            }
+
+            int audioStart = frame * samplesPerFrame;
+            Assert.That(audioVideo.ReadAudio(audioStart, samplesPerFrame, out AudioBuffer? chunk), Is.True,
+                $"interleaved audio frame {frame}");
+            using (chunk)
+            {
+                chunk!.GetChannelData(0).CopyTo(collectedAudio.AsSpan(audioStart, samplesPerFrame));
+            }
+        }
+
+        // Check the middle 0.8 s of each second to avoid AAC frame edge overlap at tone transitions.
+        int margin = sampleRate / 10;
+        int window = sampleRate - (margin * 2);
+        for (int sec = 0; sec < tonesBySecond.Length; sec++)
+        {
+            int expectedHz = tonesBySecond[sec];
+            int[] otherHz = tonesBySecond.Where(hz => hz != expectedHz).ToArray();
+            AssertDominantTone(
+                collectedAudio.AsSpan(sec * sampleRate + margin, window),
+                sampleRate,
+                expectedHz,
+                otherHz,
+                $"interleaved audio second {sec}");
         }
     }
 
@@ -279,5 +382,89 @@ public sealed class FFmpegReaderDecodingCorrectnessTests
                 data[i] = value;
         }
         return frame;
+    }
+
+    private async Task<string> EncodeDistinctTonesPerSecondAsync(
+        string fileName, int sampleRate, int fps, int[] tonesBySecond)
+    {
+        string? videoCodec = MediaCodec.FindEncoder("libx264") != null
+            ? "libx264"
+            : MediaCodec.FindEncoder("mpeg4") != null
+                ? "mpeg4"
+                : null;
+        if (videoCodec == null || MediaCodec.FindEncoder("aac") == null)
+            Assert.Ignore("This FFmpeg build does not support the required video/aac encoders.");
+
+        string path = Path.Combine(_workDir, fileName);
+        var size = new PixelSize(64, 48);
+        var frameRate = new Rational(fps, 1);
+        long frameCount = (long)tonesBySecond.Length * fps;
+        long sampleCount = (long)tonesBySecond.Length * sampleRate;
+
+        var controller = FFmpegTestHelpers.CreateController(path, size, frameRate, sampleRate, channels: 2);
+        controller.VideoSettings.Codec.Value = new CodecRecord(videoCodec, videoCodec);
+        controller.VideoSettings.Format.Value = (int)AVPixelFormat.AV_PIX_FMT_YUV420P;
+        controller.AudioSettings.Codec.Value = new CodecRecord("aac", "AAC");
+        controller.AudioSettings.Bitrate.Value = 192000;
+        controller.AudioSettings.Format.Value = FFmpegAudioEncoderSettings.AudioFormat.Default;
+
+        using var frames = new GradientFrameProvider(frameCount, frameRate, size.Width, size.Height);
+        using var samples = new PerSecondToneSampleProvider(sampleCount, sampleRate, tonesBySecond);
+        await controller.Encode(frames, samples, CancellationToken.None);
+        return path;
+    }
+
+    private static void AssertDominantTone(
+        ReadOnlySpan<float> samples, int sampleRate, int expectedHz, int[] otherHz, string context)
+    {
+        double expectedLevel = SpeakerToneSampleProvider.ToneLevel(samples, expectedHz, sampleRate);
+        Assert.That(expectedLevel, Is.GreaterThan(0.15),
+            $"{context}: expected {expectedHz} Hz level={expectedLevel:F4} to be strong.");
+        foreach (int hz in otherHz)
+        {
+            double otherLevel = SpeakerToneSampleProvider.ToneLevel(samples, hz, sampleRate);
+            Assert.That(expectedLevel, Is.GreaterThan(otherLevel * 10),
+                $"{context}: expected {expectedHz} Hz ({expectedLevel:F4}) to dominate {hz} Hz ({otherLevel:F4}).");
+        }
+    }
+
+    private sealed class PerSecondToneSampleProvider(long sampleCount, int sampleRate, int[] tonesBySecond)
+        : ISampleProvider
+    {
+        private long _nextSample;
+
+        public AudioChannelLayout ChannelLayout => AudioChannelLayout.Stereo;
+
+        public long SampleCount => sampleCount;
+
+        public long SampleRate => sampleRate;
+
+        public ValueTask<AudioBuffer?> ReadNextSamples(int length)
+        {
+            long offset = _nextSample;
+            if (offset >= SampleCount)
+                return ValueTask.FromResult<AudioBuffer?>(null);
+
+            _nextSample += length;
+            var audio = new AudioBuffer(sampleRate, 2, length);
+            Span<float> left = audio.GetChannelData(0);
+            Span<float> right = audio.GetChannelData(1);
+            long count = Math.Min(length, SampleCount - offset);
+            for (int i = 0; i < count; i++)
+            {
+                long sampleIndex = offset + i;
+                int second = (int)Math.Min(sampleIndex / sampleRate, tonesBySecond.Length - 1);
+                int frequency = tonesBySecond[second];
+                float value = MathF.Sin(2f * MathF.PI * frequency * sampleIndex / sampleRate) * 0.25f;
+                left[i] = value;
+                right[i] = value;
+            }
+
+            return ValueTask.FromResult<AudioBuffer?>(audio);
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }
