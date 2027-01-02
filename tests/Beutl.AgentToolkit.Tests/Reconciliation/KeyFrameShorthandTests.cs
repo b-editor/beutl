@@ -193,6 +193,53 @@ public sealed class KeyFrameShorthandTests
         Assert.That(rect.Pen.Value!.TrimEnd.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_bare_array_of_keyframes_is_shorthand_on_a_shape_and_its_pen(bool penExists)
+    {
+        (EditTools tools, _, Element element) = CreateSceneWithRect();
+        var rect = (RectShape)element.Objects.Single();
+        if (penExists) rect.Pen.Value = new Pen();
+        static JsonArray Frames() => [new JsonObject { ["t"] = 0, ["v"] = 0 }, new JsonObject { ["t"] = 0.5, ["v"] = 100, ["easing"] = "CubicEaseOut" }];
+
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
+            patch: new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    ["Id"] = element.Id.Value.ToString(),
+                    ["Objects"] = new JsonArray(new JsonObject
+                    {
+                        ["Id"] = rect.Id.Value.ToString(),
+                        ["Animations"] = new JsonObject { [nameof(RectShape.Opacity)] = Frames() },
+                        [nameof(RectShape.Pen)] = new JsonObject { ["Animations"] = new JsonObject { [nameof(Pen.TrimEnd)] = Frames() } }
+                    })
+                })
+            },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+        Assert.That(rect.Opacity.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
+        Assert.That(rect.Pen.Value!.TrimEnd.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void A_new_pen_that_cannot_be_read_says_why()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
+            patch: InsertElementWith(new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(RectShape)),
+                [nameof(RectShape.Pen)] = new JsonObject { [nameof(Pen.TrimEnd)] = new JsonArray(1) }
+            }),
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.That(apply.Error?.Message, Does.Contain("Single").And.Not.Contain("Optional"));
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void Out_of_range_values_on_a_nested_object_written_without_a_type_are_coerced(bool shorthand)

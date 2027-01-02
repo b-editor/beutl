@@ -67,6 +67,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         JsonObject currentDocument = session.Documents.Read(session.Root);
         // Before any Id is minted: what is matched is not new.
         NameIdMatches matches = keepIdsByName ? NameIdMatcher.Match(currentDocument, desiredDocument) : NameIdMatches.None;
+        if (session.Root is Scene sized)
+        {
+            Documents.SceneFrameSize.Reconcile(desiredDocument, sized.FrameSize.Value);
+        }
+
         PrepareNewObjectAnimations(desiredDocument);
         TakeOutRemovedPorts(session.Root, currentDocument, desiredDocument);
         ThrowIfMalformedTypedObjects(desiredDocument, currentDocument);

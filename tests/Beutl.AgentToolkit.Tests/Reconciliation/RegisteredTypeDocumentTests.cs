@@ -85,6 +85,12 @@ public sealed class RegisteredTypeDocumentTests
             return new(Elements(NewElement()), scene => scene.Children.Single());
         }
 
+        if (type == typeof(TimelineLayer))
+        {
+            return new(new JsonObject { [nameof(Scene.Layers)] = new JsonArray(Discriminated(type)) },
+                scene => scene.Layers.Single());
+        }
+
         if (type == typeof(SceneMarker))
         {
             return new(new JsonObject { [nameof(Scene.Markers)] = new JsonArray(Discriminated(type)) },

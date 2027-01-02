@@ -210,7 +210,7 @@ public sealed partial class TimelineEditTools(
     private static Element ReadElement(Scene scene, string elementId)
     {
         Guid id = ReadElementId(elementId);
-        return RequireElement(scene.Children.Where(element => element.Id.Value == id), id);
+        return RequireElement(scene.Children.Where(element => element.Id.Value == id), id, scene);
     }
 
     private static Element[] ReadElements(Scene scene, string[] elementIds, bool includeLinked)

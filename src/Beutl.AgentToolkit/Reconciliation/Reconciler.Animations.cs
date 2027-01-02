@@ -228,6 +228,7 @@ public sealed partial class Reconciler
             return false;
         }
 
+        KeyFrameShorthand.WrapBareArrays(animations);
         bool expanded = false;
         foreach ((string propertyName, JsonNode? animationNode) in animations.ToArray())
         {
@@ -259,6 +260,7 @@ public sealed partial class Reconciler
         return node switch
         {
             JsonObject obj => KeyFrameShorthand.IsShorthand(obj)
+                              || KeyFrameShorthand.HasBareArray(obj)
                               || IsUntypedNewAnimationOwner(obj)
                               || obj.Any(pair => NeedsAnimationPreparation(pair.Value)),
             JsonArray array => array.Any(NeedsAnimationPreparation),

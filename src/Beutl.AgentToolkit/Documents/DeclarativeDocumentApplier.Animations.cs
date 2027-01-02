@@ -122,7 +122,13 @@ internal sealed partial class DeclarativeDocumentApplier
 
         foreach (IProperty property in target.Properties.Where(property => property is IExpressionProperty { IsAnimatable: true }))
         {
-            if (animations?.TryGetPropertyValue(property.Name, out JsonNode? node) == true && node is JsonObject animationJson)
+            JsonNode? node = animations?[property.Name];
+            if (node is JsonArray entries)
+            {
+                node = new JsonObject { [KeyFrameShorthand.PropertyName] = entries.DeepClone() };
+            }
+
+            if (node is JsonObject animationJson)
             {
                 ApplyAnimation(property, animationJson);
             }

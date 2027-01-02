@@ -251,12 +251,19 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             excluded.Add(nameof(Scene.Duration));
         }
 
+        var size = new JsonObject();
+        foreach (string name in (string[])[nameof(Scene.FrameSize), "Width", "Height"])
+        {
+            if (desired.TryGetPropertyValue(name, out JsonNode? sizeNode)) size[name] = sizeNode?.DeepClone();
+        }
+
+        SceneFrameSize.Reconcile(size, scene.FrameSize.Value);
         ApplyRegisteredProperties(scene, desired, excluded);
 
-        int width = desired.TryGetPropertyValue("Width", out JsonNode? widthNode)
+        int width = size.TryGetPropertyValue("Width", out JsonNode? widthNode)
             ? widthNode!.GetValue<int>()
             : scene.FrameSize.Value.Width;
-        int height = desired.TryGetPropertyValue("Height", out JsonNode? heightNode)
+        int height = size.TryGetPropertyValue("Height", out JsonNode? heightNode)
             ? heightNode!.GetValue<int>()
             : scene.FrameSize.Value.Height;
         scene.FrameSize.Value = new PixelSize(width, height);
