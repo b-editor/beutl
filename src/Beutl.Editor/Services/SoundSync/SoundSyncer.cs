@@ -103,10 +103,11 @@ internal sealed class SoundSyncer(
         }
     }
 
+    // One that was locked meanwhile stays as it is.
     public void Mute(IReadOnlyList<Element> sounds)
         => history.ExecuteInTransaction(() =>
         {
-            foreach (Element element in sounds) element.IsEnabled.Value = false;
+            foreach (Element element in sounds.Where(element => !scene.IsElementLocked(element))) element.IsEnabled.Value = false;
         }, CommandNames.MuteCameraSound);
 
     private async Task<IReadOnlyDictionary<string, SoundTrack>> ReadAsync(string[] files, IProgress<double>? progress, CancellationToken cancellationToken)
@@ -198,15 +199,15 @@ internal sealed class SoundSyncer(
         => scene.ExtendDurationToCover(
             placements.SelectMany(static placement => placement.Block.Elements).Max(static element => element.Range.End), configuration.AutoAdjustSceneDuration.Value);
 
-    // What can be heard of the cameras, where something else than a camera can be heard at the same time.
-    private static IEnumerable<Element> FindCameraSounds(IEnumerable<SyncBlock> blocks)
+    // What can be heard of the cameras and muted, where something else than a camera can be heard at the same time.
+    private IEnumerable<Element> FindCameraSounds(IEnumerable<SyncBlock> blocks)
     {
         SyncSource[] sources = [.. blocks.SelectMany(static block => block.Sources)];
         HashSet<string> pictures = [.. sources.Where(static source => source.IsPicture).Select(static source => source.Path)];
         Element[] recordings = [.. sources.Where(source => !pictures.Contains(source.Path) && source.Element.IsEnabled.Value).Select(static source => source.Element)];
         return sources.Where(source => pictures.Contains(source.Path) && source.Element.IsEnabled.Value && source.Element.Objects.All(static content => content is Sound))
             .Select(static source => source.Element).Distinct()
-            .Where(sound => Array.Exists(recordings, recording => recording.Range.Intersects(sound.Range)));
+            .Where(sound => !scene.IsElementLocked(sound) && Array.Exists(recordings, recording => recording.Range.Intersects(sound.Range)));
     }
 
     // So that a later move does not take them apart. What is in a group goes along with it.

@@ -74,6 +74,25 @@ public sealed class SoundSyncerTests
     }
 
     [Test]
+    public async Task A_locked_sound_of_a_camera_is_not_muted()
+    {
+        string camera = Record("camera", from: 4, seconds: 12);
+        string recorder = Record("recorder", from: 2.7183, seconds: 16);
+        Element picture = AddVideo(camera, layer: 0, start: 3, length: 12), sound = AddSound(camera, 1, 3, 12), voice = AddSound(recorder, 2, 0, 16);
+        Element free = AddSound(camera, 3, 3, 12);
+        _scene.Scene.Groups.Add([picture.Id.Value, sound.Id.Value]);
+        sound.IsLocked.Value = true;
+        Commit();
+
+        SyncResult result = await SyncAsync(picture, voice);
+        Assert.That(result.HasMatch, Is.True);
+        Assert.That(result.CameraSounds, Is.Empty);
+
+        CreateSyncer().Mute([sound, free]);
+        Assert.That((sound.IsEnabled.Value, free.IsEnabled.Value), Is.EqualTo((true, false)));
+    }
+
+    [Test]
     public async Task A_second_take_finds_its_place_by_the_long_recording()
     {
         string recorder = Record("recorder", from: 0, seconds: 34);
