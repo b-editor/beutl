@@ -19,10 +19,17 @@ public interface IEnginePropertyBackedInputPort
 
 internal interface IConnectionExpressionController
 {
+    bool NeedsExpressionUpdate(bool enabled);
+
     void UpdateExpression(bool enabled);
 }
 
-public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController
+internal interface IPortValueChangeDetector
+{
+    bool ValueDiffers(IItemValue itemValue);
+}
+
+public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBackedInputPort, IConnectionExpressionController, IPortValueChangeDetector
 {
     private IProperty<T>? _property;
 
@@ -105,6 +112,18 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
             property.Expression = expression.Replaced;
     }
 
+    bool IConnectionExpressionController.NeedsExpressionUpdate(bool enabled)
+    {
+        if (_property is not IExpressionProperty<T> property) return false;
+        if (enabled)
+        {
+            if (!Connection.Value.IsNull) return property.Expression is not NodePortExpression<T>;
+            return property.Expression is NodePortExpression<T> && !HasOtherConnectedInput();
+        }
+
+        return property.Expression is NodePortExpression<T> && !HasOtherConnectedInput(acceptedOnly: true);
+    }
+
     void IConnectionExpressionController.UpdateExpression(bool enabled)
     {
         if (enabled)
@@ -117,6 +136,15 @@ public class EnginePropertyBackedInputPort<T> : InputPort<T>, IEnginePropertyBac
             using var suppression = HistoryReplay.Enter();
             property.Expression = expression.Replaced;
         }
+    }
+
+    bool IPortValueChangeDetector.ValueDiffers(IItemValue itemValue)
+    {
+        if (itemValue is not ItemValue<T> typed) return false;
+        if (Connection.Value.IsNull || _property is not IExpressionProperty<T> { Expression: NodePortExpression<T> exp })
+            return false;
+
+        return !EqualityComparer<T>.Default.Equals(exp.Value, typed.Value);
     }
 
     public void CopyFrom(IItemValue itemValue)
@@ -169,6 +197,28 @@ public class NodePortExpression<T> : IReplacingExpression<T>, INodePortExpressio
 
     public T Evaluate(ExpressionContext context)
     {
+        if (context.PropertyOverrides is { } overrides)
+        {
+            if (context.CurrentProperty is IProperty<T> currentProperty
+                && overrides.TryGetValue(currentProperty, out T overrideValue))
+            {
+                return overrideValue;
+            }
+
+            if (overrides.IsNodePortSuppressed(context.CurrentProperty))
+            {
+                if (Replaced is { } replaced)
+                {
+                    return replaced.Evaluate(context);
+                }
+
+                if (context.CurrentProperty is IProperty<T> fallbackProperty)
+                {
+                    return fallbackProperty.Value;
+                }
+            }
+        }
+
         return Value!;
     }
 

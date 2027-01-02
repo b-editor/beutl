@@ -154,6 +154,11 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
 
     public T Evaluate(EvaluationContext context)
     {
+        if (context.PropertyOverrides is { } overrides && overrides.TryGetValue(this, out T overrideValue))
+        {
+            return ValidateAndCoerce(overrideValue);
+        }
+
         T value;
 
         // Keyframes on top are evaluated without an ExpressionContext.

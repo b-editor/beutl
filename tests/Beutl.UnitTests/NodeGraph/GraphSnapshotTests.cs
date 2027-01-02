@@ -1,6 +1,8 @@
 ﻿using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Proxy;
@@ -248,6 +250,91 @@ public sealed class GraphSnapshotTests
         }
 
         Assert.That(connection.Status.Value, Is.EqualTo(ConnectionStatus.Disconnected));
+    }
+
+    [Test]
+    public void BuildPostsExpressionUpdatesInsteadOfMutatingDocumentSynchronously()
+    {
+        var model = new GraphModel();
+        var factory = new FactoryNode<Pen>();
+        var brush = new SolidColorBrush { Opacity = { Value = 77f } };
+        factory.Object.Value.Brush.Value = brush;
+        model.Nodes.Add(factory);
+        INestedInputPort opacityPort = factory.NestedInputPorts.Single(port => ReferenceEquals(port.Property?.GetEngineProperty(), brush.Opacity));
+        model.Connect(opacityPort, Source(model, 12f));
+        Assert.That(brush.Opacity.Expression, Is.InstanceOf<NodePortExpression<float>>());
+
+        // Overriding Brush rejects the nested Opacity input; Build must marshal restoring the expression.
+        factory.Object.Value.Brush.Expression = Expression.CreateReference<Brush>(Guid.NewGuid());
+        var posted = new List<Action>();
+        GraphSnapshot.PostToDocumentThread = posted.Add;
+        try
+        {
+            using var snapshot = new GraphSnapshot();
+            snapshot.Build(model, CompositionContext.Default);
+            Assert.That(brush.Opacity.Expression, Is.InstanceOf<NodePortExpression<float>>());
+            Assert.That(posted, Has.Count.GreaterThanOrEqualTo(1));
+
+            posted.ForEach(write => write());
+            Assert.That(brush.Opacity.Expression, Is.Null);
+        }
+        finally
+        {
+            GraphSnapshot.PostToDocumentThread = null;
+        }
+    }
+
+    [Test]
+    public void EvaluationUsesPerSnapshotPortValuesWithoutMutatingSharedDocument()
+    {
+        var model = new GraphModel();
+        var factory = new FactoryNode<Pen>();
+        var probe = new GroupPenProbeNode();
+        model.Nodes.Add(factory);
+        model.Nodes.Add(probe);
+
+        IOutputPort source = Source(model, 10f);
+        var animation = new KeyFrameAnimation<float>
+        {
+            UseGlobalClock = { Value = true },
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(0) }, Value = { Value = 10f }, Easing = { Value = new LinearEasing() } },
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 50f }, Easing = { Value = new LinearEasing() } }
+            }
+        };
+        ((NodePropertyAdapter<float>)source.FindHierarchicalParent<GraphNode>()!.Items[0].Property!).Animation = animation;
+
+        model.Connect((IInputPort)factory.Items.Single(p => p.Name.Value == "Thickness"), source);
+        model.Connect(probe.Input, (IOutputPort)factory.Items.Single(p => p.Name.Value == "Output"));
+
+        var posted = new List<Action>();
+        GraphSnapshot.PostToDocumentThread = posted.Add;
+        try
+        {
+            var documentExpr = (NodePortExpression<float>)factory.Object.Value.Thickness.Expression!;
+            documentExpr.Value = 999f;
+
+            using var firstSnapshot = new GraphSnapshot();
+            using var secondSnapshot = new GraphSnapshot();
+            var contextAt0 = new CompositionContext(MediaTime.FromSeconds(0)) { DisableResourceShare = true };
+            var contextAt1 = new CompositionContext(MediaTime.FromSeconds(1)) { DisableResourceShare = true };
+
+            firstSnapshot.Build(model, contextAt0);
+            secondSnapshot.Build(model, contextAt1);
+
+            firstSnapshot.Evaluate(contextAt0);
+            Assert.That(probe.LastThickness, Is.EqualTo(10f).Within(0.01f));
+            Assert.That(documentExpr.Value, Is.EqualTo(999f), "DisableResourceShare evaluation must not overwrite document expression state.");
+
+            secondSnapshot.Evaluate(contextAt1);
+            Assert.That(probe.LastThickness, Is.EqualTo(50f).Within(0.01f));
+            Assert.That(documentExpr.Value, Is.EqualTo(999f));
+        }
+        finally
+        {
+            GraphSnapshot.PostToDocumentThread = null;
+        }
     }
 
     [Test]

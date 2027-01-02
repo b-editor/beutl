@@ -27,6 +27,7 @@ public class ExpressionContext : EvaluationContext
         {
             PreviewTimeRange = PreviewTimeRange,
             Substitution = Substitution,
+            PropertyOverrides = PropertyOverrides,
             StandInTimeOffset = StandInTimeOffset
         };
     }
