@@ -502,7 +502,8 @@ public class NestedInputPortTests
         input.AddNodePort((IInputPort)factory.Items.Single(p => p.Name.Value == "Brush"), out _);
         output.AddNodePort((IOutputPort)factory.Items.Single(p => p.Name.Value == "Output"), out _);
         var roots = group.Items.ToArray();
-        graph.Connect(Find(group, brush.Opacity), Source(graph, 25f));
+        var exposed = (Brush)roots.OfType<IInputPort>().Single().Property!.GetValue()!;
+        graph.Connect(Find(group, exposed.Opacity), Source(graph, 25f));
 
         Evaluate(graph);
 
