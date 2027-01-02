@@ -407,6 +407,26 @@ public class GraphEditorInteractionTests
     }
 
     [AvaloniaTest]
+    [TestCase(-1.0, 0.0, -1.0)]
+    [TestCase(-1.0, 0.5, -0.5)]
+    [TestCase(-1.0, -0.5, -1.0)]
+    [TestCase(0.5, -1.0, 0.0)]
+    public async Task Group_retime_stops_at_zero_or_where_a_key_was_before_it(double first, double delta, double expected)
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        graph.First.KeyTime.Value = MediaTime.FromSeconds(first);
+        graph.Model.HistoryManager.Commit();
+        var snapshot = new GraphEditorDragSnapshot(graph.Model.SelectedView.Value!);
+        Assert.That(snapshot.Entries, Has.Length.EqualTo(2));
+
+        Assert.That(snapshot.Apply(entry => (entry.Time.ToSeconds() + delta, entry.Number + 10)), Is.True);
+
+        Assert.That(graph.First.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(expected)));
+        Assert.That(graph.Second.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.5 + expected - first)));
+        Assert.That(graph.First.Value.Value, Is.EqualTo(110));
+    }
+
+    [AvaloniaTest]
     public async Task Crossing_keyframes_preserves_selection_and_escape_rolls_back_drag()
     {
         using var graph = await GraphScope.CreateAsync(separateHandles: true, selectAll: false);

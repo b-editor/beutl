@@ -64,8 +64,10 @@ internal sealed class GraphEditorDragSnapshot
         Rational rate = editor.Scene.GetFrameRate();
         var changes = Entries.Select(entry => (Entry: entry, Result: transform(entry))).ToArray();
         if (changes.Any(change => !double.IsFinite(change.Result.Time))) return false;
-        // Clamp the group as a whole so its spacing is preserved at time zero.
-        double correction = Math.Max(0, -changes.Min(x => x.Result.Time));
+        // Clamp the group as a whole so its spacing is preserved at time zero. A group that began before zero, as after
+        // its clip was trimmed, stops where it began.
+        double earliest = Math.Min(0, Entries.Min(x => x.Time.ToSeconds()));
+        double correction = Math.Max(0, earliest - changes.Min(x => x.Result.Time));
         var times = changes.Select(change => MediaTime.FromSeconds(change.Result.Time + correction).RoundToFrame(rate, MidpointRounding.AwayFromZero)).ToArray();
         var selected = Entries.Select(x => x.Model).ToHashSet();
         // Only selected segments are mirrored. Reject unsupported interpolation before any
