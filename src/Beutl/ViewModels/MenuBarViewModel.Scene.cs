@@ -155,7 +155,7 @@ public partial class MenuBarViewModel
         try
         {
             ElementPasteOutcome outcome = await viewModel.GetRequiredService<IElementClipboardService>()
-                .PasteAsync(scene, start, layer);
+                .PasteSkippingLocksAsync(scene, start, layer);
             if (outcome.AddFailure is { } failure)
             {
                 TimelineTabViewModel.ShowPasteFailure(Notifications, failure);

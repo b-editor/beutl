@@ -230,6 +230,26 @@ public sealed class PreviewSelectionBarTests
     }
 
     [AvaloniaTest]
+    public async Task Duplicates_of_a_group_go_after_its_empty_rows()
+    {
+        using PreviewEditingHost host = await OpenAsync();
+        Scene scene = host.Editor.Scene;
+        await host.PressAsync(s_title);
+        await host.PressAsync(s_band, RawInputModifiers.Shift);
+        await host.PressBarAsync(PreviewAction.Group);
+        GroupElement group = GroupElement.Of(host.Selection.SelectedElements.Single())!.Value;
+        group.Portal.Count.Value += 10;
+        host.History.Commit("Setup");
+        Element[] before = [.. scene.Children];
+
+        host.Player.DuplicateSelection();
+
+        Element[] copies = [.. scene.Children.Except(before)];
+        Assert.That(copies, Has.Length.EqualTo(3));
+        Assert.That(copies.Min(element => element.ZIndex.Value), Is.GreaterThan(group.LastLayer));
+    }
+
+    [AvaloniaTest]
     public async Task Shift_takes_an_element_out_again_also_on_the_mark_in_its_middle()
     {
         using PreviewEditingHost host = await OpenAsync();
