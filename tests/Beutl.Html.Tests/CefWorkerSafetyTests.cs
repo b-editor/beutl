@@ -158,6 +158,163 @@ public class CefWorkerSafetyTests
         Assert.That(CanAcquireLease(buffer), Is.False);
     }
 
+    [Test]
+    public async Task CloseAllAsync_waits_for_in_flight_ClosePageAsync_after_entry_is_removed()
+    {
+        const int length = 64;
+        string name = "beutl-test-close-inflight-" + Guid.NewGuid().ToString("N");
+        var buffer = SharedMemoryBuffer.Create(name, length);
+        var closeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowClose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool closeCompleted = false;
+        var options = new PageOptions(
+            Path.GetTempPath(),
+            "index.html",
+            Width: 4,
+            Height: 4,
+            DeviceScaleFactor: 1f,
+            VariablesJson: null,
+            ReadyTimeout: TestLimits.Hang,
+            FrameTimeout: TestLimits.Hang * 2);
+        var session = new PageSession(options);
+
+        var host = new WorkerHost(connection: null, mainThread: new SynchronizationContext())
+        {
+            CloseSessionOverride = async s =>
+            {
+                closeStarted.TrySetResult();
+                await allowClose.Task;
+                await s.CloseAsync();
+                Volatile.Write(ref closeCompleted, true);
+            },
+        };
+        host.AddPageForTest(1, session, buffer, length);
+
+        Task closeRequest = host.StartRequest(
+            IpcMessage.Create(1, MessageType.CloseHtmlPage, new HtmlClosePageRequest { PageId = 1 }));
+
+        await closeStarted.Task.WaitAsync(TestLimits.Hang);
+        Assert.That(host.PageCount, Is.EqualTo(0));
+
+        Task closeAll = host.CloseAllAsync();
+        await Task.Delay(50); // short wait: confirm CloseAllAsync stays pending until in-flight ClosePageAsync finishes
+        Assert.That(closeAll.IsCompleted, Is.False);
+
+        allowClose.TrySetResult();
+        await closeAll.WaitAsync(TestLimits.Hang);
+        await closeRequest.WaitAsync(TestLimits.Hang);
+
+        Assert.That(Volatile.Read(ref closeCompleted), Is.True);
+        Assert.That(host.PageCount, Is.EqualTo(0));
+        Assert.That(host.InFlightRequestCount, Is.EqualTo(0));
+        Assert.That(buffer.HasActiveLeases, Is.False);
+        Assert.That(CanAcquireLease(buffer), Is.False);
+    }
+
+    [Test]
+    public async Task CloseAllAsync_waits_for_and_cleans_up_in_flight_OpenPageAsync_finishing_after_shutdown()
+    {
+        const int length = 64;
+        string name = "beutl-test-open-inflight-" + Guid.NewGuid().ToString("N");
+        using var hostBuffer = SharedMemoryBuffer.Create(name, length);
+        var openStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var openCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowOpenReturn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowCloseFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int closeCount = 0;
+
+        var host = new WorkerHost(connection: null, mainThread: new SynchronizationContext())
+        {
+            OpenSessionOverride = async (_, ct) =>
+            {
+                using CancellationTokenRegistration reg = ct.Register(() => openCanceled.TrySetResult());
+                openStarted.TrySetResult();
+                await allowOpenReturn.Task;
+                return new PageInfo(
+                    HasFrameContract: true,
+                    Duration: 1.0,
+                    DeclarationsJson: null,
+                    Warnings: [],
+                    LoadMilliseconds: 1.0);
+            },
+            CloseSessionOverride = async s =>
+            {
+                closeStarted.TrySetResult();
+                await allowCloseFinish.Task;
+                await s.CloseAsync();
+                Interlocked.Increment(ref closeCount);
+            },
+        };
+
+        Task openRequest = host.StartRequest(
+            IpcMessage.Create(1, MessageType.OpenHtmlPage, new HtmlOpenPageRequest
+            {
+                BufferName = name,
+                BufferCapacity = length,
+                Width = 4,
+                Height = 4,
+                DeviceScaleFactor = 1f,
+                RootDirectory = Path.GetTempPath(),
+                EntryFile = "index.html",
+                ReadyTimeoutMilliseconds = (int)TestLimits.Hang.TotalMilliseconds,
+                FrameTimeoutMilliseconds = (int)TestLimits.Hang.TotalMilliseconds,
+            }));
+
+        await openStarted.Task.WaitAsync(TestLimits.Hang);
+
+        Task closeAll = host.CloseAllAsync();
+        await openCanceled.Task.WaitAsync(TestLimits.Hang);
+
+        // Simulate OpenAsync completing with a PageInfo right after shutdown began.
+        allowOpenReturn.TrySetResult();
+
+        await closeStarted.Task.WaitAsync(TestLimits.Hang);
+        Assert.That(host.PageCount, Is.EqualTo(0));
+
+        await Task.Delay(50); // short wait: confirm CloseAllAsync stays pending until late OpenPageAsync teardown completes
+        Assert.That(closeAll.IsCompleted, Is.False);
+
+        allowCloseFinish.TrySetResult();
+        await closeAll.WaitAsync(TestLimits.Hang);
+        await openRequest.WaitAsync(TestLimits.Hang);
+
+        Assert.That(Volatile.Read(ref closeCount), Is.EqualTo(1));
+        Assert.That(host.PageCount, Is.EqualTo(0));
+        Assert.That(host.InFlightRequestCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task CloseAllAsync_bounds_wait_when_in_flight_request_is_wedged()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new WorkerHost(connection: null, mainThread: new SynchronizationContext())
+        {
+            // short wait: verify bounded shutdown timeout returns promptly when a request is wedged
+            ShutdownTimeout = TimeSpan.FromMilliseconds(100),
+        };
+
+        Task wedged = host.TrackRequest(async () =>
+        {
+            started.TrySetResult();
+            await release.Task;
+        });
+
+        await started.Task.WaitAsync(TestLimits.Hang);
+
+        try
+        {
+            await host.CloseAllAsync().WaitAsync(TestLimits.Hang);
+            Assert.That(wedged.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await wedged.WaitAsync(TestLimits.Hang);
+        }
+    }
+
     private static unsafe bool CanAcquireLease(SharedMemoryBuffer buffer)
     {
         if (!buffer.TryAcquireLease(out _))

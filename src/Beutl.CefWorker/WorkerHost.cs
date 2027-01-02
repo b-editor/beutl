@@ -11,12 +11,18 @@ namespace Beutl.CefWorker;
 /// <summary>Answers the host's requests: opens pages, renders their frames, and closes them.</summary>
 internal sealed class WorkerHost
 {
+    private static readonly TimeSpan s_defaultShutdownTimeout = TimeSpan.FromSeconds(10);
+
     private readonly IpcConnection? _connection;
     private readonly SynchronizationContext _mainThread;
+    private readonly object _stateLock = new();
+    private readonly HashSet<Task> _inFlightRequests = [];
+    private readonly CancellationTokenSource _shutdownCts = new();
 
     // Written on the CEF thread, read on any.
     private readonly ConcurrentDictionary<int, PageEntry> _pages = new();
     private int _nextPageId;
+    private volatile bool _shuttingDown;
 
     public WorkerHost(IpcConnection connection, CefMainThread mainThread)
         : this((IpcConnection?)connection, (SynchronizationContext)mainThread)
@@ -27,6 +33,25 @@ internal sealed class WorkerHost
     {
         _connection = connection;
         _mainThread = mainThread;
+    }
+
+    internal Func<PageSession, CancellationToken, Task<PageInfo>>? OpenSessionOverride { get; set; }
+
+    internal Func<PageSession, Task>? CloseSessionOverride { get; set; }
+
+    internal TimeSpan ShutdownTimeout { get; set; } = s_defaultShutdownTimeout;
+
+    internal int PageCount => _pages.Count;
+
+    internal int InFlightRequestCount
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _inFlightRequests.Count;
+            }
+        }
     }
 
     internal sealed class PageEntry(PageSession session, SharedMemoryBuffer buffer, long frameBytes)
@@ -48,38 +73,96 @@ internal sealed class WorkerHost
 
     public async Task RunAsync(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested)
+        using CancellationTokenRegistration cancelRegistration = ct.Register(
+            static state => ((WorkerHost)state!).BeginShutdown(),
+            this);
+        try
         {
-            IpcMessage? message;
-            try
+            while (!ct.IsCancellationRequested)
             {
-                message = await _connection!.ReceiveAsync(ct);
+                IpcMessage? message;
+                try
+                {
+                    message = await _connection!.ReceiveAsync(ct);
+                }
+                catch (IOException)
+                {
+                    break;
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
+                if (message == null)
+                {
+                    break;
+                }
+
+                if (message.Type == MessageType.Shutdown)
+                {
+                    await SafeSendAsync(IpcMessage.CreateSimple(message.Id, MessageType.Shutdown), ct);
+                    break;
+                }
+
+                // Requests run side by side; the pages and the CEF thread order what has to be ordered.
+                _ = StartRequest(message);
             }
-            catch (IOException)
+        }
+        finally
+        {
+            await CloseAllAsync();
+        }
+    }
+
+    internal Task StartRequest(IpcMessage message)
+        => TrackRequest(() => HandleAsync(message, _shutdownCts.Token));
+
+    internal Task TrackRequest(Func<Task> work)
+    {
+        Task? task = null;
+        lock (_stateLock)
+        {
+            if (_shuttingDown)
             {
-                break;
-            }
-            catch (OperationCanceledException)
-            {
-                break;
+                return Task.CompletedTask;
             }
 
-            if (message == null)
+            task = Task.Run(async () =>
             {
-                break;
-            }
+                try
+                {
+                    await work();
+                }
+                finally
+                {
+                    lock (_stateLock)
+                    {
+                        _inFlightRequests.Remove(task!);
+                    }
+                }
+            }, CancellationToken.None);
 
-            if (message.Type == MessageType.Shutdown)
-            {
-                await SafeSendAsync(IpcMessage.CreateSimple(message.Id, MessageType.Shutdown), ct);
-                break;
-            }
-
-            // Requests run side by side; the pages and the CEF thread order what has to be ordered.
-            _ = Task.Run(() => HandleAsync(message, ct), CancellationToken.None);
+            _inFlightRequests.Add(task);
         }
 
-        await CloseAllAsync();
+        return task;
+    }
+
+    private void BeginShutdown()
+    {
+        lock (_stateLock)
+        {
+            _shuttingDown = true;
+        }
+
+        try
+        {
+            _shutdownCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     private async Task HandleAsync(IpcMessage message, CancellationToken ct)
@@ -100,7 +183,11 @@ internal sealed class WorkerHost
         }
         catch (Exception ex)
         {
-            WorkerLog.Warning($"{message.Type} failed: {ex.Message}");
+            if (!_shuttingDown || ex is not OperationCanceledException)
+            {
+                WorkerLog.Warning($"{message.Type} failed: {ex.Message}");
+            }
+
             response = IpcMessage.CreateError(message.Id, ex.Message, ex.StackTrace);
         }
 
@@ -109,9 +196,14 @@ internal sealed class WorkerHost
 
     private async Task SafeSendAsync(IpcMessage response, CancellationToken ct)
     {
+        if (_connection is null)
+        {
+            return;
+        }
+
         try
         {
-            await _connection!.SendAsync(response, ct);
+            await _connection.SendAsync(response, ct);
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
         {
@@ -132,6 +224,13 @@ internal sealed class WorkerHost
 
     private async Task<IpcMessage> OpenPageAsync(IpcMessage message, CancellationToken ct)
     {
+        if (_shuttingDown)
+        {
+            throw new OperationCanceledException("The worker is shutting down.");
+        }
+
+        ct.ThrowIfCancellationRequested();
+
         HtmlOpenPageRequest request = message.GetPayload<HtmlOpenPageRequest>()
             ?? throw new InvalidOperationException("Missing payload for OpenHtmlPage.");
         if (request.Width <= 0 || request.Height <= 0 || request.Width > 16384 || request.Height > 16384)
@@ -164,9 +263,27 @@ internal sealed class WorkerHost
             request.EntryText));
         try
         {
-            PageInfo info = await session.OpenAsync(ct);
-            int id = ++_nextPageId;
-            _pages[id] = new PageEntry(session, buffer, frameBytes);
+            PageInfo info = OpenSessionOverride is { } openOverride
+                ? await openOverride(session, ct)
+                : await session.OpenAsync(ct);
+
+            int id = 0;
+            bool registered = false;
+            lock (_stateLock)
+            {
+                if (!_shuttingDown)
+                {
+                    id = ++_nextPageId;
+                    _pages[id] = new PageEntry(session, buffer, frameBytes);
+                    registered = true;
+                }
+            }
+
+            if (!registered)
+            {
+                throw new OperationCanceledException("The worker is shutting down.");
+            }
+
             return IpcMessage.Create(message.Id, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse
             {
                 PageId = id,
@@ -182,8 +299,15 @@ internal sealed class WorkerHost
         }
         catch
         {
-            await session.CloseAsync();
-            buffer.Dispose();
+            try
+            {
+                await CloseSessionAsync(session);
+            }
+            finally
+            {
+                buffer.Dispose();
+            }
+
             throw;
         }
     }
@@ -400,18 +524,77 @@ internal sealed class WorkerHost
         return IpcMessage.CreateSimple(message.Id, MessageType.CloseHtmlPageResult);
     }
 
-    private async Task CloseAllAsync()
+    internal async Task CloseAllAsync()
     {
+        var shutdownWatch = System.Diagnostics.Stopwatch.StartNew();
+        Task[] inFlight;
+        lock (_stateLock)
+        {
+            _shuttingDown = true;
+            inFlight = [.. _inFlightRequests];
+        }
+
+        try
+        {
+            _shutdownCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        foreach (PageEntry entry in _pages.Values)
+        {
+            entry.Closed = true;
+            try
+            {
+                entry.Lifetime.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        if (inFlight.Length > 0)
+        {
+            Task allInFlight = Task.WhenAll(inFlight);
+            using var timeoutCts = new CancellationTokenSource();
+            Task timeout = Task.Delay(ShutdownTimeout, timeoutCts.Token);
+            Task finished = await Task.WhenAny(allInFlight, timeout);
+            if (finished == allInFlight)
+            {
+                timeoutCts.Cancel();
+                try
+                {
+                    await allInFlight;
+                }
+                catch
+                {
+                    // Individual request failures are handled inside HandleAsync.
+                }
+            }
+            else
+            {
+                WorkerLog.Warning($"Timed out waiting {ShutdownTimeout.TotalSeconds:0.#} seconds for {inFlight.Length} in-flight request(s) to finish during shutdown.");
+                _ = allInFlight.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            }
+        }
+
         foreach (int id in _pages.Keys.ToArray())
         {
             if (_pages.TryRemove(id, out PageEntry? entry))
             {
-                await CloseEntryAsync(entry);
+                TimeSpan remaining = ShutdownTimeout - shutdownWatch.Elapsed;
+                if (remaining < TimeSpan.Zero)
+                {
+                    remaining = TimeSpan.Zero;
+                }
+
+                await CloseEntryAsync(entry, remaining);
             }
         }
     }
 
-    internal async Task CloseEntryAsync(PageEntry entry)
+    internal async Task CloseEntryAsync(PageEntry entry, TimeSpan? gateTimeout = null)
     {
         entry.Closed = true;
         try
@@ -422,12 +605,29 @@ internal sealed class WorkerHost
         {
         }
 
-        await entry.Gate.WaitAsync();
+        bool acquired;
+        if (gateTimeout is { } limit)
+        {
+            acquired = await entry.Gate.WaitAsync(limit);
+        }
+        else
+        {
+            await entry.Gate.WaitAsync();
+            acquired = true;
+        }
+
+        if (!acquired)
+        {
+            WorkerLog.Warning("Timed out waiting for an in-flight page operation during shutdown.");
+            entry.Buffer.Dispose();
+            return;
+        }
+
         try
         {
             await _mainThread.InvokeAsync(async () =>
             {
-                await entry.Session.CloseAsync();
+                await CloseSessionAsync(entry.Session);
                 return 0;
             });
         }
@@ -443,4 +643,9 @@ internal sealed class WorkerHost
             entry.Lifetime.Dispose();
         }
     }
+
+    private Task CloseSessionAsync(PageSession session)
+        => CloseSessionOverride is { } closeOverride
+            ? closeOverride(session)
+            : session.CloseAsync();
 }
