@@ -411,7 +411,12 @@ public sealed class FrameInterpolationServiceTests
         Assert.That(created, Is.EqualTo(new[] { 16, 32 }));
         Assert.That(live.State, Is.EqualTo(MediaAnalysisState.Done));
 
-        // Once the others rest, it gets ready for the one that was left out.
+        // Drawn together with the others, it would only take the place of one of them.
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.That(late.Wait(100), Is.False);
+
+        // Once it is drawn without them, it gets ready.
+        Assert.That(FindOfWidth(live, 48), Is.Null);
         time.Advance(TimeSpan.FromMinutes(1));
         Assert.That(late.Wait(s_limit), Is.True);
         Assert.That(live.PrepareAsync(new PixelSize(48, 16), CancellationToken.None).Wait(s_limit), Is.True);
@@ -421,7 +426,6 @@ public sealed class FrameInterpolationServiceTests
     [TestCase(16, 32, 48, 1)]
     [TestCase(48, 32, 16, 1)]
     [TestCase(32, 48, 16, 1)]
-    [TestCase(16, 32, 48, 12)]
     [TestCase(16, 32, 48, 100)]
     public void A_still_preview_of_three_sizes_does_not_take_turns_with_them(int first, int second, int third, int moments)
     {
@@ -442,29 +446,21 @@ public sealed class FrameInterpolationServiceTests
         for (int i = 0; i < 5; i++)
         {
             time.Advance(TimeSpan.FromSeconds(10));
-            // The preview is drawn again whenever another size is ready.
-            if (changes.Wait(i == 0 ? s_limit : TimeSpan.FromMilliseconds(50)))
-            {
-                WaitForChanges(1);
-                Draw();
-            }
+            Draw();
         }
 
-        Assert.That(created, Is.EqualTo(3));
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.That(changes.Wait(100), Is.False);
+        Assert.That(created, Is.EqualTo(2));
 
-        // Moving on in the video lets the size that is missing have its turn.
-        int missing = new[] { 16, 32, 48 }.Single(width => FindOfWidth(live, width) is null);
-        if (moments > 12)
-        {
-            // With more moments than are remembered, that takes drawing it alone.
-            time.Advance(TimeSpan.FromSeconds(10));
-        }
-
-        FindOfWidth(live, missing, phase: 16);
+        // With one of the others gone, and its frames drawn from what was made before, there is room.
+        Assert.That(FindOfWidth(live, 48), Is.Null);
+        live.Reused(new PixelSize(32, 16));
         time.Advance(TimeSpan.FromSeconds(10));
         WaitForChanges(2);
-        Assert.That(FindOfWidth(live, missing, phase: 16), Is.Not.Null);
-        Assert.That(created, Is.EqualTo(4));
+        Assert.That(FindOfWidth(live, 48), Is.Not.Null);
+        Assert.That(FindOfWidth(live, 32), Is.Not.Null);
+        Assert.That(created, Is.EqualTo(3));
 
         void Draw()
         {
@@ -483,7 +479,7 @@ public sealed class FrameInterpolationServiceTests
     }
 
     [Test]
-    public void A_size_given_up_in_a_still_preview_comes_back_when_drawn_alone()
+    public void A_size_left_out_after_moving_on_gets_ready_once_the_others_rest()
     {
         var time = new FakeTimeProvider();
         using var changes = new SemaphoreSlim(0);
@@ -491,21 +487,13 @@ public sealed class FrameInterpolationServiceTests
         live.Changed += () => changes.Release();
         foreach (int width in new[] { 16, 32 })
             Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        time.Advance(TimeSpan.FromSeconds(5));
         Assert.That(FindOfWidth(live, 48), Is.Null);
+
         time.Advance(TimeSpan.FromSeconds(10));
         for (int i = 0; i < 6; i++)
             Assert.That(changes.Wait(s_limit), Is.True);
-        Assert.That(FindOfWidth(live, 32), Is.Not.Null);
         Assert.That(FindOfWidth(live, 48), Is.Not.Null);
-        Assert.That(FindOfWidth(live, 16), Is.Null);
-        time.Advance(TimeSpan.FromSeconds(10));
-        Assert.That(changes.CurrentCount, Is.Zero);
-
-        Assert.That(FindOfWidth(live, 16), Is.Null);
-        time.Advance(TimeSpan.FromSeconds(10));
-        for (int i = 0; i < 2; i++)
-            Assert.That(changes.Wait(s_limit), Is.True);
-        Assert.That(FindOfWidth(live, 16), Is.Not.Null);
     }
 
     [TestCase(false)]

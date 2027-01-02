@@ -19,10 +19,8 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     private const int MaxSizesInUse = 4;
     // A size that was asked for within this time is in use, and does not make room for another one.
     private static readonly TimeSpan s_inUse = TimeSpan.FromSeconds(10);
-    // Sizes that were asked for this close to each other are taken to be drawn together.
+    // Sizes that a preview drew this close to each other are taken to be in the same picture.
     private static readonly TimeSpan s_together = TimeSpan.FromSeconds(2);
-    // How many moments of one size are remembered, for several videos of that size in one picture.
-    private const int MaxShown = 64;
     // Those that come next while the video plays are made with the one that is asked for, which takes less time than one after the other.
     private const int MaxAtOnce = VideoFramePair.MaxMade;
     private static readonly ILogger s_logger = Log.CreateLogger<LiveInterpolation>();
@@ -32,12 +30,10 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     private readonly List<Entry> _sizes = [];
     // The size that a preview asked for while all others were in use.
     private PixelSize? _leftOut;
-    private Shown _leftOutShown;
     private long _leftOutAt;
-    // What was asked for last of each size, and when.
-    private readonly Dictionary<PixelSize, Asked> _asked = [];
-    // The sizes of a still preview for which the timer has made room once. Making room again would only take turns with them.
-    private Dictionary<PixelSize, Asked>? _held;
+    // More sizes were drawn together than can be kept. Until that is over, only the timer makes room for another one, once it is
+    // known which sizes are drawn with it.
+    private bool _isCrowded;
     private ITimer? _later;
     private long _started;
     private bool _isDisposed;
@@ -66,9 +62,19 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         lock (_lock)
         {
             _sizes.RemoveAll(static item => item.Interpolator.IsFaulted);
-            _held = null;
+            _isCrowded = false;
         }
         Changed?.Invoke();
+    }
+
+    // A preview draws a frame of size that was made before.
+    public void Reused(PixelSize size)
+    {
+        lock (_lock)
+        {
+            if (_sizes.Find(item => item.Size == size) is { } known)
+                known.Drawn = _time.GetTimestamp();
+        }
     }
 
     // Has it ready for frames of size before they are drawn.
@@ -147,7 +153,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     {
         while (true)
         {
-            if (Start(new PixelSize(before.Width, before.Height), request.Waits, new Shown(request.Frame, request.Phase)) is not { } starting)
+            if (Start(new PixelSize(before.Width, before.Height), request.Waits) is not { } starting)
                 return null;
             if (request.Waits)
                 starting.WaitAsync(request.CancellationToken).GetAwaiter().GetResult();
@@ -176,11 +182,11 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     }
 
     // Null for a preview where all the sizes that can be kept are in use: taking turns with them would get none of them ready.
-    private Task<ILiveInterpolator>? Start(PixelSize size, bool waits, Shown? shown = null)
+    private Task<ILiveInterpolator>? Start(PixelSize size, bool waits)
     {
         try
         {
-            return StartCore(size, waits, shown);
+            return StartCore(size, waits);
         }
         finally
         {
@@ -188,7 +194,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         }
     }
 
-    private Task<ILiveInterpolator>? StartCore(PixelSize size, bool waits, Shown? shown)
+    private Task<ILiveInterpolator>? StartCore(PixelSize size, bool waits)
     {
         Entry entry;
         lock (_lock)
@@ -196,21 +202,12 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             int index = _sizes.FindIndex(item => item.Size == size);
             if (waits)
-                _held = null;
-            if (shown is { } now)
-            {
-                Note(size, now);
-                if (_held is not null && index < 0)
-                {
-                    LeaveOut(size, now);
-                    return null;
-                }
-            }
-
+                _isCrowded = false;
             if (index >= 0)
             {
                 Entry known = _sizes[index];
                 known.Used = _time.GetTimestamp();
+                known.Drawn = known.Used;
                 _sizes.RemoveAt(index);
                 _sizes.Insert(0, known);
                 // What a render that waited kept beyond the usual.
@@ -218,12 +215,22 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
                 return known.Interpolator;
             }
 
+            if (_isCrowded && _sizes.Count >= MaxSizes)
+            {
+                _leftOut = size;
+                _leftOutAt = _time.GetTimestamp();
+                LookAgainLater(s_together);
+                return null;
+            }
+
             ReleaseResting(MaxSizes - 1);
             if (_sizes.Count >= MaxSizes)
             {
                 if (!waits)
                 {
-                    LeaveOut(size, shown ?? default);
+                    _leftOut = size;
+                    _leftOutAt = _time.GetTimestamp();
+                    LookAgainLater(s_inUse);
                     return null;
                 }
 
@@ -239,6 +246,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             if (_leftOut == size)
                 _leftOut = null;
             entry = new Entry(size, ++_started) { Used = _time.GetTimestamp() };
+            entry.Drawn = entry.Used;
             entry.Interpolator = Task.Factory.StartNew(
                 () =>
                 {
@@ -256,7 +264,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             _sizes.Insert(0, entry);
             if (_sizes.Count > MaxSizes)
-                LookAgainLater();
+                LookAgainLater(s_inUse);
         }
 
         entry.Interpolator.ContinueWith(
@@ -269,68 +277,6 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
             CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         Changed?.Invoke();
         return entry.Interpolator;
-    }
-
-    private void LeaveOut(PixelSize size, Shown shown)
-    {
-        _leftOut = size;
-        _leftOutShown = shown;
-        _leftOutAt = _time.GetTimestamp();
-        LookAgainLater();
-    }
-
-    // Other sizes, or another moment of one, mean that the preview shows something else now.
-    private void Note(PixelSize size, Shown shown)
-    {
-        if (_held is not null)
-        {
-            if (!_held.TryGetValue(size, out Asked? held))
-                _held = null;
-            // One that was only got ready beforehand shows what it is for now.
-            else if (held.Shown.Count == 0)
-                held.Add(shown);
-            else if (!held.IsFull && !held.Shown.Contains(shown))
-                _held = null;
-        }
-
-        long now = _time.GetTimestamp();
-        if (!_asked.TryGetValue(size, out Asked? asked))
-        {
-            if (_asked.Count > MaxSizesInUse * 2)
-            {
-                foreach (PixelSize old in _asked.Keys.Where(key => _held?.ContainsKey(key) != true && !_sizes.Exists(item => item.Size == key)).ToArray())
-                    _asked.Remove(old);
-            }
-
-            _asked[size] = asked = new Asked();
-        }
-        else if (_time.GetElapsedTime(asked.At, now) > s_together)
-        {
-            _asked[size] = asked = new Asked();
-        }
-
-        asked.Add(shown);
-        asked.At = now;
-    }
-
-    private bool IsDrawnWithOthers(PixelSize size)
-        => _sizes.Exists(item => item.Size != size && _asked.TryGetValue(item.Size, out Asked? asked)
-                                 && _time.GetElapsedTime(asked.At, _leftOutAt).Duration() <= s_together);
-
-    private void Hold(PixelSize size)
-    {
-        _held = [];
-        foreach ((PixelSize key, Asked asked) in _asked)
-        {
-            if (key == size || _sizes.Exists(item => item.Size == key) || _time.GetElapsedTime(asked.At, _leftOutAt).Duration() <= s_together)
-                _held[key] = asked.Copy();
-        }
-
-        foreach (Entry entry in _sizes)
-            _held.TryAdd(entry.Size, new Asked());
-        if (!_held.TryGetValue(size, out Asked? own))
-            _held[size] = own = new Asked();
-        own.Add(_leftOutShown);
     }
 
     private bool IsResting(Entry entry) => entry.Interpolator.IsCompleted && _time.GetElapsedTime(entry.Used) >= s_inUse;
@@ -363,11 +309,13 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     }
 
     // A preview that stands still does not ask again by itself, and neither does a render that has ended.
-    private void LookAgainLater()
+    private void LookAgainLater(TimeSpan after)
     {
         _later ??= _time.CreateTimer(_ => LookAgain(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _later.Change(s_inUse, Timeout.InfiniteTimeSpan);
+        _later.Change(after, Timeout.InfiniteTimeSpan);
     }
+
+    private bool IsDrawnWithLeftOut(Entry entry) => _time.GetElapsedTime(entry.Drawn, _leftOutAt).Duration() <= s_together;
 
     private void LookAgain()
     {
@@ -384,29 +332,38 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
                 return;
             ReleaseResting(MaxSizes);
             if (_sizes.Count > MaxSizes)
-                LookAgainLater();
+                LookAgainLater(s_inUse);
             if (_leftOut is not { } leftOut)
                 return;
-            if (_held is not null)
+            if (_sizes.Count >= MaxSizes)
             {
-                if (IsDrawnWithOthers(leftOut))
+                // Taking the place of a size in the same picture would only have that one ask for its place back.
+                if (_sizes.TrueForAll(IsDrawnWithLeftOut))
                 {
+                    _isCrowded = true;
                     _leftOut = null;
                     return;
                 }
 
-                _held = null;
+                int free = _sizes.FindLastIndex(item => IsResting(item) && !IsDrawnWithLeftOut(item));
+                if (free < 0)
+                {
+                    LookAgainLater(s_inUse);
+                    return;
+                }
+
+                while (_sizes.Count >= MaxSizes && free >= 0)
+                {
+                    _droppedFailure |= _sizes[free].Interpolator.IsFaulted;
+                    Release(_sizes[free].Interpolator);
+                    _sizes.RemoveAt(free);
+                    free = _sizes.FindLastIndex(item => IsResting(item) && !IsDrawnWithLeftOut(item));
+                }
             }
 
-            if (_sizes.Count >= MaxSizes && !_sizes.Exists(IsResting))
-            {
-                LookAgainLater();
-                return;
-            }
-
+            _isCrowded = false;
             _leftOut = null;
             size = leftOut;
-            Hold(size);
         }
 
         try
@@ -415,34 +372,6 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         }
         catch (ObjectDisposedException)
         {
-        }
-    }
-
-    private readonly record struct Shown(MediaFrame Frame, int Phase);
-
-    private sealed class Asked
-    {
-        public HashSet<Shown> Shown { get; } = [];
-
-        // More moments than are remembered, as while a video plays. Any other one then counts as known, so that a still picture
-        // of that many videos is not taken for a new one each time.
-        public bool IsFull { get; private set; }
-
-        public long At { get; set; }
-
-        public void Add(Shown shown)
-        {
-            if (Shown.Count < MaxShown)
-                Shown.Add(shown);
-            else if (!Shown.Contains(shown))
-                IsFull = true;
-        }
-
-        public Asked Copy()
-        {
-            var copy = new Asked { IsFull = IsFull, At = At };
-            copy.Shown.UnionWith(Shown);
-            return copy;
         }
     }
 
@@ -456,6 +385,9 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         public long Order { get; } = order;
 
         public long Used { get; set; }
+
+        // When a frame of it was last asked for or drawn again.
+        public long Drawn { get; set; }
     }
 
     private static void Release(Task<ILiveInterpolator> interpolator)

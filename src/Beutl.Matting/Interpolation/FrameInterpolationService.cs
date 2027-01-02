@@ -119,6 +119,8 @@ public sealed partial class FrameInterpolationService : IFrameInterpolationProvi
         return [new InterpolatedFrame(request.Phase, Ref<Bitmap>.Create(FrameWarp.Apply(before, after, motion)))];
     }
 
+    void IFrameInterpolationProvider.Reused(PixelSize size) => _live?.Reused(size);
+
     BackgroundMatte? IFrameInterpolationProvider.FindMatte(
         in FrameInterpolationRequest request, VideoFramePair pair, BackgroundMatte before, BackgroundMatte after)
         => _live != null ? _live.FindMatte(request, pair, before, after)
