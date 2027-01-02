@@ -426,6 +426,29 @@ public class GraphEditorInteractionTests
         Assert.That(graph.First.Value.Value, Is.EqualTo(110));
     }
 
+    // -2/24 s lies between two frames at 30 fps, and the nearer one is earlier.
+    [AvaloniaTest]
+    [TestCase(0.0, false)]
+    [TestCase(0.0, true)]
+    [TestCase(-0.5, false)]
+    public async Task Group_retime_keeps_a_negative_key_between_frames_from_moving_earlier(double delta, bool transform)
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        graph.Model.Scene.FrameRate.Value = new Rational(30);
+        MediaTime first = MediaTime.FromFrames(-2, new Rational(24));
+        MediaTime second = MediaTime.FromFrames(34, new Rational(24));
+        graph.First.KeyTime.Value = first;
+        graph.Second.KeyTime.Value = second;
+        graph.Model.HistoryManager.Commit();
+        var snapshot = new GraphEditorDragSnapshot(graph.Model.SelectedView.Value!);
+
+        Assert.That(snapshot.Apply(entry => (entry.Time.ToSeconds() + delta, entry.Number + 10), transformHandles: transform), Is.True);
+
+        Assert.That(graph.First.KeyTime.Value, Is.EqualTo(first));
+        Assert.That(graph.Second.KeyTime.Value, Is.EqualTo(second));
+        Assert.That(graph.First.Value.Value, Is.EqualTo(110));
+    }
+
     [AvaloniaTest]
     public async Task Crossing_keyframes_preserves_selection_and_escape_rolls_back_drag()
     {
