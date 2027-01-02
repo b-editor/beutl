@@ -1974,13 +1974,13 @@
     <value>Fotogramma chiave successivo</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Si sposta sul fotogramma chiave successivo nell'elemento selezionato (o in tutta la scena se non ce n'è).</value>
+    <value>Si sposta sul fotogramma chiave successivo nell'elemento selezionato (o in tutta la scena se non ce n'è). Mentre il puntatore è su una proprietà con fotogrammi chiave, o se ne modifica un numero, contano solo i suoi fotogrammi chiave.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Fotogramma chiave precedente</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Si sposta sul fotogramma chiave precedente nell'elemento selezionato (o in tutta la scena se non ce n'è).</value>
+    <value>Si sposta sul fotogramma chiave precedente nell'elemento selezionato (o in tutta la scena se non ce n'è). Mentre il puntatore è su una proprietà con fotogrammi chiave, o se ne modifica un numero, contano solo i suoi fotogrammi chiave.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Nessun fotogramma chiave a cui spostarsi.</value>

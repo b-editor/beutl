@@ -78,9 +78,7 @@ public static class KeyFrameNavigationHelper
             {
                 foreach (IKeyFrame kf in anim.KeyFrames)
                 {
-                    // Times within a tick of a frame, as a template's key times can be, count as that frame.
-                    MediaTime time = MediaTimeJsonConverter.SnapToFrame(kf.KeyTime.Value, rate)
-                                     + MediaTimeJsonConverter.SnapToFrame(offset, rate);
+                    MediaTime time = GetSeekTime(kf, offset, rate);
                     bool inDirection = forward ? time > current : time < current;
                     bool isCloser = target == null
                         || (forward ? time < target.Value : time > target.Value);
@@ -92,4 +90,9 @@ public static class KeyFrameNavigationHelper
 
         return target;
     }
+
+    // Where the playhead goes for a keyframe. Times within a tick of a frame, as a template's key times can be, count as
+    // that frame.
+    internal static MediaTime GetSeekTime(IKeyFrame keyFrame, MediaTime offset, Rational rate)
+        => MediaTimeJsonConverter.SnapToFrame(keyFrame.KeyTime.Value, rate) + MediaTimeJsonConverter.SnapToFrame(offset, rate);
 }

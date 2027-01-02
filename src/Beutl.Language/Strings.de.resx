@@ -1974,13 +1974,13 @@
     <value>Nächster Keyframe</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Zum nächsten Keyframe im ausgewählten Element springen (oder in der gesamten Szene, wenn keines ausgewählt ist).</value>
+    <value>Zum nächsten Keyframe im ausgewählten Element springen (oder in der gesamten Szene, wenn keines ausgewählt ist). Solange der Zeiger über einer Eigenschaft mit Keyframes ist oder eine ihrer Zahlen bearbeitet wird, zählen nur deren Keyframes.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Vorheriger Keyframe</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Zum vorherigen Keyframe im ausgewählten Element springen (oder in der gesamten Szene, wenn keines ausgewählt ist).</value>
+    <value>Zum vorherigen Keyframe im ausgewählten Element springen (oder in der gesamten Szene, wenn keines ausgewählt ist). Solange der Zeiger über einer Eigenschaft mit Keyframes ist oder eine ihrer Zahlen bearbeitet wird, zählen nur deren Keyframes.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Kein Keyframe zum Anspringen.</value>

@@ -1974,13 +1974,13 @@
     <value>Image clé suivante</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Aller à l'image clé suivante dans l'élément sélectionné (ou dans toute la scène si aucun n'est sélectionné).</value>
+    <value>Aller à l'image clé suivante dans l'élément sélectionné (ou dans toute la scène si aucun n'est sélectionné). Tant que le pointeur survole une propriété avec des images clés, ou qu'un de ses nombres est en cours de saisie, seules ses images clés sont prises en compte.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Image clé précédente</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Aller à l'image clé précédente dans l'élément sélectionné (ou dans toute la scène si aucun n'est sélectionné).</value>
+    <value>Aller à l'image clé précédente dans l'élément sélectionné (ou dans toute la scène si aucun n'est sélectionné). Tant que le pointeur survole une propriété avec des images clés, ou qu'un de ses nombres est en cours de saisie, seules ses images clés sont prises en compte.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Aucune image clé où aller.</value>

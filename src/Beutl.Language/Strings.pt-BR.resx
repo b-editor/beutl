@@ -1974,13 +1974,13 @@
     <value>Próximo quadro-chave</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>Vai para o próximo quadro-chave dentro do elemento selecionado (ou em toda a cena, se nenhum estiver selecionado).</value>
+    <value>Vai para o próximo quadro-chave dentro do elemento selecionado (ou em toda a cena, se nenhum estiver selecionado). Enquanto o ponteiro estiver sobre uma propriedade com quadros-chave, ou um número dela estiver sendo editado, apenas os quadros-chave dela são considerados.</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>Quadro-chave anterior</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>Vai para o quadro-chave anterior dentro do elemento selecionado (ou em toda a cena, se nenhum estiver selecionado).</value>
+    <value>Vai para o quadro-chave anterior dentro do elemento selecionado (ou em toda a cena, se nenhum estiver selecionado). Enquanto o ponteiro estiver sobre uma propriedade com quadros-chave, ou um número dela estiver sendo editado, apenas os quadros-chave dela são considerados.</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>Não há quadro-chave para onde ir.</value>

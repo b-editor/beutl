@@ -535,6 +535,30 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         return (PropertyAdapter as IAnimatablePropertyAdapter)?.Animation;
     }
 
+    // Whether there is a playhead to move from one keyframe of this editor to another.
+    internal bool HasKeyFramesToVisit => !IsDisposed && _clock != null && KeyFrameCount.Value > 0;
+
+    internal bool CanVisitKeyFrame(bool forward)
+        => HasKeyFramesToVisit && (forward ? KeyFrameIndex.Value < KeyFrameCount.Value - 1 : KeyFrameIndex.Value > 0);
+
+    // The time of the keyframe before or after the playhead, for whoever moves it there. An edit being previewed ends
+    // first, with the keyframe it began with.
+    internal MediaTime? FindAdjacentKeyFrame(bool forward)
+    {
+        if (IsPreviewing) Commit();
+        if (!CanVisitKeyFrame(forward) || GetAnimation() is not { KeyFrames.Count: > 0 } animation) return null;
+
+        int index = (int)(forward ? MathF.Floor(KeyFrameIndex.Value) + 1 : MathF.Ceiling(KeyFrameIndex.Value) - 1);
+        IKeyFrame keyFrame = animation.KeyFrames[Math.Clamp(index, 0, animation.KeyFrames.Count - 1)];
+        return KeyFrameNavigationHelper.GetSeekTime(
+            keyFrame, AnimationOperations.GetTimeOrigin(animation, _node), _scene.GetFrameRate());
+    }
+
+    internal void VisitKeyFrame(bool forward)
+    {
+        if (FindAdjacentKeyFrame(forward) is { } time) _clock?.Seek(time);
+    }
+
     // Follows the keyframe index slider: when the user moved it, edits the keyframe it points at and seeks the clock to
     // that keyframe. The index also follows the playhead, which decides itself where an edit goes.
     private void SyncEditingKeyFrame(((float First, IListProperty<IKeyFrame>? Second) OldValue, (float First, IListProperty<IKeyFrame>? Second) NewValue) t)

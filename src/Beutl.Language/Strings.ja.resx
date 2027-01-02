@@ -1969,13 +1969,13 @@
     <value>次のキーフレーム</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>選択中の要素（未選択の場合はシーン全体）内で次のキーフレームへ移動します。</value>
+    <value>選択中の要素（未選択の場合はシーン全体）内で次のキーフレームへ移動します。キーフレームのあるプロパティにポインターを重ねている間や、その数値を入力している間は、そのプロパティだけが対象になります。</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>前のキーフレーム</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>選択中の要素（未選択の場合はシーン全体）内で前のキーフレームへ移動します。</value>
+    <value>選択中の要素（未選択の場合はシーン全体）内で前のキーフレームへ移動します。キーフレームのあるプロパティにポインターを重ねている間や、その数値を入力している間は、そのプロパティだけが対象になります。</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>移動先のキーフレームがありません。</value>
