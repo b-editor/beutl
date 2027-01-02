@@ -386,7 +386,8 @@ public class Renderer : IRenderer
         return diagnostics;
     }
 
-    // The working densities a frame is drawn at, relative to the output's, when its targets do not fit in memory together.
+    // The working densities a frame is drawn at, relative to the output's or to a lower ceiling, when its targets do not fit
+    // in memory together.
     // Each takes about half the memory of the one before it.
     private static readonly float[] s_reducedDensities = [1f, 0.7f, 0.5f, 0.35f, 0.25f, 0.18f, 0.125f];
 
@@ -402,7 +403,9 @@ public class Renderer : IRenderer
     private PreviewRenderDiagnostics RenderRoots(CancellationToken cancellationToken)
     {
         RenderNodeRenderRequest? request = null;
-        for (int next = 0; ; next++)
+        // Under a ceiling no higher than the output's density, the first attempt is already the first of these.
+        float highest = MathF.Min(MaxWorkingScale, OutputScale);
+        for (int next = MaxWorkingScale > OutputScale ? 0 : 1; ; next++)
         {
             try
             {
@@ -413,7 +416,7 @@ public class Renderer : IRenderer
                                        && ExceptionHelpers.Find<RenderTargetAllocationException>(ex)
                                            is { IsBudgetRefusal: true, MaxDimension: null })
             {
-                float density = MathF.Min(MaxWorkingScale, OutputScale * s_reducedDensities[next]);
+                float density = highest * s_reducedDensities[next];
                 s_logger.LogWarning(ex,
                     "The frame at {Time} exceeds the memory limit of its render targets. Drawing it again with a working scale of at most {Density}.",
                     Time, density);
