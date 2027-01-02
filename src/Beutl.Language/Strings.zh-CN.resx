@@ -1824,13 +1824,13 @@
     <value>下一个关键帧</value>
   </data>
   <data name="NextKeyFrame_Description" xml:space="preserve">
-    <value>跳转到所选元素中的下一个关键帧（如果没有，则跳转到场景范围）。</value>
+    <value>跳转到所选元素中的下一个关键帧（如果没有，则跳转到场景范围）。指针悬停在有关键帧的属性上或正在编辑其数值时，仅在该属性的关键帧之间跳转。</value>
   </data>
   <data name="PreviousKeyFrame" xml:space="preserve">
     <value>上一个关键帧</value>
   </data>
   <data name="PreviousKeyFrame_Description" xml:space="preserve">
-    <value>跳转到所选元素中的上一个关键帧（如果没有，则跳转到场景范围）。</value>
+    <value>跳转到所选元素中的上一个关键帧（如果没有，则跳转到场景范围）。指针悬停在有关键帧的属性上或正在编辑其数值时，仅在该属性的关键帧之间跳转。</value>
   </data>
   <data name="NoKeyFrameToSeek" xml:space="preserve">
     <value>没有要跳转的关键帧。</value>

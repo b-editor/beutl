@@ -104,6 +104,7 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<IEffectComparisonSelection>(() => Player)
         .AddOwned<Beutl.Editor.Components.Helpers.NewTextEditing>(() => new Beutl.Editor.Components.Helpers.NewTextEditing())
         .AddOwned<Beutl.Editor.Components.PropertyEditors.Services.OpenBrush>(() => new Beutl.Editor.Components.PropertyEditors.Services.OpenBrush())
+        .AddOwned<Beutl.Editor.Components.PropertyEditors.Services.FieldKeyFrameNavigation>(() => new Beutl.Editor.Components.PropertyEditors.Services.FieldKeyFrameNavigation(this, SeekToAdjacentKeyFrame))
         .AddOwned<IPropertyLinkSelection>(() => new PropertyLinkSelectionService(this.GetRequiredService<INotificationService>()))
         .Add<IElementAdder>(() => _elementAdder)
         .Add<IClipboardGateway>(() => _clipboardGateway)

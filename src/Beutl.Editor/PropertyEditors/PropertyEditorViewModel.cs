@@ -535,6 +535,33 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         return (PropertyAdapter as IAnimatablePropertyAdapter)?.Animation;
     }
 
+    // Whether there is a playhead to move from one keyframe of this editor to another.
+    internal bool HasKeyFramesToVisit => !IsDisposed && _clock != null && KeyFrameCount.Value > 0;
+
+    internal bool CanVisitKeyFrame(bool forward) => FindKeyFrameTime(forward) != null;
+
+    // The time of the keyframe before or after the playhead, for whoever moves it there. An edit being previewed ends
+    // first, with the keyframe it began with.
+    internal MediaTime? FindAdjacentKeyFrame(bool forward)
+    {
+        if (IsPreviewing) Commit();
+        return FindKeyFrameTime(forward);
+    }
+
+    // By time, as the index goes by whole frames and by the first of several keyframes at one time, and so can lead back
+    // to where the playhead is.
+    private MediaTime? FindKeyFrameTime(bool forward)
+        => HasKeyFramesToVisit && GetAnimation() is { } animation
+            ? KeyFrameNavigationHelper.FindAdjacentKeyFrame(
+                animation, AnimationOperations.GetTimeOrigin(animation, _node), _scene.GetFrameRate(),
+                _clock!.CurrentTime.Value, forward)
+            : null;
+
+    internal void VisitKeyFrame(bool forward)
+    {
+        if (FindAdjacentKeyFrame(forward) is { } time) _clock?.Seek(time);
+    }
+
     // Follows the keyframe index slider: when the user moved it, edits the keyframe it points at and seeks the clock to
     // that keyframe. The index also follows the playhead, which decides itself where an edit goes.
     private void SyncEditingKeyFrame(((float First, IListProperty<IKeyFrame>? Second) OldValue, (float First, IListProperty<IKeyFrame>? Second) NewValue) t)
@@ -563,7 +590,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (GetAnimation() is { } animation && t.Second is { } keyFrames)
         {
             MediaTime keyTime = AnimationOperations.ConvertKeyTime(animation, t.First, _scene, _node);
-            IKeyFrame? atFrame = keyFrames.FindKeyFrameOnFrame(keyTime, _scene.GetFrameRate());
+            IKeyFrame? atFrame = AnimationOperations.FindKeyFrameAt(animation, t.First, _scene, _node);
             IsAtKeyFrame.Value = atFrame != null;
             float kfIndex = atFrame != null ? keyFrames.IndexOf(atFrame) : keyFrames.IndexAtOrCount(keyTime) - 0.5f;
             if (KeyFrameIndex.Value != kfIndex)
