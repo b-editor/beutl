@@ -433,6 +433,34 @@ public sealed class FrameInterpolationServiceTests
     }
 
     [Test]
+    public void Sizes_beyond_two_are_let_go_of_once_they_rest_without_another_request()
+    {
+        var time = new FakeTimeProvider();
+        using var released = new SemaphoreSlim(0);
+        using var changes = new SemaphoreSlim(0);
+        using var live = new LiveInterpolation(_ => new Live(() => released.Release()), time);
+        live.Changed += () => changes.Release();
+        foreach (int width in new[] { 16, 32, 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        // Each size tells when it starts and when it is ready.
+        for (int i = 0; i < 8; i++)
+            Assert.That(changes.Wait(s_limit), Is.True);
+
+        // They are still in use when it first looks.
+        time.Advance(TimeSpan.FromSeconds(6));
+        foreach (int width in new[] { 16, 32, 48, 64 })
+            Assert.That(FindOfWidth(live, width, waits: true), Is.Not.Null);
+        time.Advance(TimeSpan.FromSeconds(6));
+        Assert.That(released.CurrentCount, Is.Zero);
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.That(released.Wait(s_limit), Is.True);
+        Assert.That(released.Wait(s_limit), Is.True);
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.That(released.Wait(100), Is.False);
+    }
+
+    [Test]
     public void Only_the_colors_go_through_the_system_so_the_transparency_is_made_apart()
     {
         using FrameInterpolationService service = CreateLive();
@@ -637,7 +665,7 @@ public sealed class FrameInterpolationServiceTests
     }
 
     // Lays the two frames over each other, and makes them opaque as macOS does.
-    private sealed class Live : ILiveInterpolator
+    private sealed class Live(Action? disposed = null) : ILiveInterpolator
     {
         public Bitmap[] Make(Bitmap before, Bitmap after, ReadOnlySpan<float> times)
         {
@@ -652,8 +680,6 @@ public sealed class FrameInterpolationServiceTests
             return made;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => disposed?.Invoke();
     }
 }

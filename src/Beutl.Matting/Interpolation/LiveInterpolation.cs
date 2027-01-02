@@ -207,6 +207,8 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
                 Used = _time.GetTimestamp(),
             };
             _sizes.Insert(0, entry);
+            if (_sizes.Count > MaxSizes)
+                LookAgainLater();
         }
 
         entry.Interpolator.ContinueWith(
@@ -237,19 +239,24 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
         }
     }
 
-    // A preview that stands still does not ask again by itself.
+    // A preview that stands still does not ask again by itself, and neither does a render that has ended.
     private void LookAgainLater()
     {
-        _later ??= _time.CreateTimer(_ => StartLeftOut(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _later ??= _time.CreateTimer(_ => LookAgain(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _later.Change(s_inUse, Timeout.InfiniteTimeSpan);
     }
 
-    private void StartLeftOut()
+    private void LookAgain()
     {
         PixelSize size;
         lock (_lock)
         {
-            if (_isDisposed || _leftOut is not { } leftOut)
+            if (_isDisposed)
+                return;
+            ReleaseResting(MaxSizes);
+            if (_sizes.Count > MaxSizes)
+                LookAgainLater();
+            if (_leftOut is not { } leftOut)
                 return;
             if (_sizes.Count >= MaxSizes && !_sizes.Exists(IsResting))
             {
