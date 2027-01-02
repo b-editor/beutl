@@ -95,7 +95,7 @@ internal sealed class FileSearcher(FileThumbnailService thumbnails, int maxCount
         try
         {
             var folders = new List<DirectoryInfo>();
-            foreach (FileSystemInfo entry in directory.EnumerateFileSystemInfos())
+            foreach (FileSystemInfo entry in FileSystemEnumerator.EnumerateInfos(directory))
             {
                 token.ThrowIfCancellationRequested();
                 if (results.Count >= maxCount) return;

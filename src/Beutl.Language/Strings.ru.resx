@@ -537,7 +537,7 @@
     <value>Собственных шаблонов пока нет</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Откройте проект и выберите «Файл» &gt; «Сохранить как шаблон», чтобы добавить его сюда.</value>
+    <value>Откройте проект и выберите «Файл» &gt; «Сохранить как шаблон проекта», чтобы добавить его сюда.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Подходящих шаблонов нет.</value>
@@ -2622,6 +2622,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Сохранить как шаблон</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Сохранить как шаблон проекта</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Сохранить как шаблон…</value>

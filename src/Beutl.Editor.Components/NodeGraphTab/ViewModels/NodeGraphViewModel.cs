@@ -145,6 +145,15 @@ public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
 
     /// <summary>Adds a copy of a saved group at <paramref name="point"/>.</summary>
     public bool AddTemplate(Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate template, Point point)
+        => AddTemplate(template, _ => point);
+
+    // As AddNodeUnderPointer.
+    internal bool AddTemplateUnderPointer(string filePath, Point pointer)
+        => AddTemplate(
+            new Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate(Path.GetFileNameWithoutExtension(filePath), filePath),
+            group => UnderPointer(group, pointer));
+
+    private bool AddTemplate(Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate template, Func<GraphNode, Point> place)
     {
         if (Templates.Instantiate(template) is not { } group)
         {
@@ -153,6 +162,7 @@ public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
         }
 
         TemplateError.Value = null;
+        Point point = place(group);
         return EditorContext.GetRequiredService<INodeGraphMutationService>()
             .AddNode(NodeGraph, group, point.X, point.Y);
     }

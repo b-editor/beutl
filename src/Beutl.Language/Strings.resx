@@ -537,7 +537,7 @@
     <value>No templates of your own yet</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Open a project and choose File &gt; Save as Template to add it here.</value>
+    <value>Open a project and choose File &gt; Save as Project Template to add it here.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>No templates match.</value>
@@ -2623,6 +2623,9 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Save as Template</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Save as Project Template</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Save as Template…</value>

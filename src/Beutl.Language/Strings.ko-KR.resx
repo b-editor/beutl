@@ -507,7 +507,7 @@
     <value>아직 내 템플릿이 없습니다</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>프로젝트를 열고 [파일] &gt; [템플릿으로 저장]을 선택하면 여기에 표시됩니다.</value>
+    <value>프로젝트를 열고 [파일] &gt; [프로젝트 템플릿으로 저장]을 선택하면 여기에 표시됩니다.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>일치하는 템플릿이 없습니다.</value>
@@ -2425,6 +2425,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>템플릿으로 저장</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>프로젝트 템플릿으로 저장</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>템플릿으로 저장…</value>

@@ -84,7 +84,7 @@ internal sealed partial class WindowCommands
                 new(ProjectAssetsStrings.MenuLabel) { Command = MenuBar.OrganizeProjectAssets },
                 CreateSceneEditorItem(SceneEditorExtension.ExportCommandId, Icon.ArrowExport, KeepsToOneScene ? null : Main.OtherProjects.ExportPanel),
                 new(Strings.ExportProject) { Command = MenuBar.ExportProject, Icon = Icon.ArrowExport },
-                new(Strings.SaveAsTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
+                new(Strings.SaveAsProjectTemplate) { Command = MenuBar.SaveAsProjectTemplate, Icon = Icon.DocumentAdd },
                 new(Strings.ImportProject) { Command = MenuBar.ImportProject, Icon = Icon.ArrowImport },
                 new(Strings.ExportSubtitlesMenu) { Command = MenuBar.ExportSubtitles, Icon = Icon.ArrowExport },
                 MainMenuItem.Separator,

@@ -537,7 +537,7 @@
     <value>Chưa có mẫu riêng nào</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Hãy mở một dự án và chọn Tệp &gt; Lưu làm mẫu để thêm nó vào đây.</value>
+    <value>Hãy mở một dự án và chọn Tệp &gt; Lưu làm mẫu dự án để thêm nó vào đây.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Không có mẫu nào phù hợp.</value>
@@ -2622,6 +2622,9 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Lưu làm mẫu</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Lưu làm mẫu dự án</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Lưu làm mẫu…</value>

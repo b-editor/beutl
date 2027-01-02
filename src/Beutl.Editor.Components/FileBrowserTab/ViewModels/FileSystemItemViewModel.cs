@@ -100,7 +100,10 @@ public class FileSystemItemViewModel : IDisposable
     internal bool IsFile => !IsDirectory && !IsMissing.Value && Entry.Scene == null;
 
     // A scene can be dragged to where it is shown, and nowhere else.
-    internal bool CanDrag => IsDirectory || IsFile || Entry.Scene != null;
+    internal bool CanDrag => CanChange || Entry.Scene != null;
+
+    // Whether it can be renamed, moved and deleted. The folder of the node templates has to stay where it is.
+    internal bool CanChange => IsDirectory ? !NodeTemplateFolder.Is(FullPath) : IsFile;
 
     public string FullPath { get; }
 
@@ -306,6 +309,11 @@ public class FileSystemItemViewModel : IDisposable
             return Icon.Folder;
         }
 
+        if (NodeTemplateFolder.IsTemplate(FullPath))
+        {
+            return Icon.Flow;
+        }
+
         // Named extensions win over the decoder-driven classification, so a decoder claiming an
         // extension this list already names cannot change the icon out from under it.
         Icon? named = Extension switch
@@ -424,7 +432,7 @@ public class FileSystemItemViewModel : IDisposable
             Name.Value = packageDisplayName ?? FileName;
         }
 
-        if (!includeChildren) return;
+        if (!includeChildren || Entry.IsPlace) return;
 
         try
         {

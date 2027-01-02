@@ -13,6 +13,8 @@ internal static class FolderNames
             return Strings.Materials;
         if (IsSame(path, BeutlEnvironment.GetTemplatesDirectoryPath()))
             return Strings.Templates;
+        if (NodeTemplateFolder.Is(path))
+            return Strings.NodeGraph;
 
         return PackageInstaller.FindDataPackageDisplayName(path);
     }

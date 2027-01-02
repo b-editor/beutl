@@ -355,17 +355,17 @@ internal sealed partial class WindowCommandHandlers : IDisposable
             ExportResult result = await _main.ExportProjectAsync(project, outputPath, shownTab: _commands.ShownTab);
             if (!result.Success)
             {
-                Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
+                Notifications.ShowError(Strings.SaveAsProjectTemplate, MessageStrings.OperationFailed);
             }
             else if (result.FailedResources.Count > 0)
             {
                 Notifications.ShowWarning(
-                    Strings.SaveAsTemplate,
+                    Strings.SaveAsProjectTemplate,
                     string.Format(MessageStrings.ExportProjectPartialFailure, result.FailedResources.Count));
             }
             else
             {
-                Notifications.ShowSuccess(Strings.SaveAsTemplate, string.Format(MessageStrings.ProjectTemplateSaved, name));
+                Notifications.ShowSuccess(Strings.SaveAsProjectTemplate, string.Format(MessageStrings.ProjectTemplateSaved, name));
             }
         }
         catch (OperationCanceledException)
@@ -376,7 +376,7 @@ internal sealed partial class WindowCommandHandlers : IDisposable
         {
             _logger.LogError(ex, "Unhandled exception while saving the project as a template to {OutputPath}", outputPath);
             _ = ex.Handle(Notifications);
-            Notifications.ShowError(Strings.SaveAsTemplate, MessageStrings.OperationFailed);
+            Notifications.ShowError(Strings.SaveAsProjectTemplate, MessageStrings.OperationFailed);
         }
     }
 

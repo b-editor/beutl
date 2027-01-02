@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Beutl.NodeGraph.Nodes.Group;
 
 namespace Beutl.Editor.Components.FileBrowserTab.Services;
 
@@ -9,10 +10,9 @@ internal sealed partial class DirectoryWatcherService
     // 保存のたびに変わるエディターの文書と一時ファイル、メタデータフォルダの配下を除外する。
     internal bool ShouldExcludePath(string path)
     {
-        return ShouldExcludePath(
-            path,
-            BeutlEnvironment.GetTemplatesDirectoryPath(),
-            BeutlEnvironment.GetMaterialsDirectoryPath());
+        string materials = BeutlEnvironment.GetMaterialsDirectoryPath();
+        return ShouldExcludePath(path, BeutlEnvironment.GetTemplatesDirectoryPath(), materials)
+            && ShouldExcludePath(path, GroupNodeTemplates.Default.Directory, materials);
     }
 
     internal bool ShouldExcludePath(

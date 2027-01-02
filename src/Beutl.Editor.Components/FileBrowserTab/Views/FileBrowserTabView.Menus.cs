@@ -152,7 +152,7 @@ public partial class FileBrowserTabView
     internal FAMenuFlyout CreateFileMenu(FileBrowserTabViewModel viewModel, FileSystemItemViewModel item, FileEntryControl entry)
     {
         var menu = new FAMenuFlyout();
-        bool isPlace = IsPlace(entry);
+        bool isPlace = IsPlace(entry) || NodeTemplateFolder.Is(item.FullPath);
         IReadOnlyList<FileSystemItemViewModel> targets = isPlace ? [item] : GetTargets(item);
         bool isSingle = targets.Count == 1;
 
@@ -210,7 +210,7 @@ public partial class FileBrowserTabView
         }
 
         // What follows needs a file or a folder of the user.
-        if (targets.Any(target => !target.IsDirectory && !target.IsFile)) return menu;
+        if (targets.Any(target => !target.IsDirectory && !target.IsFile) || (!isPlace && targets.Any(target => !target.CanChange))) return menu;
 
         if (isSingle)
         {

@@ -408,24 +408,10 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     {
         BreadcrumbItems.Clear();
 
-        if (string.IsNullOrEmpty(path))
-            return;
-
-        string? root = Path.GetPathRoot(path);
-        if (root == null)
-            return;
-
-        BreadcrumbItems.Add(new BreadcrumbPathItem(root, root));
-
-        string relativePart = path[root.Length..];
-        string[] segments = relativePart.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-
-        string accumulated = root;
-        foreach (string segment in segments)
+        for (string? folder = Path.TrimEndingDirectorySeparator(path); !string.IsNullOrEmpty(folder); folder = NodeTemplateFolder.GetParent(folder))
         {
-            accumulated = Path.Combine(accumulated, segment);
-            BreadcrumbItems.Add(new BreadcrumbPathItem(
-                FolderNames.Find(accumulated) ?? segment, accumulated));
+            string name = folder == Path.GetPathRoot(folder) ? folder : FolderNames.Find(folder) ?? Path.GetFileName(folder);
+            BreadcrumbItems.Insert(0, new BreadcrumbPathItem(name, folder));
         }
     }
 

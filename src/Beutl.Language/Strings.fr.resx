@@ -537,7 +537,7 @@
     <value>Aucun modèle personnel pour le moment</value>
   </data>
   <data name="ProjectTemplates_NoUserTemplatesDescription" xml:space="preserve">
-    <value>Ouvrez un projet et choisissez Fichier &gt; Enregistrer comme modèle pour l'ajouter ici.</value>
+    <value>Ouvrez un projet et choisissez Fichier &gt; Enregistrer comme modèle de projet pour l'ajouter ici.</value>
   </data>
   <data name="ProjectTemplates_NoMatch" xml:space="preserve">
     <value>Aucun modèle ne correspond.</value>
@@ -2622,6 +2622,9 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="SaveAsTemplate" xml:space="preserve">
     <value>Enregistrer comme modèle</value>
+  </data>
+  <data name="SaveAsProjectTemplate" xml:space="preserve">
+    <value>Enregistrer comme modèle de projet</value>
   </data>
   <data name="SaveAsTemplateMenu" xml:space="preserve">
     <value>Enregistrer comme modèle…</value>
